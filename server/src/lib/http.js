@@ -1,4 +1,4 @@
-/** An error with an HTTP status. Throw it from a route; the error handler sends it as JSON. */
+/** An error with a status code, like 404, that routes can throw. */
 export class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -6,17 +6,17 @@ export class HttpError extends Error {
   }
 }
 
-/** Wraps an async route so rejected promises reach Express's error handler (Express 4 doesn't). */
+/** Sends errors from async routes to the error handler. */
 export const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-/** Parses a positive integer route param, or throws 404. */
+/** Turns an id from the URL into a number, or throws 404 if it isn't a valid id. */
 export function idParam(value) {
   const n = Number(value);
   if (!Number.isInteger(n) || n <= 0) throw new HttpError(404, 'Not found');
   return n;
 }
 
-/** Throws 400 unless `value` is a non-empty string no longer than `max`. Returns it trimmed. */
+/** Checks that required text is filled in and not too long, then returns it trimmed. */
 export function requireText(value, field, max) {
   if (typeof value !== 'string' || !value.trim()) throw new HttpError(400, `${field} is required`);
   const text = value.trim();

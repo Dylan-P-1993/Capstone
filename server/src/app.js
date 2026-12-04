@@ -15,17 +15,18 @@ app.use(express.json({ limit: '100kb' }));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
 
-// In production the server also serves the built React app.
+// When deployed, Express also serves the built React app.
 if (existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
 }
 
-// Errors: HttpError carries its status; Postgres constraint errors become 4xx.
+// Turns thrown errors and database errors into JSON error responses.
 const UNIQUE_MESSAGES = {
   users_username_key: 'That username is taken',
   users_email_key: 'An account with that email already exists',
 };
+// Express only treats this as an error handler if it takes all four arguments, so `next` stays.
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
