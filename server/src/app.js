@@ -1,0 +1,40 @@
+import express from 'express';
+import cors from 'cors';
+import morgan from 'morgan';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const app = express();
+const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+
+if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN }));
+app.use(express.json({ limit: '100kb' }));
+
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
+
+// In production the server also serves the built React app.
+if (existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+}
+
+// Errors: HttpError carries its status; Postgres constraint errors become 4xx.
+const UNIQUE_MESSAGES = {
+  users_username_key: 'That username is taken',
+  users_email_key: 'An account with that email already exists',
+};
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+  if (err.code === '23505') return res.status(409).json({ error: UNIQUE_MESSAGES[err.constraint] || 'That already exists' });
+  if (err.code === '23503') return res.status(400).json({ error: 'That refers to something that doesn’t exist' });
+  if (err.code === '23514' || err.code === '22001') return res.status(400).json({ error: 'A value is out of range' });
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status >= 500 ? 'Something went wrong on our end' : err.message });
+});
+
+export default app;
