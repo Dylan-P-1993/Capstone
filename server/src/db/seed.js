@@ -3,39 +3,25 @@ import bcrypt from 'bcrypt';
 /** Every demo account uses this password. */
 export const DEMO_PASSWORD = 'grimoire123';
 
-const ATTRIBUTION =
-  'Pathfinder Roleplaying Game Core Rulebook. © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn. Used under the Open Game License v1.0a.';
-const BESTIARY_ATTRIBUTION =
-  'Pathfinder Roleplaying Game Bestiary. © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn. Used under the Open Game License v1.0a.';
-
-/** Basic rules entries the demo characters need. The full rules library will replace them later. */
-const STARTER_RULES = [
-  ['races/human', 'race', 'Human', 'Humans get +2 to one ability score of their choice, a bonus feat, and an extra skill rank each level.'],
-  ['races/elf', 'race', 'Elf', 'Elves get +2 Dexterity, +2 Intelligence and –2 Constitution, low-light vision, and keen senses.'],
-  ['classes/fighter', 'class', 'Fighter', 'A master of arms and armor with bonus combat feats.', { hitDie: 10, skillRanks: 2, bab: 'full', goodSaves: ['fort'], bonusFeatLevels: [1, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20] }],
-  ['classes/wizard', 'class', 'Wizard', 'A scholar of arcane magic who prepares spells from a spellbook.', { hitDie: 6, skillRanks: 2, bab: 'half', goodSaves: ['will'], bonusFeatLevels: [5, 10, 15, 20] }],
-  ['feats/power-attack', 'feat', 'Power Attack', 'Trade melee attack bonus for damage.'],
-  ['feats/cleave', 'feat', 'Cleave', 'Make an additional attack if the first one hits.'],
-  ['feats/improved-initiative', 'feat', 'Improved Initiative', '+4 bonus on initiative checks.'],
-  ['feats/iron-will', 'feat', 'Iron Will', '+2 bonus on Will saves.'],
-  ['feats/toughness', 'feat', 'Toughness', '+3 hit points, plus 1 per Hit Die beyond 3.'],
-  ['feats/combat-casting', 'feat', 'Combat Casting', '+4 bonus on concentration checks to cast defensively.'],
-  ['equipment/longsword', 'item', 'Longsword', 'One-handed martial melee weapon. 1d8, 19–20/×2, slashing.'],
-  ['equipment/quarterstaff', 'item', 'Quarterstaff', 'Two-handed simple melee weapon. 1d6/1d6, ×2, bludgeoning.'],
-  ['equipment/breastplate', 'item', 'Breastplate', 'Medium armor. +6 armor bonus, max Dex +3, armor check penalty –4.'],
-  ['equipment/heavy-steel-shield', 'item', 'Heavy steel shield', '+2 shield bonus, armor check penalty –2.'],
-  ['conditions/shaken', 'condition', 'Shaken', '–2 penalty on attack rolls, saving throws, skill checks and ability checks.'],
-].map(([path, kind, name, summary, data = {}]) => ({
-  id: `pf1e:crb:${path}`, kind, name, summary, data, source: 'Core Rulebook', attribution: ATTRIBUTION,
-}));
-
-STARTER_RULES.push({
-  id: 'pf1e:b1:creatures/goblin', kind: 'creature', name: 'Goblin', source: 'Bestiary', attribution: BESTIARY_ATTRIBUTION,
-  summary: 'CR 1/3. Small humanoid (goblinoid). A cruel, cowardly raider that loves fire.',
-  data: { cr: '1/3', hp: 6, ac: 16, initiative: 6 },
-});
-
-const id = (path) => `pf1e:crb:${path}`;
+// The rules library entries the demo characters and encounter use.
+const RULES = {
+  'races/human': 'pf1e:crb:races/humans',
+  'races/elf': 'pf1e:crb:races/elves',
+  'classes/fighter': 'pf1e:crb:classes/fighter',
+  'classes/wizard': 'pf1e:crb:classes/wizard',
+  'feats/power-attack': 'pf1e:crb:feats/power-attack',
+  'feats/cleave': 'pf1e:crb:feats/cleave',
+  'feats/improved-initiative': 'pf1e:crb:feats/improved-initiative',
+  'feats/iron-will': 'pf1e:crb:feats/iron-will',
+  'feats/toughness': 'pf1e:crb:feats/toughness',
+  'feats/combat-casting': 'pf1e:crb:feats/combat-casting',
+  'equipment/longsword': 'pf1e:crb:rules/equipment/weapons/weapon-descriptions/longsword',
+  'equipment/quarterstaff': 'pf1e:crb:rules/equipment/weapons/weapon-descriptions/quarterstaff',
+  'equipment/breastplate': 'pf1e:crb:rules/equipment/armor/armor-descriptions/breastplate',
+  'equipment/heavy-steel-shield': 'pf1e:crb:rules/equipment/armor/armor-descriptions/shield/heavy-steel',
+  'monsters/goblin': 'pf1e:b1:monsters/goblin',
+};
+const id = (key) => RULES[key];
 
 /** Inserts one row and returns it. */
 async function insert(client, table, row) {
@@ -49,18 +35,15 @@ async function insert(client, table, row) {
 
 /** Fills the database with demo users, a campaign, characters, notes and an encounter. Clears the old demo data first, so it's safe to run again. */
 export async function seed(client, log = console.log) {
+  const { rows: found } = await client.query('SELECT id FROM rule_entries WHERE id = ANY($1)', [Object.values(RULES)]);
+  const missing = Object.values(RULES).filter((ruleId) => !found.some((r) => r.id === ruleId));
+  if (missing.length) {
+    throw new Error(`The rules library needs to be loaded first. Missing: ${missing.join(', ')}`);
+  }
+
   await client.query('BEGIN');
   try {
     await client.query('TRUNCATE users, campaigns RESTART IDENTITY CASCADE');
-
-    for (const r of STARTER_RULES) {
-      await client.query(
-        `INSERT INTO rule_entries (id, game_system, kind, name, source_book, license_id, attribution, summary, body_html, data)
-         VALUES ($1, 'pf1e', $2, $3, $4, 'OGL-1.0a', $5, $6, $7, $8)
-         ON CONFLICT (id) DO NOTHING`,
-        [r.id, r.kind, r.name, r.source, r.attribution, r.summary, `<p>${r.summary}</p>`, r.data],
-      );
-    }
 
     const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
     const users = {};
@@ -139,7 +122,7 @@ export async function seed(client, log = console.log) {
     const encounter = await insert(client, 'encounters', { campaign_id: campaign.id, name: 'Coast road ambush' });
     for (const [name, initiative] of [['Goblin 1', 17], ['Goblin 2', 9]]) {
       await insert(client, 'combatants', {
-        encounter_id: encounter.id, monster_id: 'pf1e:b1:creatures/goblin', name, initiative,
+        encounter_id: encounter.id, monster_id: id('monsters/goblin'), name, initiative,
         hp_current: 6, hp_max: 6, armor_class: 16,
       });
     }
