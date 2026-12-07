@@ -12,11 +12,14 @@
     "db:seed": "node --env-file-if-exists=../.env src/db/cli.js seed",
     "db:reset": "node --env-file-if-exists=../.env src/db/cli.js reset"
   },
-  "engines": { "node": ">=22.9" },
+  "engines": {
+    "node": ">=22.9"
+  },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
     "morgan": "^1.10.0",
     "pg": "^8.23.1"
   }
