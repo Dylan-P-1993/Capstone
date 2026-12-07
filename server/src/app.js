@@ -4,6 +4,7 @@ import morgan from 'morgan';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import authRouter from './routes/auth.js';
 
 const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
@@ -13,6 +14,7 @@ if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN 
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.use('/api/auth', authRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
 
 // When deployed, Express also serves the built React app.
@@ -24,6 +26,7 @@ if (existsSync(clientDist)) {
 // Turns thrown errors and database errors into JSON error responses.
 const UNIQUE_MESSAGES = {
   users_username_key: 'That username is taken',
+  users_username_lower_key: 'That username is taken',
   users_email_key: 'An account with that email already exists',
 };
 // Express only treats this as an error handler if it takes all four arguments, so `next` stays.
