@@ -12,7 +12,8 @@ export const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, nex
 /** Turns an id from the URL into a number, or throws 404 if it isn't a valid id. */
 export function idParam(value) {
   const n = Number(value);
-  if (!Number.isInteger(n) || n <= 0) throw new HttpError(404, 'Not found');
+  // 2147483647 is the biggest id the database can store.
+  if (!Number.isInteger(n) || n <= 0 || n > 2147483647) throw new HttpError(404, 'Not found');
   return n;
 }
 
