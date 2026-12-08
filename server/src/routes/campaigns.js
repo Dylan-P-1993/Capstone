@@ -1,0 +1,136 @@
+import { Router } from 'express';
+import { query, transaction } from '../db/index.js';
+import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
+import { inviteCode } from '../lib/inviteCode.js';
+import { requireUser, requireMember, requireGM } from '../middleware/auth.js';
+
+const router = Router();
+router.use(requireUser);
+
+/** Runs a query with a new invite code, trying a different code if that one is already taken. */
+async function withNewCode(client, sql, params) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      await client.query('SAVEPOINT code');
+      return await client.query(sql, [...params, inviteCode()]);
+    } catch (err) {
+      if (err.code !== '23505' || err.constraint !== 'campaigns_invite_code_key') throw err;
+      await client.query('ROLLBACK TO SAVEPOINT code');
+    }
+  }
+  throw new Error('Could not make a unique invite code');
+}
+
+// GET /api/campaigns  ->  my campaigns, with my role, the GM's name and how many members each has
+router.get('/', wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT c.id, c.name, c.game_system, m.role, u.username AS gm_name,
+            (SELECT count(*)::int FROM campaign_members x WHERE x.campaign_id = c.id) AS member_count
+     FROM campaign_members m
+     JOIN campaigns c ON c.id = m.campaign_id
+     JOIN users u ON u.id = c.gm_id
+     WHERE m.user_id = $1
+     ORDER BY m.joined_at DESC`,
+    [req.user.id],
+  );
+  res.json({ campaigns: rows });
+}));
+
+// POST /api/campaigns  { name }  ->  the new campaign, with me as its GM
+router.post('/', wrap(async (req, res) => {
+  const name = requireText(req.body.name, 'Campaign name', 100);
+  const campaign = await transaction(async (client) => {
+    const { rows } = await withNewCode(
+      client,
+      'INSERT INTO campaigns (name, gm_id, invite_code) VALUES ($1, $2, $3) RETURNING *',
+      [name, req.user.id],
+    );
+    await client.query(
+      "INSERT INTO campaign_members (campaign_id, user_id, role) VALUES ($1, $2, 'gm')",
+      [rows[0].id, req.user.id],
+    );
+    return rows[0];
+  });
+  res.status(201).json({ campaign: { ...campaign, role: 'gm' } });
+}));
+
+// POST /api/campaigns/join  { inviteCode }  ->  the campaign I joined
+// Joining a campaign I'm already in just returns it.
+router.post('/join', wrap(async (req, res) => {
+  const code = typeof req.body.inviteCode === 'string' ? req.body.inviteCode.trim().toUpperCase() : '';
+  const { rows } = await query('SELECT id, name, game_system FROM campaigns WHERE invite_code = $1', [code]);
+  if (!rows[0]) throw new HttpError(404, 'No campaign has that invite code');
+
+  // If I'm already a member, this keeps my current role (so a GM stays the GM).
+  const member = await query(
+    `INSERT INTO campaign_members (campaign_id, user_id, role) VALUES ($1, $2, 'player')
+     ON CONFLICT (campaign_id, user_id) DO UPDATE SET role = campaign_members.role
+     RETURNING role`,
+    [rows[0].id, req.user.id],
+  );
+  res.json({ campaign: { ...rows[0], role: member.rows[0].role } });
+}));
+
+// GET /api/campaigns/:id  ->  the campaign and its members with their characters
+// Only the GM sees the invite code.
+router.get('/:id', requireMember, wrap(async (req, res) => {
+  const { rows } = await query('SELECT * FROM campaigns WHERE id = $1', [req.campaignId]);
+  const members = await query(
+    `SELECT u.id, u.username, m.role, m.joined_at,
+            coalesce((SELECT json_agg(json_build_object('id', ch.id, 'name', ch.name) ORDER BY ch.id)
+                      FROM characters ch
+                      WHERE ch.campaign_id = m.campaign_id AND ch.user_id = u.id), '[]') AS characters
+     FROM campaign_members m
+     JOIN users u ON u.id = m.user_id
+     WHERE m.campaign_id = $1
+     ORDER BY m.role, u.username`,
+    [req.campaignId],
+  );
+  const { invite_code: code, ...campaign } = rows[0];
+  res.json({
+    campaign: { ...campaign, role: req.role, ...(req.role === 'gm' && { invite_code: code }) },
+    members: members.rows,
+  });
+}));
+
+// PATCH /api/campaigns/:id  { name }  ->  the renamed campaign (GM only)
+router.patch('/:id', requireMember, requireGM, wrap(async (req, res) => {
+  const name = requireText(req.body.name, 'Campaign name', 100);
+  const { rows } = await query('UPDATE campaigns SET name = $1 WHERE id = $2 RETURNING *', [name, req.campaignId]);
+  res.json({ campaign: { ...rows[0], role: 'gm' } });
+}));
+
+// POST /api/campaigns/:id/invite-code  ->  a new invite code; the old one stops working (GM only)
+router.post('/:id/invite-code', requireMember, requireGM, wrap(async (req, res) => {
+  const { rows } = await transaction((client) =>
+    withNewCode(client, 'UPDATE campaigns SET invite_code = $2 WHERE id = $1 RETURNING invite_code', [req.campaignId]),
+  );
+  res.json({ inviteCode: rows[0].invite_code });
+}));
+
+// DELETE /api/campaigns/:id  ->  deletes the campaign and everything in it (GM only)
+router.delete('/:id', requireMember, requireGM, wrap(async (req, res) => {
+  await query('DELETE FROM campaigns WHERE id = $1', [req.campaignId]);
+  res.status(204).end();
+}));
+
+// DELETE /api/campaigns/:id/members/:userId
+// The GM can remove a player, and a player can remove themselves to leave. Their characters are deleted too.
+router.delete('/:id/members/:userId', requireMember, wrap(async (req, res) => {
+  const userId = idParam(req.params.userId);
+  const self = userId === req.user.id;
+  if (!self && req.role !== 'gm') throw new HttpError(403, 'Only the GM can remove players');
+  if (self && req.role === 'gm') throw new HttpError(400, 'The GM can’t leave their own campaign. Delete it instead.');
+
+  await transaction(async (client) => {
+    await client.query('DELETE FROM characters WHERE campaign_id = $1 AND user_id = $2', [req.campaignId, userId]);
+    const { rowCount } = await client.query(
+      "DELETE FROM campaign_members WHERE campaign_id = $1 AND user_id = $2 AND role = 'player'",
+      [req.campaignId, userId],
+    );
+    if (!rowCount) throw new HttpError(404, 'That player isn’t in this campaign');
+  });
+  res.status(204).end();
+}));
+
+export default router;

@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import authRouter from './routes/auth.js';
+import campaignsRouter from './routes/campaigns.js';
 
 const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
@@ -15,6 +16,7 @@ app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
+app.use('/api/campaigns', campaignsRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
 
 // When deployed, Express also serves the built React app.
