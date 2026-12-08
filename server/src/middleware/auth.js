@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { query } from '../db/index.js';
-import { HttpError, wrap } from '../lib/http.js';
+import { HttpError, wrap, idParam } from '../lib/http.js';
 
 /** Makes a login token for a user that lasts 7 days. */
 export const signToken = (user) => jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
@@ -23,3 +23,26 @@ export const requireUser = wrap(async (req, res, next) => {
   req.user = rows[0];
   next();
 });
+
+/**
+ * Only lets members of the campaign in the URL through, and puts their role ('gm' or 'player') on req.role.
+ * Use after requireUser.
+ */
+export const requireMember = wrap(async (req, res, next) => {
+  const campaignId = idParam(req.params.campaignId ?? req.params.id);
+  const { rows } = await query(
+    'SELECT role FROM campaign_members WHERE campaign_id = $1 AND user_id = $2',
+    [campaignId, req.user.id],
+  );
+  // Non-members get "not found" instead of "not allowed", so people can't check which campaign ids exist.
+  if (!rows[0]) throw new HttpError(404, 'Campaign not found');
+  req.campaignId = campaignId;
+  req.role = rows[0].role;
+  next();
+});
+
+/** Only lets the campaign's GM through. Use after requireMember. */
+export function requireGM(req, res, next) {
+  if (req.role !== 'gm') return next(new HttpError(403, 'Only the GM can do that'));
+  next();
+}
