@@ -1,0 +1,107 @@
+import { Router } from 'express';
+import { query } from '../db/index.js';
+import { HttpError, wrap } from '../lib/http.js';
+import { requireUser } from '../middleware/auth.js';
+
+const router = Router();
+router.use(requireUser);
+
+/** Reads an optional text filter from the query string, or null if it's missing or blank. */
+function textFilter(value, field, max) {
+  if (value === undefined || value === '') return null;
+  if (typeof value !== 'string' || value.length > max) throw new HttpError(400, `${field} is not valid`);
+  return value.trim() || null;
+}
+
+/** Reads a whole number from the query string, falling back to a default and staying within limits. */
+function numberFilter(value, fallback, min, max) {
+  if (value === undefined || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isInteger(n)) throw new HttpError(400, 'Page numbers must be whole numbers');
+  return Math.min(Math.max(n, min), max);
+}
+
+/** Stops % and _ in a search from acting as wildcards. */
+const escapeLike = (text) => text.replace(/[\\%_]/g, '\\$&');
+
+// GET /api/rules/search?q=fireball&kind=spell&book=Core Rulebook&tag=list:wizard&tag=level:3&limit=25&offset=0
+// Exact name matches come first, then names that start with the search, then the best text matches.
+// With no search words it lists everything that fits the filters, A to Z.
+router.get('/search', wrap(async (req, res) => {
+  const q = textFilter(req.query.q, 'Search', 200) ?? '';
+  const kind = textFilter(req.query.kind, 'Kind', 30);
+  const book = textFilter(req.query.book, 'Book', 100);
+  const tags = [req.query.tag ?? []].flat();
+  if (tags.length > 10 || tags.some((t) => typeof t !== 'string' || t.length > 60)) {
+    throw new HttpError(400, 'Tags are not valid');
+  }
+  const limit = numberFilter(req.query.limit, 25, 1, 100);
+  const offset = numberFilter(req.query.offset, 0, 0, 100000);
+
+  const { rows } = await query(
+    `SELECT id, kind, subtype, name, source_book, summary, count(*) OVER ()::int AS total
+     FROM rule_entries, websearch_to_tsquery('english', $1) AS words
+     WHERE ($1 = '' OR search @@ words OR lower(name) LIKE $2)
+       AND ($3::text IS NULL OR kind = $3)
+       AND ($4::text IS NULL OR source_book = $4)
+       AND tags @> $5::text[]
+     ORDER BY lower(name) = lower($1) DESC,
+              lower(name) LIKE $2 DESC,
+              ts_rank(search, words) DESC,
+              name, id
+     LIMIT $6 OFFSET $7`,
+    [q, `${escapeLike(q.toLowerCase())}%`, kind, book, tags, limit, offset],
+  );
+  res.json({
+    results: rows.map(({ total, ...entry }) => entry),
+    total: rows[0]?.total ?? 0,
+    limit,
+    offset,
+  });
+}));
+
+// The filter choices never change while the server runs, so they're worked out once.
+let filterChoices = null;
+
+// GET /api/rules/filters  ->  the kinds, books and spell lists to choose from, with how many entries each has
+router.get('/filters', wrap(async (req, res) => {
+  if (!filterChoices) {
+    const kinds = await query('SELECT kind, count(*)::int AS count FROM rule_entries GROUP BY kind ORDER BY kind');
+    const books = await query(
+      'SELECT source_book AS book, count(*)::int AS count FROM rule_entries GROUP BY source_book ORDER BY source_book',
+    );
+    const spellLists = await query(
+      `SELECT substr(tag, 6) AS list, count(*)::int AS count
+       FROM rule_entries, unnest(tags) AS tag
+       WHERE kind = 'spell' AND tag LIKE 'list:%'
+       GROUP BY tag ORDER BY tag`,
+    );
+    filterChoices = { kinds: kinds.rows, books: books.rows, spellLists: spellLists.rows };
+  }
+  res.json(filterChoices);
+}));
+
+// GET /api/rules/entries/pf1e:crb:spells/fireball  ->  one entry, the section it belongs to, the entries inside it,
+// and whether I've bookmarked it. Entry ids contain slashes, so everything after /entries/ is the id.
+router.get(/^\/entries\/(.+)$/, wrap(async (req, res) => {
+  const id = req.params[0];
+  const { rows } = await query(
+    `SELECT e.id, e.game_system, e.kind, e.subtype, e.name, e.source_book, e.license_id, e.attribution,
+            e.summary, e.body_html, e.tags, e.data,
+            (SELECT json_build_object('id', p.id, 'name', p.name, 'kind', p.kind)
+             FROM rule_entries p WHERE p.id = e.parent_id) AS parent,
+            EXISTS (SELECT 1 FROM bookmarks b WHERE b.entry_id = e.id AND b.user_id = $2) AS bookmarked
+     FROM rule_entries e
+     WHERE e.id = $1`,
+    [id, req.user.id],
+  );
+  if (!rows[0]) throw new HttpError(404, 'Rule not found');
+
+  const children = await query(
+    'SELECT id, kind, name, summary FROM rule_entries WHERE parent_id = $1 ORDER BY name, id',
+    [id],
+  );
+  res.json({ entry: { ...rows[0], children: children.rows } });
+}));
+
+export default router;
