@@ -1,0 +1,6 @@
+{
+  "name": "grimoire-shared",
+  "private": true,
+  "type": "module",
+  "description": "Pathfinder 1e math used by both the server and the client"
+}
