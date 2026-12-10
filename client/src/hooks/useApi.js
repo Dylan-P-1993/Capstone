@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 
-/** Loads data from the API when a page opens, and again whenever the path changes. */
+/** Loads data from the API when a page opens, and again whenever the path changes. A null path loads nothing. */
 export function useApi(path) {
   // Remembers which path the data came from, so a new page never shows the last page's data.
   const [result, setResult] = useState({ path: null, data: null, error: null });
@@ -9,8 +9,12 @@ export function useApi(path) {
 
   useEffect(() => {
     // Stop the old request if the user leaves the page before it finishes.
+    if (path === null) {
+      setResult({ path: null, data: null, error: null });
+      return undefined;
+    }
     const controller = new AbortController();
-    setResult((r) => ({ ...r, path: null }));
+    setResult((r) => ({ ...r, path: undefined }));
     api(path, { signal: controller.signal })
       .then((data) => setResult({ path, data, error: null }))
       .catch((err) => {
