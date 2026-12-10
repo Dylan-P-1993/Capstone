@@ -21,6 +21,8 @@ export default function TopBar() {
             <NavLink to="/campaigns" end>
               Campaigns
             </NavLink>
+            <NavLink to="/rules">Rules</NavLink>
+            <NavLink to="/bookmarks">Bookmarks</NavLink>
             <span className="topbar-user">{user.username}</span>
             <button type="button" className="link-button" onClick={logOut}>
               Log out

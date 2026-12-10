@@ -5,6 +5,9 @@ import Landing from './pages/Landing.jsx';
 import AuthPage from './pages/AuthPage.jsx';
 import Campaigns from './pages/Campaigns.jsx';
 import CampaignPage from './pages/CampaignPage.jsx';
+import RulesSearch from './pages/RulesSearch.jsx';
+import RuleEntry from './pages/RuleEntry.jsx';
+import Bookmarks from './pages/Bookmarks.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -21,6 +24,9 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/campaigns" element={<Campaigns />} />
             <Route path="/campaigns/:id" element={<CampaignPage />} />
+            <Route path="/rules" element={<RulesSearch />} />
+            <Route path="/rules/entry/*" element={<RuleEntry />} />
+            <Route path="/bookmarks" element={<Bookmarks />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

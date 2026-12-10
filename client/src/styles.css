@@ -169,6 +169,54 @@ input:focus, select:focus, textarea:focus {
   .dashboard { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Rules library */
+.rules-search { display: flex; gap: 0.75rem; margin: 1.25rem 0 1rem; }
+.rules-search input { font-size: 1.15rem; }
+.rules-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.75rem; margin-bottom: 1.5rem; }
+.rules-filters label { display: grid; gap: 0.25rem; font-family: var(--caps); color: var(--ink-soft); font-size: 0.95rem; }
+.results-count { margin: 0 0 0.5rem; }
+.rule-list { list-style: none; margin: 0; padding: 0; }
+.rule-list li { padding: 0.7rem 0; border-bottom: 1px solid var(--rule); }
+.rule-list.compact li { padding: 0.35rem 0; }
+.rule-name { font-family: var(--display); font-size: 1.2rem; }
+.rule-book { margin-left: 0.6rem; font-size: 0.9rem; }
+.rule-summary { margin: 0.2rem 0 0; color: var(--ink-soft); }
+.kind-badge {
+  font-family: var(--caps); font-size: 0.78rem; letter-spacing: 0.05em; padding: 0 0.45rem; white-space: nowrap;
+  border: 1px solid var(--rule-dark); border-radius: 999px; color: var(--ink-soft); background: rgba(255, 252, 240, 0.6);
+}
+.pager { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
+.bookmark-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+
+/* One rule */
+.breadcrumbs { margin-bottom: 0.25rem; }
+.entry-meta { margin: 0.4rem 0 0.75rem; }
+.bookmark-control { display: grid; gap: 0.4rem; }
+.stat-block {
+  margin: 1rem 0 1.5rem; padding: 0.75rem 1rem; display: grid; gap: 0.2rem;
+  border-top: 2px solid var(--rubric); border-bottom: 2px solid var(--rubric); background: rgba(255, 252, 240, 0.45);
+}
+.stat-block div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 0.75rem; }
+.stat-block dt { font-weight: 600; color: var(--ink); }
+.stat-block dd { margin: 0; overflow-wrap: anywhere; }
+.rule-body { overflow-wrap: break-word; }
+.rule-body h1, .rule-body h2, .rule-body h3 { font-size: 1.35rem; margin-top: 1.25rem; }
+.rule-body h4, .rule-body h5, .rule-body h6 { font-family: var(--caps); font-size: 1.05rem; color: var(--ink); margin: 1rem 0 0.25rem; }
+.rule-body table, .features-table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1rem 0; font-size: 0.95rem; }
+.rule-body caption { font-family: var(--caps); text-align: left; padding-bottom: 0.25rem; }
+.rule-body th, .rule-body td, .features-table th, .features-table td { padding: 0.25rem 0.6rem; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.rule-body th, .features-table th { font-family: var(--caps); font-weight: 400; color: var(--ink-soft); border-bottom-color: var(--rule-dark); }
+.rule-body blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--rule-dark); color: var(--ink-soft); }
+.rule-entry section { margin-top: 2rem; }
+.rule-entry h2 { font-size: 1.5rem; }
+.attribution { margin-top: 2.5rem; padding-top: 0.75rem; border-top: 1px solid var(--rule); font-size: 0.85rem; color: var(--ink-faint); }
+
+@media (max-width: 600px) {
+  .stat-block div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .stat-block div + div { margin-top: 0.35rem; }
+  .rules-search input { font-size: 1rem; }
+}
+
 /* Phones */
 @media (max-width: 600px) {
   .desk { padding: 1rem 0.5rem 3rem; }
