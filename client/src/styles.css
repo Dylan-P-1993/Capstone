@@ -13,6 +13,8 @@
   --leather: #4a2c20;
   --leather-dark: #2b1d14;
   --blue: #2f4a6b;
+  --green: #56684a;
+  --hp-mid: #a8792a;
   --display: 'IM Fell English', Georgia, serif;
   --caps: 'IM Fell English SC', Georgia, serif;
   --body: 'EB Garamond', Georgia, serif;
@@ -223,4 +225,58 @@ input:focus, select:focus, textarea:focus {
   .page, .landing .page { padding: 1.5rem 1.25rem; }
   .title { font-size: 2.4rem; }
   .title.small { font-size: 1.7rem; }
+}
+
+/* ---------- Character sheet ---------- */
+.chip {
+  display: inline-block; font-size: 0.8rem; padding: 0 0.5em; margin: 0 0.25em 0.25em 0;
+  border: 1px solid var(--rubric); border-radius: 999px; color: var(--rubric); background: rgba(142, 43, 30, 0.06);
+}
+.sheet-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.sheet-name { font-size: 2.2rem; margin: 0; }
+.lock {
+  cursor: pointer; font-family: var(--caps); padding: 0.35rem 0.8rem; border-radius: 999px;
+  border: 1px solid var(--rule-dark); background: rgba(255, 252, 240, 0.6);
+}
+.lock.unlocked { border-color: var(--rubric); color: var(--rubric); background: rgba(142, 43, 30, 0.08); }
+.unlocked-bar { margin: 0.75rem 0; padding: 0.5rem 0.75rem; border: 1px dashed var(--rubric); border-radius: 6px; background: rgba(142, 43, 30, 0.05); }
+.warnings { margin: 0.75rem 0; padding: 0.5rem 0.75rem 0.5rem 1.75rem; background: rgba(201, 163, 90, 0.2); border: 1px dashed var(--gold); }
+.sheet-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem 2.5rem; margin-top: 1rem; }
+.abilities { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; grid-column: 1 / -1; }
+.ability {
+  display: grid; justify-items: center; padding: 0.5rem 0.25rem; text-align: center;
+  border: 1px solid var(--rule-dark); border-radius: 6px; background: rgba(255, 252, 240, 0.5);
+}
+.ability abbr { font-family: var(--caps); text-decoration: none; color: var(--ink-faint); }
+.ability .score { font-family: var(--display); font-size: 1.9rem; line-height: 1.1; }
+.ability input { width: 4ch; text-align: center; font-size: 1.4rem; padding: 0.1rem; }
+.ability .mod { font-size: 0.95rem; color: var(--rubric); }
+.vitals { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(240px, 1fr) 2fr; gap: 1rem 2rem; align-items: start; }
+.hp-box { padding: 0.75rem 1rem; border: 1px solid var(--rule-dark); border-radius: 6px; background: rgba(255, 252, 240, 0.5); grid-row: span 3; }
+.hp-numbers { display: flex; align-items: baseline; gap: 0.5rem; flex-wrap: wrap; }
+.hp-current { font-family: var(--display); font-size: 2.6rem; color: var(--rubric); line-height: 1; }
+.hp-bar { display: block; height: 10px; margin: 0.5rem 0; border-radius: 5px; background: rgba(43, 29, 20, 0.15); overflow: hidden; }
+.hp-fill { display: block; height: 100%; background: var(--green); transition: width 0.4s ease; }
+.hp-fill.mid { background: var(--hp-mid); }
+.hp-fill.low { background: var(--rubric); }
+.dying { color: var(--rubric); font-family: var(--caps); margin: 0; }
+.hp-controls { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.hp-controls input { width: 6.5rem; flex: none; }
+.stat-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }
+.stat dt { font-family: var(--caps); color: var(--ink-faint); font-size: 0.85rem; }
+.stat dd { margin: 0; font-family: var(--display); font-size: 1.6rem; line-height: 1.1; }
+.stat dd small { display: block; font-family: var(--body); font-size: 0.75rem; color: var(--ink-faint); }
+.conditions { margin: 0; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.table th { font-family: var(--caps); font-weight: 400; color: var(--ink-faint); text-align: left; border-bottom: 1px solid var(--rule); padding: 0.2rem 0.4rem; }
+.table td { padding: 0.2rem 0.4rem; border-bottom: 1px dotted var(--rule); }
+.table td:nth-child(n + 2), .table th:nth-child(n + 2) { text-align: center; }
+.skills tr.unusable td { color: var(--ink-faint); }
+.class-skill { color: var(--rubric); font-size: 0.7rem; vertical-align: middle; }
+.feat-list { padding-left: 1.2rem; margin: 0.25rem 0; columns: 2; }
+@media (prefers-reduced-motion: reduce) { .hp-fill { transition: none; } }
+@media (max-width: 760px) {
+  .sheet-grid, .vitals { grid-template-columns: minmax(0, 1fr); }
+  .abilities { grid-template-columns: repeat(3, 1fr); }
+  .hp-box { grid-row: auto; }
 }
