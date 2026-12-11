@@ -183,7 +183,14 @@ function MemberList({ campaign, members, onRemoved }) {
               <span className={`role-badge ${m.role}`}>{m.role === 'gm' ? 'GM' : 'Player'}</span>
               {m.role === 'player' && (
                 <div className="muted">
-                  {m.characters.length ? m.characters.map((ch) => ch.name).join(', ') : 'No character yet'}
+                  {m.characters.length
+                    ? m.characters.map((ch, i) => (
+                        <span key={ch.id}>
+                          {i > 0 && ', '}
+                          <Link to={`/characters/${ch.id}`}>{ch.name}</Link>
+                        </span>
+                      ))
+                    : 'No character yet'}
                 </div>
               )}
             </div>
