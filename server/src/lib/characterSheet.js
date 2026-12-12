@@ -1,9 +1,6 @@
 // Loads a character from the database and works out their sheet.
 import { computeCharacter } from '../../../shared/pf1e/character.js';
-
-/** The levels where a class gets a bonus feat. */
-export const bonusFeatLevels = (data) => (data.progression?.features || [])
-  .filter((f) => /bonus feat/i.test(f.name)).map((f) => Number(f.level)).filter(Boolean);
+import { classFromEntry } from '../../../shared/pf1e/build.js';
 
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
@@ -38,22 +35,14 @@ export async function loadCharacter(db, id) {
     abilities: { str: ch.str, dex: ch.dex, con: ch.con, int: ch.int, wis: ch.wis, cha: ch.cha },
     gestalt: ch.gestalt,
     classes: classes.rows.map((c) => ({
-      id: c.class_id,
-      name: c.name,
+      ...classFromEntry({ id: c.class_id, name: c.name, data: c.data }),
       levels: c.levels,
       track: c.track,
-      hitDie: c.data.hitDie,
-      bab: c.data.progression?.babProgression,
-      saves: c.data.progression?.saves,
-      classSkills: c.data.classSkills,
-      skillRanksPerLevel: c.data.skillRanksPerLevel,
-      prestige: c.data.category === 'prestige',
-      bonusFeatLevels: bonusFeatLevels(c.data),
     })),
     skills: Object.fromEntries(skills.rows.map((s) => [s.skill_name, s.ranks])),
     feats: feats.rows.map((f) => f.id),
     items: items.rows.map((i) => ({
-      id: i.id, name: i.name, category: i.category, armorBonus: i.armor_bonus, maxDex: i.max_dex,
+      id: i.id, entryId: i.entry_id, name: i.name, category: i.category, armorBonus: i.armor_bonus, maxDex: i.max_dex,
       armorCheck: i.armor_check, enhancement: i.enhancement, damageDice: i.damage_dice, crit: i.crit,
       attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
     })),
