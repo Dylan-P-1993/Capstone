@@ -1,6 +1,6 @@
 // Checks a build from the character creator and saves it to the database.
 import { checkBuild, classFromEntry } from '../../../shared/pf1e/build.js';
-import { CORE_RACES, raceFromEntry } from '../../../shared/pf1e/races.js';
+import { RACES } from '../../../shared/pf1e/races.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { HttpError } from './http.js';
 
@@ -22,24 +22,16 @@ export async function loadClasses(db) {
 
 // The races never change while the server runs either.
 let raceCache = null;
-const RACE_GROUPS = { featured_race: 'featured', uncommon_race: 'uncommon' };
 
-/** The core races, plus the featured and uncommon races from the Advanced Race Guide. */
+/** Every race in the race table that's in the rules library, with its summary for the creator. */
 export async function loadRaces(db) {
   if (!raceCache) {
-    const { rows } = await db.query(
-      `SELECT id, name, subtype, summary, body_html FROM rule_entries
-       WHERE id = ANY($1) OR (id LIKE 'pf1e:arg:races/%' AND subtype = ANY($2))
-       ORDER BY name`,
-      [Object.keys(CORE_RACES), Object.keys(RACE_GROUPS)],
-    );
-    const races = [];
-    for (const row of rows) {
-      // The core races use their hand-checked numbers; the rest are read from their rules entry.
-      const numbers = CORE_RACES[row.id] || raceFromEntry(row);
-      if (numbers) races.push({ id: row.id, ...numbers, summary: row.summary, group: RACE_GROUPS[row.subtype] || 'core' });
-    }
-    raceCache = races;
+    const { rows } = await db.query('SELECT id, summary FROM rule_entries WHERE id = ANY($1)', [Object.keys(RACES)]);
+    const summaries = Object.fromEntries(rows.map((r) => [r.id, r.summary]));
+    raceCache = Object.entries(RACES)
+      .filter(([id]) => id in summaries)
+      .map(([id, race]) => ({ id, ...race, summary: summaries[id] }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
   return raceCache;
 }
@@ -63,8 +55,10 @@ export async function validateBuild(db, build) {
   const { problems, sheet, input } = checkBuild(build, classesById, await racesById(db));
 
   if (!problems.length && input.feats.length) {
-    const { rows } = await db.query("SELECT id FROM rule_entries WHERE kind = 'feat' AND id = ANY($1)", [input.feats]);
-    if (rows.length !== input.feats.length) problems.push('One of the feats isn’t in the rules library.');
+    // The same feat can appear more than once with different choices, so only distinct ids are checked.
+    const ids = [...new Set(input.feats.map((f) => f.id))];
+    const { rows } = await db.query("SELECT id FROM rule_entries WHERE kind = 'feat' AND id = ANY($1)", [ids]);
+    if (rows.length !== ids.length) problems.push('One of the feats isn’t in the rules library.');
   }
   if (problems.length) throw new HttpError(400, problems.join(' '));
   return { sheet, input };
@@ -89,8 +83,9 @@ export async function saveBuildParts(client, characterId, input) {
     [characterId, JSON.stringify(input.skills)],
   );
   await client.query(
-    'INSERT INTO character_feats (character_id, feat_id) SELECT $1, unnest($2::text[])',
-    [characterId, input.feats],
+    `INSERT INTO character_feats (character_id, feat_id, choice)
+     SELECT $1, f.id, f.choice FROM json_to_recordset($2) AS f(id text, choice text)`,
+    [characterId, JSON.stringify(input.feats)],
   );
   await client.query(
     `INSERT INTO character_items (character_id, entry_id, name, category, armor_bonus, max_dex, armor_check,

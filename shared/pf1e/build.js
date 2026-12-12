@@ -1,7 +1,9 @@
 // A build is everything the player picks in the creator.
 // The server and the browser both check builds here, so the preview and the server always agree.
 import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js';
-import { CORE_RACES } from './races.js';
+import { RACES } from './races.js';
+import { featChoice, SPELL_SCHOOLS } from './feats.js';
+import { WEAPONS, WEAPON_GROUP_NAMES } from './equipment.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -10,7 +12,7 @@ const SKILLS_WITH_KINDS = ['Craft', 'Perform', 'Profession'];
 
 /** The levels where a class gets a bonus feat. */
 export const bonusFeatLevels = (data) => (data.progression?.features || [])
-  .filter((f) => /bonus feat/i.test(f.name)).map((f) => Number(f.level)).filter(Boolean);
+  .filter((f) => /bonus feat|combat style feat/i.test(f.name)).map((f) => Number(f.level)).filter(Boolean);
 
 /** Turns a class from the rules library into the numbers the character math needs. */
 export function classFromEntry({ id, name, data = {} }) {
@@ -24,6 +26,9 @@ export function classFromEntry({ id, name, data = {} }) {
     skillRanksPerLevel: data.skillRanksPerLevel,
     prestige: data.category === 'prestige',
     bonusFeatLevels: bonusFeatLevels(data),
+    spellStat: data.progression?.spellStat?.toLowerCase() || null,
+    spellsPerDay: data.progression?.spellsPerDay && Object.keys(data.progression.spellsPerDay).length
+      ? data.progression.spellsPerDay : null,
   };
 }
 
@@ -56,7 +61,7 @@ function itemProblem(item, i) {
 }
 
 /** Checks a build and works out its sheet. Returns the problems found, which is empty if it can be saved. */
-export function checkBuild(build, classesById, racesById = CORE_RACES) {
+export function checkBuild(build, classesById, racesById = RACES) {
   const problems = [];
   const b = build || {};
 
@@ -97,8 +102,43 @@ export function checkBuild(build, classesById, racesById = CORE_RACES) {
     if (!whole(ranks) || ranks < 0) problems.push(`${name}: ranks must be a whole number.`);
   }
 
-  const feats = Array.isArray(b.feats) ? b.feats : [];
-  if (feats.some((f) => typeof f !== 'string') || new Set(feats).size !== feats.length) problems.push('Each feat can only be chosen once.');
+  // Feats are ids, or { id, choice } for feats like Skill Focus that can be taken again with a different choice.
+  const feats = (Array.isArray(b.feats) ? b.feats : []).map((f) => (typeof f === 'string' ? { id: f, choice: '' } : f));
+  if (feats.some((f) => !f || typeof f.id !== 'string' || typeof (f.choice ?? '') !== 'string')) problems.push('A feat is missing its id.');
+  else {
+    const keys = feats.map((f) => `${f.id}|${f.choice || ''}`);
+    if (new Set(keys).size !== keys.length) problems.push('Each feat can only be chosen once (or once per choice).');
+    for (const f of feats) {
+      const kind = featChoice(f.id);
+      const choice = f.choice || '';
+      if (kind && !choice) problems.push(`${featLabel(f.id)}: choose a ${kind}.`);
+      if (kind === 'skill' && choice && !isKnownSkill(choice)) problems.push(`${featLabel(f.id)}: unknown skill ${choice}.`);
+      if (kind === 'weapon' && choice.length > 60) problems.push(`${featLabel(f.id)}: that weapon name is too long.`);
+      if (kind === 'school' && choice && !SPELL_SCHOOLS.includes(choice)) problems.push(`${featLabel(f.id)}: unknown school.`);
+      if (!kind && choice) problems.push(`${featLabel(f.id)} doesn’t take a choice.`);
+    }
+  }
+
+  // Choices: favored classes, race skill picks and fighter weapon training groups.
+  const choices = b.choices && typeof b.choices === 'object' && !Array.isArray(b.choices) ? b.choices : {};
+  const favored = Array.isArray(choices.favored) ? choices.favored : [];
+  if (race && favored.length > (race.favoredClasses || 1)) problems.push(`A ${race.name} has ${race.favoredClasses || 1} favored class${race.favoredClasses > 1 ? 'es' : ''}.`);
+  for (const f of favored) {
+    if (!classes.some((c) => c?.id === f?.classId)) problems.push('A favored class must be one of your classes.');
+    if (!['hp', 'skill'].includes(f?.bonus)) problems.push('A favored class gives +1 HP or +1 skill rank each level.');
+  }
+  if (new Set(favored.map((f) => f?.classId)).size !== favored.length) problems.push('Each favored class can only be chosen once.');
+  const raceSkills = Array.isArray(choices.raceSkills) ? choices.raceSkills : [];
+  const pick = race?.skillChoices;
+  if (raceSkills.length > (pick?.count || 0)) problems.push(`${race?.name || 'This race'} doesn’t get that many skill picks.`);
+  for (const name of raceSkills) {
+    if (typeof name !== 'string' || !isKnownSkill(name)) problems.push(`Unknown skill: ${name}.`);
+    else if (pick?.kinds && !pick.kinds.some((k) => name.startsWith(`${k} (`))) problems.push(`${pick.label} must be a ${pick.kinds.join(' or ')} skill.`);
+  }
+  if (new Set(raceSkills).size !== raceSkills.length) problems.push('Pick different skills.');
+  if (choices.raceSkillFocus != null && (!race?.skillFocusChoice || !isKnownSkill(choices.raceSkillFocus))) problems.push('That racial Skill Focus choice isn’t valid.');
+  const groups = Array.isArray(choices.weaponTraining) ? choices.weaponTraining : [];
+  if (groups.some((g) => !(g in WEAPON_GROUP_NAMES)) || new Set(groups).size !== groups.length) problems.push('Weapon training groups must be different known groups.');
 
   const items = Array.isArray(b.items) ? b.items : [];
   if (items.length > 50) problems.push('That’s too much gear (50 items at most).');
@@ -118,7 +158,13 @@ export function checkBuild(build, classesById, racesById = CORE_RACES) {
     gestalt: Boolean(b.gestalt),
     classes: classes.map((c) => ({ ...classesById[c.id], levels: c.levels, track: c.track ?? 1 })),
     skills: Object.fromEntries(Object.entries(skills).filter(([, r]) => r > 0)),
-    feats,
+    feats: feats.map((f) => ({ id: f.id, choice: f.choice || '' })),
+    choices: {
+      favored: favored.map((f) => ({ classId: f.classId, bonus: f.bonus })),
+      raceSkills,
+      raceSkillFocus: race.skillFocusChoice ? choices.raceSkillFocus || null : null,
+      weaponTraining: groups,
+    },
     items,
   };
   const sheet = computeCharacter(input);
@@ -133,5 +179,18 @@ export function checkBuild(build, classesById, racesById = CORE_RACES) {
   if (sheet.featSlots.chosen > sheet.featSlots.available) {
     problems.push(`${sheet.featSlots.chosen} feats chosen, but only ${sheet.featSlots.available} available.`);
   }
+  if (race.skillChoices && raceSkills.length < race.skillChoices.count) {
+    problems.push(`${race.skillChoices.label}: pick ${race.skillChoices.count === 1 ? 'a skill' : `${race.skillChoices.count} skills`}.`);
+  }
+  if (race.skillFocusChoice && !choices.raceSkillFocus) problems.push(`${race.name}: pick a skill for your bonus Skill Focus.`);
   return { problems, sheet, input };
 }
+
+/** "pf1e:crb:feats/skill-focus" -> "Skill focus" */
+const featLabel = (id) => {
+  const words = String(id).split('/').pop().replace(/-/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** The names of the weapons in the equipment list, for Weapon Focus and similar feats. */
+export const WEAPON_NAMES = WEAPONS.map((w) => w.name);

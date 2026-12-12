@@ -1,110 +1,308 @@
-// Core Rulebook races and the numbers the sheet needs from each.
-// The rules library has the race descriptions but not these numbers.
-export const CORE_RACES = {
-  'pf1e:crb:races/dwarves': {
-    name: 'Dwarf', size: 'Medium', speed: 20,
+// Every playable race and the numbers the sheet needs from each, checked against the race's rules text.
+// Bonuses that are always on are added to the sheet. Bonuses that only apply sometimes go in `situational`,
+// as [what they affect, what they say], so the sheet can show them next to that number.
+// A skill bonus on a skill with kinds uses the full name, like "Craft (alchemy)".
+
+const CORE = 'pf1e:crb:races/';
+const ARG = 'pf1e:arg:races/';
+
+// Traits several races share.
+const HATES = (foes) => ['attack', `+1 on attack rolls against ${foes}`];
+const GIANT_DODGE = ['ac', '+4 dodge bonus to AC against giants'];
+const ENCHANTMENT = ['saves', '+2 on saves against enchantment spells and effects; immune to magic sleep'];
+const STABILITY = ['cmd', '+4 CMD against bull rush and trip while standing on the ground'];
+const STONECUNNING = ['skills', '+2 Perception to notice unusual stonework, such as traps and hidden doors in stone'];
+
+export const RACES = {
+  [`${CORE}dwarves`]: {
+    name: 'Dwarf', group: 'core', size: 'Medium', speed: 20, armorDoesNotSlow: true,
     abilities: { con: 2, wis: 2, cha: -2 },
+    situational: [
+      GIANT_DODGE,
+      ['skills', '+2 Appraise to price nonmagical goods with precious metals or gems'],
+      HATES('orcs and goblinoids'),
+      ['saves', '+2 on saves against poison, spells and spell-like abilities'],
+      STABILITY,
+      STONECUNNING,
+    ],
   },
-  'pf1e:crb:races/elves': {
-    name: 'Elf', size: 'Medium', speed: 30,
+  [`${CORE}elves`]: {
+    name: 'Elf', group: 'core', size: 'Medium', speed: 30,
     abilities: { dex: 2, int: 2, con: -2 },
-    skills: { Perception: 2 }, // Keen Senses
+    skills: { Perception: 2 },
+    situational: [
+      ENCHANTMENT,
+      ['other', '+2 on caster level checks to overcome spell resistance'],
+      ['skills', '+2 Spellcraft to identify the properties of magic items'],
+    ],
   },
-  'pf1e:crb:races/gnomes': {
-    name: 'Gnome', size: 'Small', speed: 20,
+  [`${CORE}gnomes`]: {
+    name: 'Gnome', group: 'core', size: 'Small', speed: 20,
     abilities: { con: 2, cha: 2, str: -2 },
-    skills: { Perception: 2 }, // Keen Senses
+    skills: { Perception: 2 },
+    // Obsessive: +2 on one Craft or Profession skill of the player's choice.
+    skillChoices: { count: 1, bonus: 2, kinds: ['Craft', 'Profession'], label: 'Obsessive' },
+    situational: [
+      GIANT_DODGE,
+      HATES('reptilian and goblinoid humanoids'),
+      ['saves', '+2 on saves against illusion spells and effects'],
+      ['other', '+1 to the save DC of illusion spells you cast'],
+    ],
   },
-  'pf1e:crb:races/half-elves': {
-    name: 'Half-Elf', size: 'Medium', speed: 30,
-    chooseBonus: true, // +2 to one ability score of the player's choice
-    skills: { Perception: 2 }, // Keen Senses
+  [`${CORE}half-elves`]: {
+    name: 'Half-Elf', group: 'core', size: 'Medium', speed: 30, chooseBonus: true,
+    skills: { Perception: 2 },
+    // Adaptability: Skill Focus as a bonus feat. Multitalented: two favored classes.
+    skillFocusChoice: true,
+    favoredClasses: 2,
+    situational: [ENCHANTMENT],
   },
-  'pf1e:crb:races/half-orcs': {
-    name: 'Half-Orc', size: 'Medium', speed: 30,
-    chooseBonus: true,
-    skills: { Intimidate: 2 }, // Intimidating
+  [`${CORE}half-orcs`]: {
+    name: 'Half-Orc', group: 'core', size: 'Medium', speed: 30, chooseBonus: true,
+    skills: { Intimidate: 2 },
+    situational: [['other', 'Orc ferocity: once a day, keep fighting for 1 more round after dropping below 0 HP']],
   },
-  'pf1e:crb:races/halflings': {
-    name: 'Halfling', size: 'Small', speed: 20,
+  [`${CORE}halflings`]: {
+    name: 'Halfling', group: 'core', size: 'Small', speed: 20,
     abilities: { dex: 2, cha: 2, str: -2 },
-    skills: { Acrobatics: 2, Climb: 2, Perception: 2 }, // Sure-Footed, Keen Senses
-    saves: { fortitude: 1, reflex: 1, will: 1 }, // Halfling Luck
+    skills: { Acrobatics: 2, Climb: 2, Perception: 2 },
+    saves: { fortitude: 1, reflex: 1, will: 1 },
+    situational: [['saves', '+2 on saves against fear (on top of halfling luck)']],
   },
-  'pf1e:crb:races/humans': {
-    name: 'Human', size: 'Medium', speed: 30,
-    chooseBonus: true,
-    bonusSkillRanksPerLevel: 1, // Skilled
-    bonusFeat: true, // Bonus Feat
+  [`${CORE}humans`]: {
+    name: 'Human', group: 'core', size: 'Medium', speed: 30, chooseBonus: true,
+    bonusSkillRanksPerLevel: 1, bonusFeat: true,
+  },
+
+  [`${ARG}aasimars`]: {
+    name: 'Aasimar', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { wis: 2, cha: 2 },
+    skills: { Diplomacy: 2, Perception: 2 },
+    resist: 'acid 5, cold 5, electricity 5',
+  },
+  [`${ARG}catfolk`]: {
+    name: 'Catfolk', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, wis: -2 },
+    skills: { Perception: 2, Stealth: 2, Survival: 2 },
+    situational: [
+      ['saves', 'Cat’s luck: once a day, roll a Reflex save twice and take the better result'],
+      ['speed', '+10 ft. speed when charging, running or withdrawing'],
+    ],
+  },
+  [`${ARG}dhampirs`]: {
+    name: 'Dhampir', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, con: -2 },
+    skills: { Bluff: 2, Perception: 2 },
+    situational: [
+      ['saves', '+2 on saves against disease and mind-affecting effects'],
+      ['other', 'Healed by negative energy and harmed by positive energy'],
+    ],
+  },
+  [`${ARG}drow`]: {
+    name: 'Drow', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, con: -2 },
+    skills: { Perception: 2 },
+    spellResistance: 6,
+    situational: [ENCHANTMENT],
+  },
+  [`${ARG}fetchlings`]: {
+    name: 'Fetchling', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, wis: -2 },
+    skills: { 'Knowledge (planes)': 2, Stealth: 2 },
+    resist: 'cold 5, electricity 5',
+    situational: [['ac', 'Attacks against you in dim light have a 50% miss chance']],
+  },
+  [`${ARG}goblins`]: {
+    name: 'Goblin', group: 'featured', size: 'Small', speed: 30,
+    abilities: { dex: 4, str: -2, cha: -2 },
+    skills: { Ride: 4, Stealth: 4 },
+  },
+  [`${ARG}hobgoblins`]: {
+    name: 'Hobgoblin', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, con: 2 },
+    skills: { Stealth: 4 },
+  },
+  [`${ARG}ifrits`]: {
+    name: 'Ifrit', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, wis: -2 },
+    resist: 'fire 5',
+    situational: [['other', 'Fire bloodline sorcerers treat Charisma as 2 higher for sorcerer spells and abilities']],
+  },
+  [`${ARG}kobolds`]: {
+    name: 'Kobold', group: 'featured', size: 'Small', speed: 30,
+    abilities: { dex: 2, str: -4, con: -2 },
+    naturalArmor: 1,
+    skills: { 'Craft (traps)': 2, Perception: 2, 'Profession (miner)': 2 },
+    classSkills: ['Craft (traps)', 'Stealth'],
+  },
+  [`${ARG}orcs`]: {
+    name: 'Orc', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { str: 4, int: -2, wis: -2, cha: -2 },
+    situational: [['other', 'Ferocity: keep fighting below 0 HP (staggered, losing 1 HP a round)']],
+  },
+  [`${ARG}oreads`]: {
+    name: 'Oread', group: 'featured', size: 'Medium', speed: 20,
+    abilities: { str: 2, wis: 2, cha: -2 },
+    resist: 'acid 5',
+  },
+  [`${ARG}ratfolk`]: {
+    name: 'Ratfolk', group: 'featured', size: 'Small', speed: 20,
+    abilities: { dex: 2, int: 2, str: -2 },
+    skills: { 'Craft (alchemy)': 2, Perception: 2, 'Use Magic Device': 2 },
+    situational: [
+      ['skills', '+4 Handle Animal to influence rodents'],
+      ['attack', 'Swarming: two ratfolk in the same square attacking the same foe count as flanking it'],
+    ],
+  },
+  [`${ARG}sylphs`]: {
+    name: 'Sylph', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, int: 2, con: -2 },
+    resist: 'electricity 5',
+  },
+  [`${ARG}tengus`]: {
+    name: 'Tengu', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, wis: 2, con: -2 },
+    skills: { Perception: 2, Stealth: 2, Linguistics: 4 },
+    naturalAttacks: [{ name: 'Bite', damage: '1d3' }],
+  },
+  [`${ARG}tieflings`]: {
+    name: 'Tiefling', group: 'featured', size: 'Medium', speed: 30,
+    abilities: { dex: 2, int: 2, cha: -2 },
+    skills: { Bluff: 2, Stealth: 2 },
+    resist: 'cold 5, electricity 5, fire 5',
+  },
+  [`${ARG}undines`]: {
+    name: 'Undine', group: 'featured', size: 'Medium', speed: 30, swim: 30,
+    abilities: { dex: 2, wis: 2, str: -2 },
+    classSkills: ['Swim'],
+    resist: 'cold 5',
+  },
+
+  [`${ARG}changelings`]: {
+    name: 'Changeling', group: 'uncommon', size: 'Medium', speed: 30,
+    abilities: { wis: 2, cha: 2, con: -2 },
+    naturalArmor: 1,
+    naturalAttacks: [{ name: 'Claw', damage: '1d4', count: 2 }],
+  },
+  [`${ARG}duergar`]: {
+    name: 'Duergar', group: 'uncommon', size: 'Medium', speed: 20, armorDoesNotSlow: true,
+    abilities: { con: 2, wis: 2, cha: -4 },
+    situational: [
+      ['saves', '+2 on saves against spells and spell-like abilities; immune to paralysis, phantasms and poison'],
+      STABILITY,
+    ],
+  },
+  [`${ARG}gillmen`]: {
+    name: 'Gillman', group: 'uncommon', size: 'Medium', speed: 30, swim: 30,
+    abilities: { con: 2, cha: 2, wis: -2 },
+    classSkills: ['Swim'],
+    situational: [['saves', '+2 on saves against enchantments that aren’t from aboleths, −2 against aboleths']],
+  },
+  [`${ARG}gripplis`]: {
+    name: 'Grippli', group: 'uncommon', size: 'Small', speed: 30, climb: 20,
+    abilities: { dex: 2, wis: 2, str: -2 },
+    situational: [['skills', '+4 Stealth in marshes and forests']],
+  },
+  [`${ARG}kitsune`]: {
+    name: 'Kitsune', group: 'uncommon', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, str: -2 },
+    skills: { Acrobatics: 2 },
+    naturalAttacks: [{ name: 'Bite (natural form only)', damage: '1d4' }],
+    situational: [
+      ['skills', '+10 Disguise to appear human while in human form'],
+      ['other', '+1 to the save DC of enchantment spells you cast'],
+    ],
+  },
+  [`${ARG}merfolk`]: {
+    name: 'Merfolk', group: 'uncommon', size: 'Medium', speed: 5, swim: 50,
+    abilities: { dex: 2, con: 2, cha: 2 },
+    naturalArmor: 2,
+    situational: [['cmd', 'Can’t be tripped']],
+  },
+  [`${ARG}nagaji`]: {
+    name: 'Nagaji', group: 'uncommon', size: 'Medium', speed: 30,
+    abilities: { str: 2, cha: 2, int: -2 },
+    naturalArmor: 1,
+    skills: { Perception: 2 },
+    situational: [
+      ['saves', '+2 on saves against mind-affecting effects and poison'],
+      ['skills', '+2 Handle Animal with reptiles'],
+    ],
+  },
+  [`${ARG}samsarans`]: {
+    name: 'Samsaran', group: 'uncommon', size: 'Medium', speed: 30,
+    abilities: { int: 2, wis: 2, con: -2 },
+    // Shards of the Past: two skills of the player's choice get +2 and are always class skills.
+    skillChoices: { count: 2, bonus: 2, classSkill: true, label: 'Shards of the past' },
+    situational: [['saves', '+2 on saves against death effects and negative energy, and Fortitude saves to remove negative levels']],
+  },
+  [`${ARG}strix`]: {
+    name: 'Strix', group: 'uncommon', size: 'Medium', speed: 30, fly: 60,
+    abilities: { dex: 2, cha: -2 },
+    situational: [
+      HATES('humans'),
+      ['skills', '+2 Perception and Stealth in dim light or darkness'],
+      ['saves', '+2 on saves against illusion spells and effects'],
+    ],
+  },
+  [`${ARG}sulis`]: {
+    name: 'Suli', group: 'uncommon', size: 'Medium', speed: 30,
+    abilities: { str: 2, cha: 2, int: -2 },
+    skills: { Diplomacy: 2, 'Sense Motive': 2 },
+    resist: 'acid 5, cold 5, electricity 5, fire 5',
+  },
+  [`${ARG}svirfneblin`]: {
+    name: 'Svirfneblin', group: 'uncommon', size: 'Small', speed: 20,
+    abilities: { dex: 2, wis: 2, str: -2, cha: -4 },
+    dodge: 2,
+    saves: { fortitude: 2, reflex: 2, will: 2 },
+    skills: { Stealth: 2, 'Craft (alchemy)': 2, Perception: 2 },
+    spellResistance: 11,
+    situational: [
+      ['skills', 'Stealth bonus rises to +4 underground'],
+      HATES('reptilian and dwarf humanoids'),
+      STONECUNNING,
+      ['other', '+1 to the save DC of illusion spells you cast'],
+    ],
+  },
+  [`${ARG}vanaras`]: {
+    name: 'Vanara', group: 'uncommon', size: 'Medium', speed: 30, climb: 30,
+    abilities: { dex: 2, wis: 2, cha: -2 },
+    skills: { Acrobatics: 2, Stealth: 2 },
+  },
+  [`${ARG}vishkanyas`]: {
+    name: 'Vishkanya', group: 'uncommon', size: 'Medium', speed: 30,
+    abilities: { dex: 2, cha: 2, wis: -2 },
+    skills: { Perception: 2, 'Escape Artist': 2, Stealth: 2 },
+    // The bonus equals the character's Hit Dice, so the sheet fills in the level.
+    situational: [['saves', '+{level} on saves against poison']],
+  },
+  [`${ARG}wayangs`]: {
+    name: 'Wayang', group: 'uncommon', size: 'Small', speed: 20,
+    abilities: { dex: 2, int: 2, wis: -2 },
+    skills: { Perception: 2, Stealth: 2 },
+    situational: [
+      ['saves', '+2 on saves against shadow spells'],
+      ['other', '+1 to the save DC of shadow spells you cast'],
+    ],
   },
 };
+
+/** The seven Core Rulebook races. */
+export const CORE_RACES = Object.fromEntries(Object.entries(RACES).filter(([, r]) => r.group === 'core'));
 
 // Size modifiers (Core Rulebook, Table 8-1 and Combat chapter).
 export const SIZE = {
-  Small: { acAttack: 1, cmb: -1, stealth: 4 },
-  Medium: { acAttack: 0, cmb: 0, stealth: 0 },
+  Small: { acAttack: 1, cmb: -1, stealth: 4, fly: 2 },
+  Medium: { acAttack: 0, cmb: 0, stealth: 0, fly: 0 },
 };
 
-/** Final ability scores after racial adjustments. `race` is a race's numbers, or the id of a core race. */
+/** Final ability scores after racial adjustments. `race` is a race's numbers, or a race id. */
 export function applyRace(raceOrId, base, chosenBonus) {
-  const race = typeof raceOrId === 'string' ? CORE_RACES[raceOrId] : raceOrId;
+  const race = typeof raceOrId === 'string' ? RACES[raceOrId] : raceOrId;
   const out = { ...base };
   if (!race) return out;
   for (const [ab, n] of Object.entries(race.abilities || {})) out[ab] += n;
   if (race.chooseBonus && chosenBonus) out[chosenBonus] += 2;
   return out;
-}
-
-const ABILITY_WORDS = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
-const SKILL_NAMES = ['Acrobatics', 'Appraise', 'Bluff', 'Climb', 'Craft', 'Diplomacy', 'Disable Device', 'Disguise',
-  'Escape Artist', 'Fly', 'Handle Animal', 'Heal', 'Intimidate', 'Knowledge', 'Linguistics', 'Perception', 'Perform',
-  'Profession', 'Ride', 'Sense Motive', 'Sleight of Hand', 'Spellcraft', 'Stealth', 'Survival', 'Swim', 'Use Magic Device'];
-
-// Strips tags and turns dash codes into plain minus signs.
-const plainText = (html) => html.replace(/<[^>]+>/g, '').replace(/&ndash;|&minus;|–|−/g, '-')
-  .replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ').trim();
-
-/** "Tengus" -> "Tengu", "Gillmen" -> "Gillman". Names like "Catfolk" and "Drow" stay the same. */
-export function singularRace(name) {
-  if (/men$/.test(name)) return name.replace(/men$/, 'man');
-  if (/[^s]s$/.test(name)) return name.slice(0, -1);
-  return name;
-}
-
-/** Reads a race's ability changes, size, speed and simple bonuses from its Advanced Race Guide entry. */
-// Bonuses that only apply sometimes, like "+2 against poison", are left out.
-export function raceFromEntry({ name, body_html: html = '' }) {
-  const start = html.search(/<h3>[^<]*Racial Traits<\/h3>/i);
-  if (start < 0) return null;
-  const rest = html.slice(start + 4);
-  const end = rest.search(/<h3>/);
-  const section = end < 0 ? rest : rest.slice(0, end);
-  // Each trait is a heading followed by a paragraph.
-  const traits = [...section.matchAll(/<h4>(.*?)<\/h4>\s*<p[^>]*>(.*?)<\/p>/g)].map((m) => [plainText(m[1]), plainText(m[2])]);
-
-  const race = { name: singularRace(name), size: 'Medium', speed: null, abilities: {}, skills: {}, saves: {} };
-  for (const [heading, text] of traits) {
-    const mods = [...heading.matchAll(/([+-]\d+) (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma)/gi)];
-    if (mods.length && mods.length === heading.split(',').length) {
-      for (const m of mods) race.abilities[ABILITY_WORDS[m[2].toLowerCase()]] = Number(m[1]);
-    }
-    if (/^\+2 to One Ability Score$/i.test(heading)) race.chooseBonus = true;
-    if (/^(Small|Medium)$/i.test(heading)) race.size = heading[0].toUpperCase() + heading.slice(1).toLowerCase();
-    const speed = /base (?:land )?speed of (\d+) feet/i.exec(text);
-    if (speed && race.speed === null) race.speed = Number(speed[1]);
-
-    for (const sentence of text.split(/(?<=\.)\s+/)) {
-      // Only sentences that end right after "checks." count, so bonuses with conditions are skipped.
-      const skill = /an? \+(\d) racial bonus on ([A-Z][A-Za-z ]+?(?:, (?:and )?[A-Z][A-Za-z ]+?)*(?:,? and [A-Z][A-Za-z ]+?)?) (?:skill )?checks\.$/.exec(sentence);
-      if (skill) {
-        const names = skill[2].split(/,? and |, /);
-        if (names.every((n) => SKILL_NAMES.includes(n))) for (const n of names) race.skills[n] = Number(skill[1]);
-      }
-      const saves = /an? \+(\d) racial bonus on all saving throws\.$/.exec(sentence);
-      if (saves) race.saves = { fortitude: Number(saves[1]), reflex: Number(saves[1]), will: Number(saves[1]) };
-    }
-  }
-  // A few entries don't say their speed in a way we can read. Small races are usually slow.
-  if (race.speed === null) race.speed = race.size === 'Small' ? 20 : 30;
-  return race;
 }

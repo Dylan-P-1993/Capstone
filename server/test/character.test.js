@@ -74,7 +74,7 @@ test('Mira, half-elf magus 5', () => {
   assert.equal(s.initiative, 2);
   assert.equal(s.cmb, 5);
   assert.equal(s.cmd, 17);
-  assert.deepEqual(s.attacks[0], { name: '+1 scimitar', bonus: 6, damage: '1d6+3', crit: '18–20/×2' });
+  assert.deepEqual(s.attacks[0], { name: '+1 scimitar', bonus: 6, attacks: '+6', damage: '1d6+3', crit: '18–20/×2' });
   const skill = (n) => s.skills.find((k) => k.name === n);
   assert.equal(skill('Knowledge (arcana)').total, 12);
   assert.equal(skill('Perception').total, 6); // 4 ranks + Keen Senses, not a magus class skill

@@ -19,8 +19,8 @@ export async function loadCharacter(db, id) {
        WHERE cc.character_id = $1 ORDER BY cc.id`, [id]),
     db.query('SELECT skill_name, ranks FROM character_skills WHERE character_id = $1', [id]),
     db.query(
-      `SELECT f.feat_id AS id, r.name FROM character_feats f JOIN rule_entries r ON r.id = f.feat_id
-       WHERE f.character_id = $1 ORDER BY r.name`, [id]),
+      `SELECT f.feat_id AS id, f.choice, r.name FROM character_feats f JOIN rule_entries r ON r.id = f.feat_id
+       WHERE f.character_id = $1 ORDER BY r.name, f.choice`, [id]),
     db.query('SELECT * FROM character_items WHERE character_id = $1 ORDER BY id', [id]),
     // Conditions are stored on the character's place in the current fight, if there is one.
     db.query(
@@ -36,13 +36,14 @@ export async function loadCharacter(db, id) {
     racialBonus: ch.racial_bonus,
     abilities: { str: ch.str, dex: ch.dex, con: ch.con, int: ch.int, wis: ch.wis, cha: ch.cha },
     gestalt: ch.gestalt,
+    choices: ch.choices,
     classes: classes.rows.map((c) => ({
       ...classFromEntry({ id: c.class_id, name: c.name, data: c.data }),
       levels: c.levels,
       track: c.track,
     })),
     skills: Object.fromEntries(skills.rows.map((s) => [s.skill_name, s.ranks])),
-    feats: feats.rows.map((f) => f.id),
+    feats: feats.rows.map((f) => ({ id: f.id, choice: f.choice })),
     items: items.rows.map((i) => ({
       id: i.id, entryId: i.entry_id, name: i.name, category: i.category, armorBonus: i.armor_bonus, maxDex: i.max_dex,
       armorCheck: i.armor_check, enhancement: i.enhancement, damageDice: i.damage_dice, crit: i.crit,
@@ -64,6 +65,7 @@ export async function loadCharacter(db, id) {
     racialBonus: ch.racial_bonus,
     statsLocked: ch.stats_locked,
     gestalt: ch.gestalt,
+    choices: ch.choices,
     classes: input.classes.map(({ id: classId, name, levels, track }) => ({ id: classId, name, levels, track })),
     feats: feats.rows,
     items: input.items,

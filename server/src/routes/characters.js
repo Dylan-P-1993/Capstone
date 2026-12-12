@@ -32,10 +32,10 @@ campaignCharacters.post('/', wrap(async (req, res) => {
   const id = await transaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO characters (campaign_id, user_id, name, race_id, racial_bonus, alignment,
-         str, dex, con, int, wis, cha, hp_current, gestalt)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+         str, dex, con, int, wis, cha, hp_current, gestalt, choices)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
       [req.campaignId, req.user.id, req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
-        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt],
+        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt, input.choices],
     );
     await saveBuildParts(client, rows[0].id, input);
     return rows[0].id;
@@ -135,10 +135,11 @@ characters.put('/:id', wrap(async (req, res) => {
   await transaction(async (client) => {
     await client.query(
       `UPDATE characters SET name = $1, race_id = $2, racial_bonus = $3, alignment = $4,
-         str = $5, dex = $6, con = $7, int = $8, wis = $9, cha = $10, hp_current = $11, gestalt = $12
-       WHERE id = $13`,
+         str = $5, dex = $6, con = $7, int = $8, wis = $9, cha = $10, hp_current = $11, gestalt = $12,
+         choices = $13
+       WHERE id = $14`,
       [req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
-        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max - damage, input.gestalt, c.id],
+        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max - damage, input.gestalt, input.choices, c.id],
     );
     await saveBuildParts(client, c.id, input);
   });
