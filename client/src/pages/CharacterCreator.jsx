@@ -1,0 +1,289 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api } from '../api.js';
+import { useApi } from '../hooks/useApi.js';
+import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { checkBuild } from '../../../shared/pf1e/build.js';
+import { pointsSpent } from '../../../shared/pf1e/pointBuy.js';
+import { ConceptStep, AbilitiesStep, ClassesStep, SkillsStep, FeatsStep, GearStep } from '../creator/steps.jsx';
+import { signed } from '../creator/format.js';
+
+const STEPS = [
+  ['Concept', ConceptStep],
+  ['Abilities', AbilitiesStep],
+  ['Classes', ClassesStep],
+  ['Skills', SkillsStep],
+  ['Feats', FeatsStep],
+  ['Gear', GearStep],
+];
+
+const EMPTY_BUILD = {
+  name: '',
+  alignment: '',
+  raceId: '',
+  racialBonus: '',
+  abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+  abilityMethod: 'pointBuy',
+  budget: 15,
+  gestalt: false,
+  classes: [],
+  skills: {},
+  feats: [],
+  featNames: {},
+  items: [],
+};
+
+/** Turns a saved character back into a build the creator can edit. */
+function buildFromCharacter(ch) {
+  const outsidePointBuy = pointsSpent(ch.abilities) === null;
+  return {
+    ...EMPTY_BUILD,
+    name: ch.name,
+    alignment: ch.alignment || '',
+    raceId: ch.raceId,
+    racialBonus: ch.racialBonus || '',
+    abilities: ch.abilities,
+    // Scores raised past 18 by leveling up can't be shown as point buy.
+    abilityMethod: outsidePointBuy ? 'rolled' : 'pointBuy',
+    budget: Math.max(15, pointsSpent(ch.abilities) ?? 15),
+    gestalt: ch.gestalt,
+    classes: ch.classes.map(({ id, levels, track }) => ({ id, levels, track })),
+    skills: ch.skills,
+    feats: ch.feats.map((f) => f.id),
+    featNames: Object.fromEntries(ch.feats.map((f) => [f.id, f.name])),
+    items: ch.items.map(({ id, ...item }) => item),
+  };
+}
+
+/** Only the parts of the build the server wants. */
+const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
+  ...b,
+  racialBonus: b.racialBonus || null,
+  alignment: b.alignment || null,
+});
+
+/** The character creator, for a new character or for changing an existing one's build. */
+export default function CharacterCreator() {
+  const { campaignId, id } = useParams();
+  const options = useApi('/rules/character-options');
+  const existing = useApi(id ? `/characters/${id}` : null);
+
+  if (options.loading || existing.loading) return <Loading />;
+  const error = options.error || existing.error;
+  if (error) {
+    return (
+      <div className="book single">
+        <div className="page">
+          <ErrorNote error={error} onRetry={error.status === 404 ? undefined : () => { options.reload(); existing.reload(); }} />
+        </div>
+      </div>
+    );
+  }
+
+  const character = existing.data?.character;
+  if (character && (!character.canEdit || character.statsLocked)) {
+    return (
+      <div className="book single">
+        <div className="page">
+          <p className="lede">
+            {character.canEdit
+              ? 'Unlock the sheet before changing this character’s build.'
+              : 'You can only change your own characters.'}
+          </p>
+          <Link to={`/characters/${character.id}`}>Back to {character.name}</Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Creator
+      options={options.data}
+      character={character}
+      campaignId={character ? character.campaignId : campaignId}
+    />
+  );
+}
+
+function Creator({ options, character, campaignId }) {
+  const navigate = useNavigate();
+  const [build, setBuild] = useState(() => (character ? buildFromCharacter(character) : EMPTY_BUILD));
+  const [step, setStep] = useState(0);
+  const [saveError, setSaveError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const classesById = useMemo(() => Object.fromEntries(options.classes.map((c) => [c.id, c])), [options.classes]);
+  const update = (changes) => setBuild((b) => ({ ...b, ...changes }));
+
+  // The preview uses a stand-in name, so the numbers show up before the character is named.
+  const preview = useMemo(() => {
+    const result = checkBuild(toServer(build), classesById);
+    const sheet = result.sheet || checkBuild({ ...toServer(build), name: build.name.trim() || 'Unnamed' }, classesById).sheet;
+    const problems = [...result.problems];
+    if (build.abilityMethod === 'pointBuy') {
+      const spent = pointsSpent(build.abilities);
+      if (spent === null) problems.push('Point buy scores must be from 7 to 18.');
+      else if (spent > build.budget) problems.push(`Point buy: ${spent} points spent, but the budget is ${build.budget}.`);
+    }
+    return { sheet, problems };
+  }, [build, classesById]);
+
+  const save = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const body = toServer(build);
+      const { character: saved } = character
+        ? await api(`/characters/${character.id}`, { method: 'PUT', body })
+        : await api(`/campaigns/${campaignId}/characters`, { method: 'POST', body });
+      navigate(`/characters/${saved.id}`);
+    } catch (err) {
+      setSaveError(err);
+      setSaving(false);
+    }
+  };
+
+  const [label, StepView] = STEPS[step];
+  return (
+    <div className="book">
+      <div className="page creator">
+        <p className="eyebrow">
+          {character ? (
+            <Link to={`/characters/${character.id}`}>Back to {character.name}</Link>
+          ) : (
+            <Link to={`/campaigns/${campaignId}`}>Back to the campaign</Link>
+          )}
+        </p>
+        <h1 className="title small">{character ? `Change ${character.name}’s build` : 'Create a character'}</h1>
+
+        <nav aria-label="Creator steps">
+          <ol className="creator-steps">
+            {STEPS.map(([name], i) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  className={i === step ? 'current' : ''}
+                  aria-current={i === step ? 'step' : undefined}
+                  onClick={() => setStep(i)}
+                >
+                  <span className="step-number">{i + 1}</span> {name}
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <div className="creator-layout">
+          <section className="creator-step" aria-labelledby="step-heading">
+            <h2 id="step-heading">
+              {step + 1}. {label}
+            </h2>
+            <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} />
+            <div className="step-buttons">
+              <button type="button" className="button ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
+                Back
+              </button>
+              {step < STEPS.length - 1 && (
+                <button type="button" className="button" onClick={() => setStep(step + 1)}>
+                  Next: {STEPS[step + 1][0]}
+                </button>
+              )}
+            </div>
+          </section>
+
+          <Preview
+            build={build}
+            sheet={preview.sheet}
+            problems={preview.problems}
+            onSave={save}
+            saving={saving}
+            saveError={saveError}
+            isNew={!character}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The live sheet beside every step, with what still needs doing and the save button. */
+function Preview({ build, sheet, problems, onSave, saving, saveError, isNew }) {
+  return (
+    <aside className="creator-preview" aria-labelledby="preview-heading">
+      <h2 id="preview-heading">{build.name.trim() || 'Your character'}</h2>
+      {sheet ? (
+        <>
+          <p className="muted">
+            {sheet.race} · level {sheet.level}
+          </p>
+          <dl className="preview-stats">
+            <div>
+              <dt>HP</dt>
+              <dd>{sheet.hp.max}</dd>
+            </div>
+            <div>
+              <dt>AC</dt>
+              <dd>{sheet.ac.total}</dd>
+            </div>
+            <div>
+              <dt>Init</dt>
+              <dd>{signed(sheet.initiative)}</dd>
+            </div>
+            <div>
+              <dt>BAB</dt>
+              <dd>{signed(sheet.bab)}</dd>
+            </div>
+            <div>
+              <dt>Fort</dt>
+              <dd>{signed(sheet.saves.fortitude)}</dd>
+            </div>
+            <div>
+              <dt>Ref</dt>
+              <dd>{signed(sheet.saves.reflex)}</dd>
+            </div>
+            <div>
+              <dt>Will</dt>
+              <dd>{signed(sheet.saves.will)}</dd>
+            </div>
+            <div>
+              <dt>CMB</dt>
+              <dd>{signed(sheet.cmb)}</dd>
+            </div>
+          </dl>
+          <p className="preview-abilities">
+            {Object.entries(sheet.abilities).map(([ab, a]) => (
+              <span key={ab}>
+                {ab.toUpperCase()} {a.score} ({signed(a.mod)})
+              </span>
+            ))}
+          </p>
+          {sheet.attacks.map((a) => (
+            <p key={a.name} className="small">
+              {a.name} {signed(a.bonus)}
+              {a.damage && `, ${a.damage}`}
+            </p>
+          ))}
+        </>
+      ) : (
+        <p className="muted">Choose a race and a class to see your numbers.</p>
+      )}
+
+      {problems.length > 0 ? (
+        <div className="preview-problems">
+          <p className="small">Still to do:</p>
+          <ul>
+            {problems.map((p) => (
+              <li key={p}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="preview-ready">Ready to save.</p>
+      )}
+      <ErrorNote error={saveError} />
+      <button type="button" className="button" onClick={onSave} disabled={saving || problems.length > 0}>
+        {saving ? 'Saving…' : isNew ? 'Create character' : 'Save changes'}
+      </button>
+    </aside>
+  );
+}

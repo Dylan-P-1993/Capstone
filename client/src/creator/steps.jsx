@@ -1,0 +1,617 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useApi } from '../hooks/useApi.js';
+import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { ALIGNMENTS } from '../../../shared/pf1e/build.js';
+import { ABILITIES, mod } from '../../../shared/pf1e/character.js';
+import { applyRace } from '../../../shared/pf1e/races.js';
+import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
+import { ABILITY_NAMES, rollAbility, signed } from './format.js';
+
+const ALIGNMENT_NAMES = {
+  LG: 'Lawful good', NG: 'Neutral good', CG: 'Chaotic good',
+  LN: 'Lawful neutral', N: 'Neutral', CN: 'Chaotic neutral',
+  LE: 'Lawful evil', NE: 'Neutral evil', CE: 'Chaotic evil',
+};
+
+/** Step 1: name, alignment, race and the racial +2. */
+export function ConceptStep({ build, update, options }) {
+  const race = options.races.find((r) => r.id === build.raceId);
+  return (
+    <div className="form">
+      <label>
+        Name
+        <input value={build.name} onChange={(e) => update({ name: e.target.value })} maxLength={80} required />
+      </label>
+      <label>
+        Alignment
+        <select value={build.alignment} onChange={(e) => update({ alignment: e.target.value })}>
+          <option value="">Not chosen</option>
+          {ALIGNMENTS.map((a) => (
+            <option key={a} value={a}>
+              {ALIGNMENT_NAMES[a]}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <fieldset className="choice-grid">
+        <legend>Race</legend>
+        {options.races.map((r) => (
+          <label key={r.id} className={`choice ${build.raceId === r.id ? 'chosen' : ''}`}>
+            <input
+              type="radio"
+              name="race"
+              value={r.id}
+              checked={build.raceId === r.id}
+              onChange={() => update({ raceId: r.id, racialBonus: r.chooseBonus ? build.racialBonus : '' })}
+            />
+            <span className="choice-name">{r.name}</span>
+            <small>
+              {r.chooseBonus
+                ? '+2 to one ability of your choice'
+                : Object.entries(r.abilities).map(([ab, n]) => `${ab.toUpperCase()} ${signed(n)}`).join(', ')}
+              {' · '}
+              {r.size}, speed {r.speed} ft.
+            </small>
+          </label>
+        ))}
+      </fieldset>
+      {race && (
+        <p className="muted">
+          {race.summary} <Link to={`/rules/entry/${race.id}`} target="_blank">Read about {race.name.toLowerCase()}s</Link>
+        </p>
+      )}
+
+      {race?.chooseBonus && (
+        <label>
+          Racial +2 goes to
+          <select value={build.racialBonus} onChange={(e) => update({ racialBonus: e.target.value })}>
+            <option value="">Choose an ability</option>
+            {ABILITIES.map((ab) => (
+              <option key={ab} value={ab}>
+                {ABILITY_NAMES[ab]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** Step 2: ability scores, by point buy or by rolling. */
+export function AbilitiesStep({ build, update }) {
+  const final = applyRace(build.raceId, build.abilities, build.racialBonus || null);
+  const pointBuy = build.abilityMethod === 'pointBuy';
+  const spent = pointsSpent(build.abilities);
+
+  const setScore = (ab, value) => update({ abilities: { ...build.abilities, [ab]: value } });
+  const switchMethod = (method) => {
+    // Point buy starts everyone at 10, which costs nothing.
+    if (method === 'pointBuy') update({ abilityMethod: method, abilities: Object.fromEntries(ABILITIES.map((ab) => [ab, 10])) });
+    else update({ abilityMethod: method });
+  };
+  const rollAll = () => update({ abilities: Object.fromEntries(ABILITIES.map((ab) => [ab, rollAbility()])) });
+
+  return (
+    <div className="form">
+      <fieldset className="method-toggle">
+        <legend>How to choose scores</legend>
+        <label>
+          <input type="radio" name="method" checked={pointBuy} onChange={() => switchMethod('pointBuy')} /> Point buy
+        </label>
+        <label>
+          <input type="radio" name="method" checked={!pointBuy} onChange={() => switchMethod('rolled')} /> Rolled or entered
+        </label>
+      </fieldset>
+
+      {pointBuy ? (
+        <div className="point-buy-bar">
+          <label>
+            Budget
+            <select value={build.budget} onChange={(e) => update({ budget: Number(e.target.value) })}>
+              {BUDGETS.map((b) => (
+                <option key={b.points} value={b.points}>
+                  {b.points} points ({b.label})
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className={spent > build.budget ? 'over-budget' : ''} aria-live="polite">
+            {spent ?? '—'} of {build.budget} points spent
+          </p>
+        </div>
+      ) : (
+        <p>
+          <button type="button" className="button ghost small" onClick={rollAll}>
+            Roll 4d6 for each score
+          </button>{' '}
+          <span className="muted small">Keeps the best three dice. You can also type your own scores.</span>
+        </p>
+      )}
+
+      <table className="table ability-table">
+        <thead>
+          <tr>
+            <th scope="col">Ability</th>
+            <th scope="col">Base</th>
+            {pointBuy && <th scope="col">Cost</th>}
+            <th scope="col">With race</th>
+            <th scope="col">Modifier</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ABILITIES.map((ab) => {
+            const base = build.abilities[ab];
+            return (
+              <tr key={ab}>
+                <th scope="row">{ABILITY_NAMES[ab]}</th>
+                <td>
+                  {pointBuy ? (
+                    <span className="stepper">
+                      <button
+                        type="button"
+                        onClick={() => setScore(ab, base - 1)}
+                        disabled={base <= 7}
+                        aria-label={`Lower ${ABILITY_NAMES[ab]}`}
+                      >
+                        −
+                      </button>
+                      <output aria-label={ABILITY_NAMES[ab]}>{base}</output>
+                      <button
+                        type="button"
+                        onClick={() => setScore(ab, base + 1)}
+                        disabled={base >= 18}
+                        aria-label={`Raise ${ABILITY_NAMES[ab]}`}
+                      >
+                        +
+                      </button>
+                    </span>
+                  ) : (
+                    <input
+                      type="number"
+                      min="1"
+                      max="40"
+                      value={base}
+                      onChange={(e) => setScore(ab, Number.parseInt(e.target.value, 10) || 0)}
+                      aria-label={ABILITY_NAMES[ab]}
+                      className="score-input"
+                    />
+                  )}
+                </td>
+                {pointBuy && <td>{POINT_COST[base] ?? '—'}</td>}
+                <td>{final[ab]}</td>
+                <td>{signed(mod(final[ab]))}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Step 3: one or more classes and their levels, with a second set for gestalt. */
+export function ClassesStep({ build, update, options, classesById }) {
+  const tracks = build.gestalt ? [1, 2] : [1];
+
+  const setClasses = (classes) => update({ classes });
+  const setGestalt = (gestalt) =>
+    update({ gestalt, classes: gestalt ? build.classes : build.classes.filter((c) => (c.track ?? 1) === 1) });
+
+  return (
+    <div className="form">
+      <label className="checkbox">
+        <input type="checkbox" checked={build.gestalt} onChange={(e) => setGestalt(e.target.checked)} />
+        Gestalt: level two sets of classes side by side and keep the better numbers from each
+      </label>
+      {tracks.map((track) => (
+        <ClassTrack
+          key={track}
+          track={track}
+          label={build.gestalt ? `Classes, set ${track}` : 'Classes'}
+          build={build}
+          options={options}
+          classesById={classesById}
+          onChange={setClasses}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ClassTrack({ track, label, build, options, classesById, onChange }) {
+  const [adding, setAdding] = useState('');
+  const mine = build.classes.filter((c) => (c.track ?? 1) === track);
+  const total = mine.reduce((s, c) => s + c.levels, 0);
+  const taken = new Set(build.classes.map((c) => c.id));
+  const groups = Object.entries(
+    options.classes.reduce((g, c) => ({ ...g, [c.category]: [...(g[c.category] || []), c] }), {}),
+  ).sort(([a], [b]) => a.localeCompare(b));
+
+  const setLevels = (id, levels) =>
+    onChange(build.classes.map((c) => (c.id === id ? { ...c, levels: Math.min(20, Math.max(1, levels || 1)) } : c)));
+  const remove = (id) => onChange(build.classes.filter((c) => c.id !== id));
+  const add = () => {
+    if (!adding) return;
+    onChange([...build.classes, { id: adding, levels: 1, track }]);
+    setAdding('');
+  };
+
+  return (
+    <fieldset className="class-track">
+      <legend>
+        {label} <span className="muted small">(level {total})</span>
+      </legend>
+      {mine.length === 0 && <p className="muted">No classes yet.</p>}
+      <ul className="class-list">
+        {mine.map((c) => {
+          const info = classesById[c.id];
+          if (!info) return null;
+          const good = Object.entries(info.saves || {}).filter(([, v]) => v === 'good').map(([s]) => s).join(', ');
+          return (
+            <li key={c.id}>
+              <div>
+                <Link to={`/rules/entry/${c.id}`} target="_blank" className="choice-name">
+                  {info.name}
+                </Link>
+                <small className="muted">
+                  {' '}
+                  {info.hitDie} · {info.bab} BAB · good {good || 'none'} · {info.skillRanksPerLevel ?? 2} skill ranks
+                </small>
+              </div>
+              <label className="inline-label">
+                Levels
+                <input
+                  type="number"
+                  min="1"
+                  max="20"
+                  value={c.levels}
+                  onChange={(e) => setLevels(c.id, Number.parseInt(e.target.value, 10))}
+                />
+              </label>
+              <button type="button" className="link-button" onClick={() => remove(c.id)} aria-label={`Remove ${info.name}`}>
+                Remove
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="add-row">
+        <label className="inline-label">
+          Add a class
+          <select value={adding} onChange={(e) => setAdding(e.target.value)}>
+            <option value="">Choose…</option>
+            {groups.map(([category, list]) => (
+              <optgroup key={category} label={`${category.charAt(0).toUpperCase()}${category.slice(1)} classes`}>
+                {list.map((c) => (
+                  <option key={c.id} value={c.id} disabled={taken.has(c.id)}>
+                    {c.name}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="button small" onClick={add} disabled={!adding}>
+          Add
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+const SKILLS_WITH_KINDS = ['Craft', 'Perform', 'Profession'];
+
+/** Step 4: skill ranks, with live totals from the preview. */
+export function SkillsStep({ build, update, sheet }) {
+  const [kindSkill, setKindSkill] = useState('Craft');
+  const [kind, setKind] = useState('');
+  if (!sheet) return <p className="muted">Choose a race and a class first, so the creator knows your skill ranks.</p>;
+
+  const setRanks = (name, ranks) => {
+    const skills = { ...build.skills };
+    if (ranks > 0) skills[name] = ranks;
+    else delete skills[name];
+    update({ skills });
+  };
+  const addKind = (e) => {
+    e.preventDefault();
+    const name = `${kindSkill} (${kind.trim().toLowerCase()})`;
+    if (!kind.trim() || name in build.skills) return;
+    update({ skills: { ...build.skills, [name]: 1 } });
+    setKind('');
+  };
+
+  const { spent, available } = sheet.skillRanks;
+  return (
+    <div>
+      <p className={spent > available ? 'over-budget' : 'muted'} aria-live="polite">
+        {spent} of {available} skill ranks spent. At most {sheet.level} in any one skill.
+      </p>
+      <table className="table skill-table">
+        <thead>
+          <tr>
+            <th scope="col">Skill</th>
+            <th scope="col">Ranks</th>
+            <th scope="col">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sheet.skills.map((k) => (
+            <tr key={k.name}>
+              <th scope="row">
+                {k.classSkill && (
+                  <span className="class-skill" title="Class skill: +3 once it has a rank">
+                    ●
+                  </span>
+                )}{' '}
+                {k.name} <span className="muted small">{k.ability}</span>
+              </th>
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  max={sheet.level}
+                  value={build.skills[k.name] || 0}
+                  onChange={(e) => setRanks(k.name, Math.max(0, Number.parseInt(e.target.value, 10) || 0))}
+                  aria-label={`${k.name} ranks`}
+                  className="score-input"
+                />
+              </td>
+              <td>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <form className="add-row" onSubmit={addKind}>
+        <label className="inline-label">
+          Add a
+          <select value={kindSkill} onChange={(e) => setKindSkill(e.target.value)}>
+            {SKILLS_WITH_KINDS.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+        <label className="inline-label">
+          skill for
+          <input value={kind} onChange={(e) => setKind(e.target.value)} placeholder="e.g. alchemy" maxLength={30} />
+        </label>
+        <button className="button small" disabled={!kind.trim()}>
+          Add
+        </button>
+      </form>
+    </div>
+  );
+}
+
+/** Step 5: feats, found by searching the rules library. */
+export function FeatsStep({ build, update, sheet }) {
+  const [text, setText] = useState('');
+  const [searchFor, setSearchFor] = useState('');
+  // Waits until typing pauses before searching.
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchFor(text.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const results = useApi(searchFor ? `/rules/search?kind=feat&limit=10&q=${encodeURIComponent(searchFor)}` : null);
+
+  const add = (feat) =>
+    update({ feats: [...build.feats, feat.id], featNames: { ...build.featNames, [feat.id]: feat.name } });
+  const remove = (id) => update({ feats: build.feats.filter((f) => f !== id) });
+
+  return (
+    <div>
+      {sheet && (
+        <p className={sheet.featSlots.chosen > sheet.featSlots.available ? 'over-budget' : 'muted'} aria-live="polite">
+          {sheet.featSlots.chosen} of {sheet.featSlots.available} feats chosen.
+        </p>
+      )}
+      <ul className="chosen-list">
+        {build.feats.map((id) => (
+          <li key={id}>
+            <Link to={`/rules/entry/${id}`} target="_blank">
+              {build.featNames[id] || id}
+            </Link>
+            <button type="button" className="link-button" onClick={() => remove(id)} aria-label={`Remove ${build.featNames[id] || id}`}>
+              Remove
+            </button>
+          </li>
+        ))}
+        {!build.feats.length && <li className="muted">No feats yet.</li>}
+      </ul>
+
+      <label className="form-label">
+        Search feats
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. power attack" />
+      </label>
+      {results.loading && <Loading label="Searching…" />}
+      <ErrorNote error={results.error} onRetry={results.reload} />
+      {results.data && (
+        <ul className="rule-list compact">
+          {results.data.results.map((f) => (
+            <li key={f.id} className="search-pick">
+              <div>
+                <Link to={`/rules/entry/${f.id}`} target="_blank" className="rule-name">
+                  {f.name}
+                </Link>
+                <span className="muted rule-book">{f.source_book}</span>
+                {f.summary && <p className="rule-summary">{f.summary}</p>}
+              </div>
+              <button
+                type="button"
+                className="button small"
+                onClick={() => add(f)}
+                disabled={build.feats.includes(f.id)}
+                aria-label={`Add ${f.name}`}
+              >
+                {build.feats.includes(f.id) ? 'Added' : 'Add'}
+              </button>
+            </li>
+          ))}
+          {!results.data.results.length && <li className="muted">No feats match that.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Turns an item from the equipment list into one for the build. */
+const fromEquipment = ({ key, finessable, ...item }) => ({ ...item, enhancement: 0, equipped: true });
+
+/** Step 6: armor, shield, weapons and other gear. */
+export function GearStep({ build, update, options }) {
+  const [weaponKey, setWeaponKey] = useState('');
+  const [gearName, setGearName] = useState('');
+  const byCategory = (cat) => options.equipment.filter((e) => e.category === cat);
+  const findByName = (name) => options.equipment.find((e) => e.name === name);
+
+  const armor = build.items.find((i) => i.category === 'armor');
+  const shield = build.items.find((i) => i.category === 'shield');
+  const weapons = build.items.map((item, index) => ({ item, index })).filter(({ item }) => item.category === 'weapon');
+  const gear = build.items.map((item, index) => ({ item, index })).filter(({ item }) => item.category === 'gear');
+
+  const setItems = (items) => update({ items });
+  // Swaps the worn armor or shield for another one, or none.
+  const wear = (category, key) => {
+    const rest = build.items.filter((i) => i.category !== category);
+    const chosen = options.equipment.find((e) => e.key === key && e.category === category);
+    setItems(chosen ? [...rest, fromEquipment(chosen)] : rest);
+  };
+  const changeItem = (index, changes) => setItems(build.items.map((i, n) => (n === index ? { ...i, ...changes } : i)));
+  const removeItem = (index) => setItems(build.items.filter((_, n) => n !== index));
+  const addWeapon = () => {
+    const w = options.equipment.find((e) => e.key === weaponKey && e.category === 'weapon');
+    if (!w) return;
+    setItems([...build.items, { ...fromEquipment(w), attackAbility: w.ranged ? 'dex' : 'str' }]);
+    setWeaponKey('');
+  };
+  const addGear = (e) => {
+    e.preventDefault();
+    if (!gearName.trim()) return;
+    setItems([...build.items, { name: gearName.trim(), category: 'gear', equipped: true }]);
+    setGearName('');
+  };
+
+  return (
+    <div className="form">
+      <div className="gear-pair">
+        {[['armor', 'Armor', armor], ['shield', 'Shield', shield]].map(([cat, label, worn]) => (
+          <div key={cat}>
+            <label>
+              {label}
+              <select value={worn ? findByName(worn.name)?.key ?? '' : ''} onChange={(e) => wear(cat, e.target.value)}>
+                <option value="">None</option>
+                {byCategory(cat).map((e) => (
+                  <option key={e.key} value={e.key}>
+                    {e.name} (+{e.armorBonus}
+                    {e.maxDex != null ? `, max Dex ${e.maxDex}` : ''})
+                  </option>
+                ))}
+              </select>
+            </label>
+            {worn && (
+              <label className="inline-label">
+                Enhancement
+                <EnhancementSelect
+                  value={worn.enhancement || 0}
+                  onChange={(n) => changeItem(build.items.indexOf(worn), { enhancement: n })}
+                />
+              </label>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <fieldset>
+        <legend>Weapons</legend>
+        <ul className="class-list">
+          {weapons.map(({ item, index }) => {
+            const info = findByName(item.name);
+            const canUseDex = item.ranged || info?.finessable;
+            return (
+              <li key={index}>
+                <div>
+                  <span className="choice-name">{item.name}</span>{' '}
+                  <small className="muted">
+                    {item.damageDice} · {item.crit}
+                    {item.twoHanded ? ' · two-handed' : ''}
+                  </small>
+                </div>
+                <label className="inline-label">
+                  Enhancement
+                  <EnhancementSelect value={item.enhancement || 0} onChange={(n) => changeItem(index, { enhancement: n })} />
+                </label>
+                {canUseDex && !item.ranged && (
+                  <label className="inline-label">
+                    Attack with
+                    <select value={item.attackAbility || 'str'} onChange={(e) => changeItem(index, { attackAbility: e.target.value })}>
+                      <option value="str">Str</option>
+                      <option value="dex">Dex (Weapon Finesse)</option>
+                    </select>
+                  </label>
+                )}
+                <button type="button" className="link-button" onClick={() => removeItem(index)} aria-label={`Remove ${item.name}`}>
+                  Remove
+                </button>
+              </li>
+            );
+          })}
+          {!weapons.length && <li className="muted">No weapons yet.</li>}
+        </ul>
+        <div className="add-row">
+          <label className="inline-label">
+            Add a weapon
+            <select value={weaponKey} onChange={(e) => setWeaponKey(e.target.value)}>
+              <option value="">Choose…</option>
+              {byCategory('weapon').map((w) => (
+                <option key={w.key} value={w.key}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="button small" onClick={addWeapon} disabled={!weaponKey}>
+            Add
+          </button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Other gear</legend>
+        <ul className="chosen-list">
+          {gear.map(({ item, index }) => (
+            <li key={index}>
+              {item.name}
+              <button type="button" className="link-button" onClick={() => removeItem(index)} aria-label={`Remove ${item.name}`}>
+                Remove
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form className="add-row" onSubmit={addGear}>
+          <label className="inline-label">
+            Add gear
+            <input value={gearName} onChange={(e) => setGearName(e.target.value)} placeholder="e.g. rope, 50 ft." maxLength={100} />
+          </label>
+          <button className="button small" disabled={!gearName.trim()}>
+            Add
+          </button>
+        </form>
+      </fieldset>
+    </div>
+  );
+}
+
+function EnhancementSelect({ value, onChange }) {
+  return (
+    <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      {[0, 1, 2, 3, 4, 5].map((n) => (
+        <option key={n} value={n}>
+          {n ? `+${n}` : 'None'}
+        </option>
+      ))}
+    </select>
+  );
+}

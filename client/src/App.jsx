@@ -9,6 +9,7 @@ import RulesSearch from './pages/RulesSearch.jsx';
 import RuleEntry from './pages/RuleEntry.jsx';
 import Bookmarks from './pages/Bookmarks.jsx';
 import CharacterSheet from './pages/CharacterSheet.jsx';
+import CharacterCreator from './pages/CharacterCreator.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -26,6 +27,8 @@ export default function App() {
             <Route path="/campaigns" element={<Campaigns />} />
             <Route path="/campaigns/:id" element={<CampaignPage />} />
             <Route path="/characters/:id" element={<CharacterSheet />} />
+            <Route path="/characters/:id/edit" element={<CharacterCreator />} />
+            <Route path="/campaigns/:campaignId/characters/new" element={<CharacterCreator />} />
             <Route path="/rules" element={<RulesSearch />} />
             <Route path="/rules/entry/*" element={<RuleEntry />} />
             <Route path="/bookmarks" element={<Bookmarks />} />
