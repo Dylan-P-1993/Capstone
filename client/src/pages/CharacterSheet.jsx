@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -19,6 +19,7 @@ export default function CharacterSheet() {
   const { id } = useParams();
   const { data, error, loading, reload, setData } = useApi(`/characters/${id}`);
   const [actionError, setActionError] = useState(null);
+  const navigate = useNavigate();
 
   if (loading) return <Loading />;
   if (error) {
@@ -59,6 +60,13 @@ export default function CharacterSheet() {
       const { character } = await api(`/characters/${ch.id}`, { method: 'PATCH', body: { [ab]: Number(value) } });
       setData(() => ({ character }));
     });
+  const deleteCharacter = () => {
+    if (!window.confirm(`Delete ${ch.name}? This can’t be undone.`)) return;
+    run(async () => {
+      await api(`/characters/${ch.id}`, { method: 'DELETE' });
+      navigate(`/campaigns/${ch.campaignId}`);
+    });
+  };
   const changeHp = (body) =>
     run(async () => {
       const { hp } = await api(`/characters/${ch.id}/hp`, { method: 'PATCH', body });
@@ -92,7 +100,15 @@ export default function CharacterSheet() {
           )}
         </header>
         {ch.canEdit && !ch.statsLocked && (
-          <p className="unlocked-bar small">Unlocked: you can change the ability scores below.</p>
+          <div className="unlocked-bar small">
+            <span>Unlocked: you can change the ability scores below.</span>
+            <Link to={`/characters/${ch.id}/edit`} className="button small">
+              Change build
+            </Link>
+            <button type="button" className="button ghost small" onClick={deleteCharacter}>
+              Delete character
+            </button>
+          </div>
         )}
         <ErrorNote error={actionError} />
         {s.warnings.length > 0 && (

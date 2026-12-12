@@ -173,7 +173,12 @@ function MemberList({ campaign, members, onRemoved }) {
 
   return (
     <section aria-labelledby="members-heading">
-      <h2 id="members-heading">Members</h2>
+      <div className="title-row">
+        <h2 id="members-heading">Members</h2>
+        <Link to={`/campaigns/${campaign.id}/characters/new`} className="button small">
+          Create a character
+        </Link>
+      </div>
       <ErrorNote error={error} />
       <ul className="member-list">
         {members.map((m) => (
