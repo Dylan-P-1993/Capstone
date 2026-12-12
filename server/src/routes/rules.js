@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { query } from '../db/index.js';
 import { HttpError, wrap } from '../lib/http.js';
 import { requireUser } from '../middleware/auth.js';
+import { characterOptions } from '../lib/characterBuild.js';
 
 const router = Router();
 router.use(requireUser);
@@ -79,6 +80,11 @@ router.get('/filters', wrap(async (req, res) => {
     filterChoices = { kinds: kinds.rows, books: books.rows, spellLists: spellLists.rows };
   }
   res.json(filterChoices);
+}));
+
+// GET /api/rules/character-options  ->  the races, classes and equipment the character creator offers
+router.get('/character-options', wrap(async (req, res) => {
+  res.json(await characterOptions({ query }));
 }));
 
 // GET /api/rules/entries/pf1e:crb:spells/fireball  ->  one entry, the section it belongs to, the entries inside it,

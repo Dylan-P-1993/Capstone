@@ -1,10 +1,13 @@
 import { Router } from 'express';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
-import { query } from '../db/index.js';
+import { query, transaction } from '../db/index.js';
 import { requireUser, requireMember } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
+import { validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 
-// ---- /api/campaigns/:campaignId/characters ----
+const ABILITY_COLUMNS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+// Routes under /api/campaigns/:campaignId/characters
 export const campaignCharacters = Router({ mergeParams: true });
 campaignCharacters.use(requireUser, requireMember);
 
@@ -22,7 +25,26 @@ campaignCharacters.get('/', wrap(async (req, res) => {
   res.json({ characters: party });
 }));
 
-// ---- /api/characters/:id ----
+// POST { name, alignment, raceId, racialBonus, abilities, gestalt, classes, skills, feats, items }
+// Creates a character from a creator build, starting at full HP. The server checks the build again first.
+campaignCharacters.post('/', wrap(async (req, res) => {
+  const { sheet, input } = await validateBuild({ query }, req.body);
+  const id = await transaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO characters (campaign_id, user_id, name, race_id, racial_bonus, alignment,
+         str, dex, con, int, wis, cha, hp_current, gestalt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id`,
+      [req.campaignId, req.user.id, req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
+        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt],
+    );
+    await saveBuildParts(client, rows[0].id, input);
+    return rows[0].id;
+  });
+  const character = await loadCharacter({ query }, id);
+  res.status(201).json({ character: { ...character, canEdit: true, viewerRole: req.role } });
+}));
+
+// Routes under /api/characters/:id
 export const characters = Router();
 characters.use(requireUser);
 
@@ -101,4 +123,31 @@ characters.patch('/:id/lock', wrap(async (req, res) => {
   if (typeof req.body.locked !== 'boolean') throw new HttpError(400, 'locked must be true or false');
   await query('UPDATE characters SET stats_locked = $1, updated_at = now() WHERE id = $2', [req.body.locked, c.id]);
   res.json({ statsLocked: req.body.locked });
+}));
+
+// PUT /api/characters/:id { a whole build }  ->  saves a new build, for leveling up or retraining
+// Only while unlocked. Damage already taken carries over, so leveling up doesn't heal anyone.
+characters.put('/:id', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  if (c.statsLocked) throw new HttpError(409, 'Unlock the sheet before changing the build');
+  const { sheet, input } = await validateBuild({ query }, req.body);
+  const damage = c.sheet.hp.max - c.sheet.hp.current;
+  await transaction(async (client) => {
+    await client.query(
+      `UPDATE characters SET name = $1, race_id = $2, racial_bonus = $3, alignment = $4,
+         str = $5, dex = $6, con = $7, int = $8, wis = $9, cha = $10, hp_current = $11, gestalt = $12
+       WHERE id = $13`,
+      [req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
+        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max - damage, input.gestalt, c.id],
+    );
+    await saveBuildParts(client, c.id, input);
+  });
+  res.json({ character: await loadForUser(req) });
+}));
+
+// DELETE /api/characters/:id  ->  deletes the character and everything on their sheet
+characters.delete('/:id', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  await query('DELETE FROM characters WHERE id = $1', [c.id]);
+  res.status(204).end();
 }));
