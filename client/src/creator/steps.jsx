@@ -14,6 +14,13 @@ const ALIGNMENT_NAMES = {
   LE: 'Lawful evil', NE: 'Neutral evil', CE: 'Chaotic evil',
 };
 
+// The races come in three groups, from the Core Rulebook and the Advanced Race Guide.
+const RACE_GROUPS = [
+  ['core', 'Core races', null],
+  ['featured', 'Featured races', null],
+  ['uncommon', 'Uncommon races', 'Rarer in most games. Check with your GM first.'],
+];
+
 /** Step 1: name, alignment, race and the racial +2. */
 export function ConceptStep({ build, update, options }) {
   const race = options.races.find((r) => r.id === build.raceId);
@@ -35,31 +42,41 @@ export function ConceptStep({ build, update, options }) {
         </select>
       </label>
 
-      <fieldset className="choice-grid">
+      <fieldset>
         <legend>Race</legend>
-        {options.races.map((r) => (
-          <label key={r.id} className={`choice ${build.raceId === r.id ? 'chosen' : ''}`}>
-            <input
-              type="radio"
-              name="race"
-              value={r.id}
-              checked={build.raceId === r.id}
-              onChange={() => update({ raceId: r.id, racialBonus: r.chooseBonus ? build.racialBonus : '' })}
-            />
-            <span className="choice-name">{r.name}</span>
-            <small>
-              {r.chooseBonus
-                ? '+2 to one ability of your choice'
-                : Object.entries(r.abilities).map(([ab, n]) => `${ab.toUpperCase()} ${signed(n)}`).join(', ')}
-              {' · '}
-              {r.size}, speed {r.speed} ft.
-            </small>
-          </label>
+        {RACE_GROUPS.map(([group, heading, note]) => (
+          <div key={group} className="race-group">
+            <h3>{heading}</h3>
+            {note && <p className="muted small">{note}</p>}
+            <div className="choice-grid">
+              {options.races
+                .filter((r) => r.group === group)
+                .map((r) => (
+                  <label key={r.id} className={`choice ${build.raceId === r.id ? 'chosen' : ''}`}>
+                    <input
+                      type="radio"
+                      name="race"
+                      value={r.id}
+                      checked={build.raceId === r.id}
+                      onChange={() => update({ raceId: r.id, racialBonus: r.chooseBonus ? build.racialBonus : '' })}
+                    />
+                    <span className="choice-name">{r.name}</span>
+                    <small>
+                      {r.chooseBonus
+                        ? '+2 to one ability of your choice'
+                        : Object.entries(r.abilities).map(([ab, n]) => `${ab.toUpperCase()} ${signed(n)}`).join(', ')}
+                      {' · '}
+                      {r.size}, speed {r.speed} ft.
+                    </small>
+                  </label>
+                ))}
+            </div>
+          </div>
         ))}
       </fieldset>
       {race && (
         <p className="muted">
-          {race.summary} <Link to={`/rules/entry/${race.id}`} target="_blank">Read about {race.name.toLowerCase()}s</Link>
+          {race.summary} <Link to={`/rules/entry/${race.id}`} target="_blank">Read the full {race.name} entry</Link>
         </p>
       )}
 
@@ -81,8 +98,9 @@ export function ConceptStep({ build, update, options }) {
 }
 
 /** Step 2: ability scores, by point buy or by rolling. */
-export function AbilitiesStep({ build, update }) {
-  const final = applyRace(build.raceId, build.abilities, build.racialBonus || null);
+export function AbilitiesStep({ build, update, options }) {
+  const race = options.races.find((r) => r.id === build.raceId);
+  const final = applyRace(race, build.abilities, build.racialBonus || null);
   const pointBuy = build.abilityMethod === 'pointBuy';
   const spent = pointsSpent(build.abilities);
 

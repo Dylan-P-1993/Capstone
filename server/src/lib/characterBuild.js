@@ -1,6 +1,6 @@
 // Checks a build from the character creator and saves it to the database.
 import { checkBuild, classFromEntry } from '../../../shared/pf1e/build.js';
-import { CORE_RACES } from '../../../shared/pf1e/races.js';
+import { CORE_RACES, raceFromEntry } from '../../../shared/pf1e/races.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { HttpError } from './http.js';
 
@@ -20,14 +20,37 @@ export async function loadClasses(db) {
   return classCache;
 }
 
+// The races never change while the server runs either.
+let raceCache = null;
+const RACE_GROUPS = { featured_race: 'featured', uncommon_race: 'uncommon' };
+
+/** The core races, plus the featured and uncommon races from the Advanced Race Guide. */
+export async function loadRaces(db) {
+  if (!raceCache) {
+    const { rows } = await db.query(
+      `SELECT id, name, subtype, summary, body_html FROM rule_entries
+       WHERE id = ANY($1) OR (id LIKE 'pf1e:arg:races/%' AND subtype = ANY($2))
+       ORDER BY name`,
+      [Object.keys(CORE_RACES), Object.keys(RACE_GROUPS)],
+    );
+    const races = [];
+    for (const row of rows) {
+      // The core races use their hand-checked numbers; the rest are read from their rules entry.
+      const numbers = CORE_RACES[row.id] || raceFromEntry(row);
+      if (numbers) races.push({ id: row.id, ...numbers, summary: row.summary, group: RACE_GROUPS[row.subtype] || 'core' });
+    }
+    raceCache = races;
+  }
+  return raceCache;
+}
+
+/** The races as a lookup by id, for checking builds and working out sheets. */
+export const racesById = async (db) => Object.fromEntries((await loadRaces(db)).map((r) => [r.id, r]));
+
 /** Everything the creator needs to offer: races, classes and equipment. */
 export async function characterOptions(db) {
-  const { rows } = await db.query('SELECT id, summary FROM rule_entries WHERE id = ANY($1)', [Object.keys(CORE_RACES)]);
-  const summaries = Object.fromEntries(rows.map((r) => [r.id, r.summary]));
   return {
-    races: Object.entries(CORE_RACES)
-      .filter(([id]) => id in summaries)
-      .map(([id, race]) => ({ id, ...race, summary: summaries[id] })),
+    races: await loadRaces(db),
     classes: await loadClasses(db),
     equipment: EQUIPMENT,
   };
@@ -37,7 +60,7 @@ export async function characterOptions(db) {
 export async function validateBuild(db, build) {
   const classes = await loadClasses(db);
   const classesById = Object.fromEntries(classes.map((c) => [c.id, c]));
-  const { problems, sheet, input } = checkBuild(build, classesById);
+  const { problems, sheet, input } = checkBuild(build, classesById, await racesById(db));
 
   if (!problems.length && input.feats.length) {
     const { rows } = await db.query("SELECT id FROM rule_entries WHERE kind = 'feat' AND id = ANY($1)", [input.feats]);

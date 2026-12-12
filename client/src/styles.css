@@ -354,3 +354,6 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   .creator-layout { grid-template-columns: minmax(0, 1fr); }
   .creator-preview { position: static; }
 }
+.race-group + .race-group { margin-top: 1rem; }
+.race-group h3 { font-family: var(--caps); font-size: 1.05rem; color: var(--ink-soft); margin: 0.25rem 0 0.5rem; }
+.race-group p { margin: -0.4rem 0 0.5rem; }

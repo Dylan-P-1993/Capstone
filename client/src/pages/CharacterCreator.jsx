@@ -113,12 +113,13 @@ function Creator({ options, character, campaignId }) {
   const [saving, setSaving] = useState(false);
 
   const classesById = useMemo(() => Object.fromEntries(options.classes.map((c) => [c.id, c])), [options.classes]);
+  const racesById = useMemo(() => Object.fromEntries(options.races.map((r) => [r.id, r])), [options.races]);
   const update = (changes) => setBuild((b) => ({ ...b, ...changes }));
 
   // The preview uses a stand-in name, so the numbers show up before the character is named.
   const preview = useMemo(() => {
-    const result = checkBuild(toServer(build), classesById);
-    const sheet = result.sheet || checkBuild({ ...toServer(build), name: build.name.trim() || 'Unnamed' }, classesById).sheet;
+    const result = checkBuild(toServer(build), classesById, racesById);
+    const sheet = result.sheet || checkBuild({ ...toServer(build), name: build.name.trim() || 'Unnamed' }, classesById, racesById).sheet;
     const problems = [...result.problems];
     if (build.abilityMethod === 'pointBuy') {
       const spent = pointsSpent(build.abilities);
@@ -126,7 +127,7 @@ function Creator({ options, character, campaignId }) {
       else if (spent > build.budget) problems.push(`Point buy: ${spent} points spent, but the budget is ${build.budget}.`);
     }
     return { sheet, problems };
-  }, [build, classesById]);
+  }, [build, classesById, racesById]);
 
   const save = async () => {
     setSaving(true);

@@ -1,6 +1,7 @@
 // Loads a character from the database and works out their sheet.
 import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
+import { racesById } from './characterBuild.js';
 
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
@@ -31,6 +32,7 @@ export async function loadCharacter(db, id) {
 
   const input = {
     raceId: ch.race_id,
+    race: (await racesById(db))[ch.race_id],
     racialBonus: ch.racial_bonus,
     abilities: { str: ch.str, dex: ch.dex, con: ch.con, int: ch.int, wis: ch.wis, cha: ch.cha },
     gestalt: ch.gestalt,
