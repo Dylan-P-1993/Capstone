@@ -80,7 +80,8 @@ function trackTotals(classes) {
  * Works out every number on the character sheet from the character's choices.
  *
  * @param {object} c
- * @param {string} c.raceId          rules library id of a core race
+ * @param {string} c.raceId          rules library id of the race
+ * @param {object} [c.race]          the race's numbers, needed for races other than the core seven
  * @param {string} [c.racialBonus]   ability that gets +2 for half-elves, half-orcs and humans
  * @param {object} c.abilities       base scores before racial adjustments { str, dex, ... }
  * @param {Array}  c.classes         [{ name, levels, hitDie, bab, saves, classSkills, skillRanksPerLevel,
@@ -94,13 +95,14 @@ function trackTotals(classes) {
  * @param {string[]} [c.conditions]  active condition names (see conditions.js)
  */
 export function computeCharacter(c) {
-  const race = CORE_RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 };
+  // Core races can be looked up by id; any other race passes its numbers in.
+  const race = c.race || CORE_RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 };
   const size = SIZE[race.size] || SIZE.Medium;
   const cond = sumConditions(c.conditions);
   const warnings = [];
 
   // Ability scores: base, then race, then conditions such as fatigued.
-  const racial = applyRace(c.raceId, c.abilities, c.racialBonus);
+  const racial = applyRace(race, c.abilities, c.racialBonus);
   if (race.chooseBonus && !c.racialBonus) warnings.push(`${race.name}: choose an ability for the +2 racial bonus.`);
   const abilities = {};
   for (const ab of ABILITIES) {

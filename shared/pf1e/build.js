@@ -56,7 +56,7 @@ function itemProblem(item, i) {
 }
 
 /** Checks a build and works out its sheet. Returns the problems found, which is empty if it can be saved. */
-export function checkBuild(build, classesById) {
+export function checkBuild(build, classesById, racesById = CORE_RACES) {
   const problems = [];
   const b = build || {};
 
@@ -64,7 +64,7 @@ export function checkBuild(build, classesById) {
   else if (b.name.trim().length > 80) problems.push('The name must be 80 characters or fewer.');
   if (b.alignment && !ALIGNMENTS.includes(b.alignment)) problems.push('Unknown alignment.');
 
-  const race = CORE_RACES[b.raceId];
+  const race = racesById[b.raceId];
   if (!race) problems.push('Choose a race.');
   else if (race.chooseBonus && !ABILITIES.includes(b.racialBonus)) problems.push(`${race.name}: choose an ability for the +2 racial bonus.`);
 
@@ -112,6 +112,7 @@ export function checkBuild(build, classesById) {
 
   const input = {
     raceId: b.raceId,
+    race,
     racialBonus: race.chooseBonus ? b.racialBonus : null,
     abilities: Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab]])),
     gestalt: Boolean(b.gestalt),
