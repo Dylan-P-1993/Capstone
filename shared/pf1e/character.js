@@ -104,7 +104,8 @@ export function computeCharacter(c) {
   if (race.chooseBonus && !c.racialBonus) warnings.push(`${race.name}: choose an ability for the +2 racial bonus.`);
   const abilities = {};
   for (const ab of ABILITIES) {
-    const score = racial[ab] + (cond[ab] || 0);
+    // Helpless and paralyzed drop some scores to 0, whatever they were before.
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + (cond[ab] || 0));
     abilities[ab] = { base: c.abilities[ab], score, mod: mod(score) };
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
@@ -153,8 +154,10 @@ export function computeCharacter(c) {
     will: best('will') + m.wis + feats.will + (raceSaves.will || 0) + cond.saves,
   };
   const initiative = m.dex + feats.initiative + cond.initiative;
-  const cmb = bab + m.str + size.cmb + cond.attack + cond.cmbNotGrapple;
-  const cmd = 10 + bab + m.str + dexToAc + size.cmb + cond.ac;
+  const cmb = bab + m.str + size.cmb + cond.attack;
+  // Armor limits Dex to AC but not to CMD.
+  const cmdDex = cond.loseDexToAc ? Math.min(0, m.dex) : m.dex;
+  const cmd = 10 + bab + m.str + cmdDex + size.cmb + cond.ac;
 
   // Weapon attacks.
   const attacks = worn.filter((i) => i.category === 'weapon').map((w) => {

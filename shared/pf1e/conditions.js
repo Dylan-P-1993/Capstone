@@ -1,5 +1,6 @@
 // Core Rulebook conditions and how they change the sheet.
 // `loseDexToAc` means the character loses their Dex bonus to AC.
+// `zeroScores` lists ability scores that drop to 0, like Dex when helpless.
 // Conditions that don't change any numbers just have a note.
 export const CONDITIONS = {
   blinded:      { ac: -2, loseDexToAc: true, skills: { Str: -4, Dex: -4 }, note: 'Everything has total concealment; half speed.' },
@@ -12,11 +13,11 @@ export const CONDITIONS = {
   fatigued:     { str: -2, dex: -2, note: 'Can\'t run or charge.' },
   'flat-footed':{ loseDexToAc: true, note: 'No attacks of opportunity.' },
   frightened:   { attack: -2, saves: -2, skills: { all: -2 }, abilityChecks: -2, note: 'Flees from the source of fear.' },
-  grappled:     { attack: -2, cmbNotGrapple: -2, dex: -4, note: 'Can\'t move or take actions that need two hands.' },
-  helpless:     { dexScore: 0, note: 'Melee attacks get +4; can be coup de grâced.' },
+  grappled:     { attack: -2, dex: -4, note: 'Can\'t move or take actions that need two hands. The −2 doesn\'t apply to grapple checks.' },
+  helpless:     { zeroScores: ['dex'], note: 'Melee attacks get +4; can be coup de grâced.' },
   nauseated:    { note: 'Only a single move action per turn.' },
   panicked:     { attack: -2, saves: -2, skills: { all: -2 }, abilityChecks: -2, note: 'Drops what it holds and flees.' },
-  paralyzed:    { dexScore: 0, strScore: 0, note: 'Helpless; can take purely mental actions.' },
+  paralyzed:    { zeroScores: ['dex', 'str'], note: 'Helpless; can take purely mental actions.' },
   pinned:       { ac: -4, loseDexToAc: true, note: 'Tightly bound; very limited actions.' },
   prone:        { meleeAttack: -4, note: '+4 AC against ranged attacks, −4 AC against melee.' },
   shaken:       { attack: -2, saves: -2, skills: { all: -2 }, abilityChecks: -2 },
@@ -30,16 +31,17 @@ export const CONDITION_NAMES = Object.keys(CONDITIONS);
 /** Adds up the modifiers of every active condition. Unknown names are ignored. */
 export function sumConditions(names = []) {
   const t = {
-    attack: 0, meleeAttack: 0, damage: 0, saves: 0, ac: 0, initiative: 0, cmbNotGrapple: 0,
-    str: 0, dex: 0, skillsAll: 0, skillsByAbility: {}, skillsNamed: {}, loseDexToAc: false,
+    attack: 0, meleeAttack: 0, damage: 0, saves: 0, ac: 0, initiative: 0,
+    str: 0, dex: 0, skillsAll: 0, skillsByAbility: {}, skillsNamed: {}, loseDexToAc: false, zeroScores: [],
   };
   for (const name of names) {
     const c = CONDITIONS[String(name).toLowerCase()];
     if (!c) continue;
-    for (const k of ['attack', 'meleeAttack', 'damage', 'saves', 'ac', 'initiative', 'cmbNotGrapple', 'str', 'dex']) {
+    for (const k of ['attack', 'meleeAttack', 'damage', 'saves', 'ac', 'initiative', 'str', 'dex']) {
       t[k] += c[k] || 0;
     }
     if (c.loseDexToAc) t.loseDexToAc = true;
+    t.zeroScores.push(...(c.zeroScores || []));
     for (const [ab, n] of Object.entries(c.skills || {})) {
       if (ab === 'all') t.skillsAll += n;
       else t.skillsByAbility[ab] = (t.skillsByAbility[ab] || 0) + n;

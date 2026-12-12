@@ -181,3 +181,38 @@ test('two-handed weapons add 1½ × Strength', () => {
   const s = computeCharacter(mira({ items: [{ name: 'Greatsword', category: 'weapon', damageDice: '2d6', twoHanded: true }] }));
   assert.equal(s.attacks[0].damage, '2d6+3'); // Str +2 → +3
 });
+
+test('grappled: −2 to CMB once, not twice', () => {
+  const normal = computeCharacter(mira());
+  const grappled = computeCharacter(mira({ conditions: ['grappled'] }));
+  assert.equal(normal.cmb, 5);
+  assert.equal(grappled.cmb, 3);
+  assert.equal(grappled.abilities.dex.score, 10);
+});
+
+test('helpless and paralyzed drop scores to 0', () => {
+  const helpless = computeCharacter(mira({ conditions: ['helpless'] }));
+  assert.equal(helpless.abilities.dex.score, 0);
+  assert.equal(helpless.abilities.dex.mod, -5);
+  assert.deepEqual(helpless.ac, { total: 9, touch: 5, flatFooted: 9 });
+  assert.equal(helpless.abilities.str.score, 14);
+
+  const paralyzed = computeCharacter(mira({ conditions: ['paralyzed'] }));
+  assert.equal(paralyzed.abilities.str.score, 0);
+  assert.equal(paralyzed.cmb, -2);
+});
+
+test('armor limits Dex to AC but not to CMD', () => {
+  const plated = computeCharacter(mira({
+    abilities: { str: 14, dex: 18, con: 12, int: 16, wis: 10, cha: 8 },
+    items: [{ name: 'Full plate', category: 'armor', armorBonus: 9, maxDex: 1, armorCheck: -6 }],
+  }));
+  assert.equal(plated.ac.total, 20);
+  assert.equal(plated.cmd, 19);
+
+  const caught = computeCharacter(mira({
+    abilities: { str: 14, dex: 18, con: 12, int: 16, wis: 10, cha: 8 },
+    conditions: ['flat-footed'],
+  }));
+  assert.equal(caught.cmd, 15);
+});
