@@ -28,8 +28,10 @@ const EMPTY_BUILD = {
   gestalt: false,
   classes: [],
   skills: {},
+  // Feats are { id, choice }; the choice is for feats like Skill Focus.
   feats: [],
   featNames: {},
+  choices: { favored: [], raceSkills: [], raceSkillFocus: '', weaponTraining: [] },
   items: [],
 };
 
@@ -49,8 +51,9 @@ function buildFromCharacter(ch) {
     gestalt: ch.gestalt,
     classes: ch.classes.map(({ id, levels, track }) => ({ id, levels, track })),
     skills: ch.skills,
-    feats: ch.feats.map((f) => f.id),
+    feats: ch.feats.map((f) => ({ id: f.id, choice: f.choice || '' })),
     featNames: Object.fromEntries(ch.feats.map((f) => [f.id, f.name])),
+    choices: { ...EMPTY_BUILD.choices, ...ch.choices, raceSkillFocus: ch.choices?.raceSkillFocus || '' },
     items: ch.items.map(({ id, ...item }) => item),
   };
 }
@@ -58,6 +61,7 @@ function buildFromCharacter(ch) {
 /** Only the parts of the build the server wants. */
 const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
   ...b,
+  choices: { ...b.choices, raceSkillFocus: b.choices.raceSkillFocus || null },
   racialBonus: b.racialBonus || null,
   alignment: b.alignment || null,
 });

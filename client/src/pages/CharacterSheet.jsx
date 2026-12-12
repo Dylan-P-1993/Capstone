@@ -148,7 +148,7 @@ export default function CharacterSheet() {
               <Stat label="Init" value={signed(s.initiative)} />
               <Stat label="BAB" value={signed(s.bab)} />
               <Stat label="CMB" value={signed(s.cmb)} sub={`CMD ${s.cmd}`} />
-              <Stat label="Speed" value={`${s.speed} ft`} />
+              <Stat label="Speed" value={`${s.speed} ft`} sub={s.otherSpeeds.join(', ') || undefined} />
             </dl>
             <dl className="stat-row">
               <Stat label="Fort" value={signed(s.saves.fortitude)} />
@@ -182,7 +182,7 @@ export default function CharacterSheet() {
                 {s.attacks.map((a) => (
                   <tr key={a.name}>
                     <td>{a.name}</td>
-                    <td>{signed(a.bonus)}</td>
+                    <td>{a.attacks}</td>
                     <td>{a.damage ?? '—'}</td>
                     <td>{a.crit ?? '—'}</td>
                   </tr>
@@ -199,8 +199,9 @@ export default function CharacterSheet() {
             <h2>Feats</h2>
             <ul className="feat-list">
               {ch.feats.map((f) => (
-                <li key={f.id}>
+                <li key={`${f.id}|${f.choice}`}>
                   <Link to={`/rules/entry/${f.id}`}>{f.name}</Link>
+                  {f.choice && ` (${f.choice})`}
                 </li>
               ))}
             </ul>
@@ -247,6 +248,10 @@ export default function CharacterSheet() {
               </tbody>
             </table>
           </section>
+
+          <Defenses defenses={s.defenses} />
+          <Situational notes={s.situational} />
+          <Spells spells={s.spells} classes={ch.classes} />
         </div>
       </article>
     </div>
@@ -317,5 +322,116 @@ function HpBox({ hp, canEdit, onChange }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Spell resistance and energy resistance, if the character has any. */
+function Defenses({ defenses }) {
+  if (!defenses.spellResistance && !defenses.resist) return null;
+  return (
+    <section>
+      <h2>Defenses</h2>
+      <dl className="stat-block">
+        {defenses.spellResistance && (
+          <div>
+            <dt>Spell resistance</dt>
+            <dd>{defenses.spellResistance}</dd>
+          </div>
+        )}
+        {defenses.resist && (
+          <div>
+            <dt>Resistance</dt>
+            <dd>{defenses.resist}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+const SITUATIONAL_GROUPS = [
+  ['attack', 'Attacks'],
+  ['ac', 'Armor class'],
+  ['cmd', 'Combat maneuvers'],
+  ['saves', 'Saving throws'],
+  ['skills', 'Skills'],
+  ['speed', 'Speed'],
+  ['other', 'Other'],
+];
+
+/** Bonuses that only apply sometimes, so they aren't added into the numbers above. */
+function Situational({ notes }) {
+  if (!notes.length) return null;
+  return (
+    <section className="situational">
+      <h2>Situational bonuses</h2>
+      <p className="muted small">These only apply sometimes, so they aren’t added into the numbers above.</p>
+      {SITUATIONAL_GROUPS.filter(([key]) => notes.some((n) => n.target === key)).map(([key, label]) => (
+        <div key={key}>
+          <h3>{label}</h3>
+          <ul>
+            {notes.filter((n) => n.target === key).map((n) => (
+              <li key={n.text}>
+                {n.text} <span className="muted small">({n.source})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+const ordinal = (n) => (n === 0 ? '0' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+
+/** Spells per day, save DCs and concentration for each spellcasting class. */
+function Spells({ spells, classes }) {
+  if (!spells.length) return null;
+  return (
+    <section className="spells">
+      <h2>Spells</h2>
+      {spells.map((sp) => {
+        const classId = classes.find((c) => c.name === sp.className)?.id;
+        return (
+          <div key={sp.className}>
+            <h3>
+              {sp.className} <span className="muted small">caster level {sp.casterLevel} · concentration {signed(sp.concentration)} · {sp.ability.toUpperCase()}</span>
+            </h3>
+            {sp.noTable ? (
+              <p className="muted">
+                Save DC is {sp.dcBase} + the spell’s level. Spells per day are in the{' '}
+                {classId ? <Link to={`/rules/entry/${classId}`}>{sp.className} class table</Link> : 'class table'}.
+              </p>
+            ) : sp.levels.length === 0 ? (
+              <p className="muted">No spells at this level yet.</p>
+            ) : (
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Spell level</th>
+                    <th>Per day</th>
+                    <th>Save DC</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sp.levels.map((l) => (
+                    <tr key={l.level} className={l.castable ? '' : 'unusable'}>
+                      <td>{ordinal(l.level)}</td>
+                      <td>
+                        {l.level === 0 ? (l.perDay || 'at will') : l.perDay}
+                        {l.bonus > 0 && <span className="muted small"> (+{l.bonus} bonus)</span>}
+                        {l.domain > 0 && <span className="muted small"> + {l.domain} domain</span>}
+                        {!l.castable && <span className="muted small" title="Your score is too low to cast spells of this level"> (score too low)</span>}
+                      </td>
+                      <td>{l.dc}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }

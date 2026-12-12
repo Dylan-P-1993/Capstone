@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { KNOWLEDGES, SKILLS } from '../../../shared/pf1e/character.js';
+import { WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
+import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
+import { WEAPON_NAMES } from '../../../shared/pf1e/build.js';
+import { classFeatures } from '../../../shared/pf1e/classFeatures.js';
+
+const KINDED = ['Craft', 'Perform', 'Profession'];
+
+/** Every skill name a player can pick, plus any kinds of Craft, Perform or Profession the build already has. */
+export function skillOptions(build) {
+  const plain = SKILLS.map((s) => s.name).filter((n) => n !== 'Knowledge' && !KINDED.includes(n));
+  const knowledge = KNOWLEDGES.map((k) => `Knowledge (${k})`);
+  const kinds = Object.keys(build.skills).filter((n) => KINDED.some((k) => n.startsWith(`${k} (`)));
+  return [...new Set([...plain, ...knowledge, ...kinds])].sort();
+}
+
+/** A skill like "Craft (alchemy)": pick the skill, then type what kind. */
+export function KindSkillInput({ kinds = KINDED, value, onChange, label }) {
+  const m = /^(\w+) \((.*)\)$/.exec(value || '');
+  const [base, setBase] = useState(m?.[1] || kinds[0]);
+  const [kind, setKind] = useState(m?.[2] || '');
+  const send = (b, k) => onChange(k.trim() ? `${b} (${k.trim().toLowerCase()})` : '');
+  return (
+    <div className="add-row">
+      <label className="inline-label">
+        {label}
+        <select value={base} onChange={(e) => { setBase(e.target.value); send(e.target.value, kind); }}>
+          {kinds.map((k) => (
+            <option key={k}>{k}</option>
+          ))}
+        </select>
+      </label>
+      <label className="inline-label">
+        for
+        <input value={kind} maxLength={30} placeholder="e.g. alchemy" onChange={(e) => { setKind(e.target.value); send(base, e.target.value); }} />
+      </label>
+    </div>
+  );
+}
+
+/** Race picks: the gnome's Obsessive skill, the samsaran's two skills, or the half-elf's bonus Skill Focus. */
+export function RaceChoices({ race, build, update }) {
+  const choices = build.choices;
+  const set = (changes) => update({ choices: { ...choices, ...changes } });
+  const pick = race.skillChoices;
+  return (
+    <>
+      {pick && (
+        <fieldset>
+          <legend>{pick.label}</legend>
+          <p className="muted small">
+            +{pick.bonus} on {pick.count === 1 ? 'a skill' : `${pick.count} skills`} of your choice
+            {pick.classSkill ? ', and they’re always class skills' : ''}.
+          </p>
+          {Array.from({ length: pick.count }, (_, i) => {
+            const setOne = (name) => {
+              const next = [...choices.raceSkills];
+              next[i] = name;
+              set({ raceSkills: next.filter(Boolean) });
+            };
+            return pick.kinds ? (
+              <KindSkillInput key={i} kinds={pick.kinds} value={choices.raceSkills[i]} onChange={setOne} label="Skill" />
+            ) : (
+              <label key={i} className="inline-label">
+                Skill {i + 1}
+                <select value={choices.raceSkills[i] || ''} onChange={(e) => setOne(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {skillOptions(build).map((n) => (
+                    <option key={n} value={n} disabled={choices.raceSkills.includes(n) && choices.raceSkills[i] !== n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            );
+          })}
+        </fieldset>
+      )}
+      {race.skillFocusChoice && (
+        <label>
+          Bonus Skill Focus (Adaptability)
+          <select value={choices.raceSkillFocus} onChange={(e) => set({ raceSkillFocus: e.target.value })}>
+            <option value="">Choose a skill</option>
+            {skillOptions(build).map((n) => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
+/** Favored class: +1 HP or +1 skill rank each level in it. Half-elves get two. */
+export function FavoredClasses({ race, build, update, classesById }) {
+  const slots = race?.favoredClasses || 1;
+  const favored = build.choices.favored;
+  const set = (i, changes) => {
+    const next = [...favored];
+    next[i] = { bonus: 'hp', ...next[i], ...changes };
+    update({ choices: { ...build.choices, favored: next.filter((f) => f?.classId) } });
+  };
+  if (!build.classes.length) return null;
+  return (
+    <fieldset>
+      <legend>Favored class{slots > 1 ? 'es' : ''}</legend>
+      <p className="muted small">Each level in a favored class gives +1 HP or +1 skill rank.</p>
+      {Array.from({ length: slots }, (_, i) => (
+        <div key={i} className="add-row">
+          <label className="inline-label">
+            Class
+            <select value={favored[i]?.classId || ''} onChange={(e) => set(i, { classId: e.target.value })}>
+              <option value="">None</option>
+              {build.classes.map((c) => (
+                <option key={c.id} value={c.id} disabled={favored.some((f, n) => n !== i && f.classId === c.id)}>
+                  {classesById[c.id]?.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {favored[i]?.classId && (
+            <label className="inline-label">
+              Bonus
+              <select value={favored[i].bonus} onChange={(e) => set(i, { bonus: e.target.value })}>
+                <option value="hp">+1 HP a level</option>
+                <option value="skill">+1 skill rank a level</option>
+              </select>
+            </label>
+          )}
+        </div>
+      ))}
+    </fieldset>
+  );
+}
+
+/** Fighter weapon training: pick a weapon group each time it's gained. Earlier groups get the bigger bonus. */
+export function WeaponTraining({ build, update }) {
+  const count = build.classes.reduce((n, c) => n + (classFeatures(c.id, c.levels)?.weaponTraining || 0), 0);
+  if (!count) return null;
+  const groups = build.choices.weaponTraining;
+  const setGroup = (i, g) => {
+    const next = [...groups];
+    next[i] = g;
+    update({ choices: { ...build.choices, weaponTraining: next.filter(Boolean) } });
+  };
+  return (
+    <fieldset>
+      <legend>Weapon training</legend>
+      {Array.from({ length: count }, (_, i) => (
+        <label key={i} className="inline-label">
+          Group {i + 1} (+{count - i})
+          <select value={groups[i] || ''} onChange={(e) => setGroup(i, e.target.value)}>
+            <option value="">Choose…</option>
+            {Object.entries(WEAPON_GROUP_NAMES).map(([key, name]) => (
+              <option key={key} value={key} disabled={groups.includes(key) && groups[i] !== key}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** The choice a feat needs: a skill, a weapon or a school of magic. */
+export function FeatChoiceInput({ kind, build, value, onChange, label }) {
+  const weapons = [...new Set([...build.items.filter((i) => i.category === 'weapon').map((i) => i.name), ...WEAPON_NAMES])];
+  const list = kind === 'skill' ? skillOptions(build) : kind === 'weapon' ? weapons : SPELL_SCHOOLS;
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+      <option value="">Choose a {kind}…</option>
+      {list.map((n) => (
+        <option key={n} value={n}>
+          {n}
+        </option>
+      ))}
+    </select>
+  );
+}

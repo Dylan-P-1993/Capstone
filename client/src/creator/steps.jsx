@@ -6,7 +6,9 @@ import { ALIGNMENTS } from '../../../shared/pf1e/build.js';
 import { ABILITIES, mod } from '../../../shared/pf1e/character.js';
 import { applyRace } from '../../../shared/pf1e/races.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
+import { featChoice } from '../../../shared/pf1e/feats.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
+import { FavoredClasses, FeatChoiceInput, RaceChoices, WeaponTraining } from './choices.jsx';
 
 const ALIGNMENT_NAMES = {
   LG: 'Lawful good', NG: 'Neutral good', CG: 'Chaotic good',
@@ -58,7 +60,11 @@ export function ConceptStep({ build, update, options }) {
                       name="race"
                       value={r.id}
                       checked={build.raceId === r.id}
-                      onChange={() => update({ raceId: r.id, racialBonus: r.chooseBonus ? build.racialBonus : '' })}
+                      onChange={() => update({
+                        raceId: r.id,
+                        racialBonus: r.chooseBonus ? build.racialBonus : '',
+                        choices: { ...build.choices, raceSkills: [], raceSkillFocus: '', favored: build.choices.favored.slice(0, r.favoredClasses || 1) },
+                      })}
                     />
                     <span className="choice-name">{r.name}</span>
                     <small>
@@ -93,6 +99,7 @@ export function ConceptStep({ build, update, options }) {
           </select>
         </label>
       )}
+      {race && <RaceChoices race={race} build={build} update={update} />}
     </div>
   );
 }
@@ -214,7 +221,11 @@ export function AbilitiesStep({ build, update, options }) {
 export function ClassesStep({ build, update, options, classesById }) {
   const tracks = build.gestalt ? [1, 2] : [1];
 
-  const setClasses = (classes) => update({ classes });
+  const race = options.races.find((r) => r.id === build.raceId);
+  const setClasses = (classes) => update({
+    classes,
+    choices: { ...build.choices, favored: build.choices.favored.filter((f) => classes.some((c) => c.id === f.classId)) },
+  });
   const setGestalt = (gestalt) =>
     update({ gestalt, classes: gestalt ? build.classes : build.classes.filter((c) => (c.track ?? 1) === 1) });
 
@@ -235,6 +246,8 @@ export function ClassesStep({ build, update, options, classesById }) {
           onChange={setClasses}
         />
       ))}
+      <FavoredClasses race={race} build={build} update={update} classesById={classesById} />
+      <WeaponTraining build={build} update={update} />
     </div>
   );
 }
@@ -416,8 +429,11 @@ export function FeatsStep({ build, update, sheet }) {
   const results = useApi(searchFor ? `/rules/search?kind=feat&limit=10&q=${encodeURIComponent(searchFor)}` : null);
 
   const add = (feat) =>
-    update({ feats: [...build.feats, feat.id], featNames: { ...build.featNames, [feat.id]: feat.name } });
-  const remove = (id) => update({ feats: build.feats.filter((f) => f !== id) });
+    update({ feats: [...build.feats, { id: feat.id, choice: '' }], featNames: { ...build.featNames, [feat.id]: feat.name } });
+  const remove = (index) => update({ feats: build.feats.filter((_, i) => i !== index) });
+  const setChoice = (index, choice) => update({ feats: build.feats.map((f, i) => (i === index ? { ...f, choice } : f)) });
+  // Feats with a choice, like Skill Focus, can be taken again; others only once.
+  const taken = (id) => !featChoice(id) && build.feats.some((f) => f.id === id);
 
   return (
     <div>
@@ -427,16 +443,23 @@ export function FeatsStep({ build, update, sheet }) {
         </p>
       )}
       <ul className="chosen-list">
-        {build.feats.map((id) => (
-          <li key={id}>
-            <Link to={`/rules/entry/${id}`} target="_blank">
-              {build.featNames[id] || id}
-            </Link>
-            <button type="button" className="link-button" onClick={() => remove(id)} aria-label={`Remove ${build.featNames[id] || id}`}>
-              Remove
-            </button>
-          </li>
-        ))}
+        {build.feats.map(({ id, choice }, i) => {
+          const name = build.featNames[id] || id;
+          const kind = featChoice(id);
+          return (
+            <li key={`${id}|${i}`}>
+              <Link to={`/rules/entry/${id}`} target="_blank">
+                {name}
+              </Link>
+              {kind && (
+                <FeatChoiceInput kind={kind} build={build} value={choice} onChange={(v) => setChoice(i, v)} label={`${name}: choose a ${kind}`} />
+              )}
+              <button type="button" className="link-button" onClick={() => remove(i)} aria-label={`Remove ${name}${choice ? ` (${choice})` : ''}`}>
+                Remove
+              </button>
+            </li>
+          );
+        })}
         {!build.feats.length && <li className="muted">No feats yet.</li>}
       </ul>
 
@@ -461,10 +484,10 @@ export function FeatsStep({ build, update, sheet }) {
                 type="button"
                 className="button small"
                 onClick={() => add(f)}
-                disabled={build.feats.includes(f.id)}
+                disabled={taken(f.id)}
                 aria-label={`Add ${f.name}`}
               >
-                {build.feats.includes(f.id) ? 'Added' : 'Add'}
+                {taken(f.id) ? 'Added' : 'Add'}
               </button>
             </li>
           ))}
