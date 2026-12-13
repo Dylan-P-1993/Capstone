@@ -53,6 +53,8 @@ export async function api(path, { method = 'GET', body, signal } = {}) {
   }
 
   if (res.status === 204) return null;
+  // 304 means nothing changed since the version the page already has.
+  if (res.status === 304) return { notModified: true };
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && token) onUnauthorized();

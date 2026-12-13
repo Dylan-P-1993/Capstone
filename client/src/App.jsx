@@ -10,6 +10,8 @@ import RuleEntry from './pages/RuleEntry.jsx';
 import Bookmarks from './pages/Bookmarks.jsx';
 import CharacterSheet from './pages/CharacterSheet.jsx';
 import CharacterCreator from './pages/CharacterCreator.jsx';
+import EncountersPage from './pages/EncountersPage.jsx';
+import BestiaryPage from './pages/BestiaryPage.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -26,6 +28,8 @@ export default function App() {
           <Route element={<ProtectedRoute />}>
             <Route path="/campaigns" element={<Campaigns />} />
             <Route path="/campaigns/:id" element={<CampaignPage />} />
+            <Route path="/campaigns/:id/combat" element={<EncountersPage />} />
+            <Route path="/campaigns/:id/bestiary" element={<BestiaryPage />} />
             <Route path="/characters/:id" element={<CharacterSheet />} />
             <Route path="/characters/:id/edit" element={<CharacterCreator />} />
             <Route path="/campaigns/:campaignId/characters/new" element={<CharacterCreator />} />

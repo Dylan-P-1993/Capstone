@@ -1,0 +1,242 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api.js';
+import { ErrorNote } from '../components/Loading.jsx';
+import { CONDITION_NAMES } from '../../../shared/pf1e/conditions.js';
+
+/**
+ * The initiative order for one encounter. The GM can change everyone;
+ * a player can change their own character's HP and conditions and end their own turn.
+ * onChange gets each action's reply so the list updates straight away.
+ */
+export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const run = async (action) => {
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await action();
+      if (res?.encounter) onChange(res);
+      else onRefresh?.();
+    } catch (err) {
+      setError(err);
+      // Someone else may have changed the fight, so load the latest version.
+      onRefresh?.();
+    }
+    setBusy(false);
+  };
+
+  const running = encounter.status === 'active';
+  const current = encounter.combatants.find((c) => c.id === encounter.currentCombatantId);
+  const myTurn = running && current?.ownerId === me.id;
+  const endTurn = () =>
+    run(() => api(`/encounters/${encounter.id}/next-turn`, {
+      method: 'POST',
+      body: { expectCurrent: encounter.currentCombatantId },
+    }));
+
+  return (
+    <div className="tracker">
+      {running && (
+        <div className={`round-banner ${myTurn ? 'my-turn' : ''}`} aria-live="polite">
+          <span className="round">Round {encounter.round}</span>
+          <span className="whose">{myTurn ? 'Your turn!' : current ? `${current.name}’s turn` : 'Waiting…'}</span>
+          {(isGM || myTurn) && (
+            <button type="button" className="button" onClick={endTurn} disabled={busy}>
+              {myTurn ? 'End my turn' : 'Next turn'}
+            </button>
+          )}
+        </div>
+      )}
+      <ErrorNote error={error} />
+      {encounter.combatants.length ? (
+        <ol className="init-list">
+          {encounter.combatants.map((c) => (
+            <CombatantRow
+              key={c.id}
+              c={c}
+              isGM={isGM}
+              mine={c.ownerId === me.id}
+              acting={running && c.id === encounter.currentCombatantId}
+              run={run}
+            />
+          ))}
+        </ol>
+      ) : (
+        <p className="muted">Nobody in this fight yet.</p>
+      )}
+    </div>
+  );
+}
+
+function CombatantRow({ c, isGM, mine, acting, run }) {
+  const [amount, setAmount] = useState('');
+  const [condition, setCondition] = useState({ name: 'shaken', rounds: '' });
+  const [open, setOpen] = useState(false);
+  const canEdit = isGM || mine;
+  const numbers = c.hpCurrent !== null && c.hpCurrent !== undefined;
+  const pct = numbers ? Math.max(0, Math.min(100, (c.hpCurrent / c.hpMax) * 100)) : 0;
+  const down = numbers ? c.hpCurrent <= 0 : c.health === 'Down';
+
+  // The GM changes HP on the tracker; a player changes it on their character, which updates the tracker too.
+  const changeHp = (kind) => {
+    const n = Number.parseInt(amount, 10);
+    if (!(n > 0)) return;
+    setAmount('');
+    run(() =>
+      isGM
+        ? api(`/combatants/${c.id}`, { method: 'PATCH', body: { [kind]: n } })
+        : api(`/characters/${c.characterId}/hp`, { method: 'PATCH', body: { [kind]: n } }));
+  };
+
+  const addCondition = (e) => {
+    e.preventDefault();
+    run(() => api(`/combatants/${c.id}/conditions`, {
+      method: 'POST',
+      body: { name: condition.name, rounds: condition.rounds || null },
+    }));
+    setCondition({ ...condition, rounds: '' });
+  };
+
+  const setInitiative = (e) => {
+    const n = Number(e.target.value);
+    if (e.target.value !== '' && n !== c.initiative) {
+      run(() => api(`/combatants/${c.id}`, { method: 'PATCH', body: { initiative: n } }));
+    }
+  };
+
+  const classes = ['combatant', c.characterId ? 'pc' : 'monster', acting && 'acting', down && 'down', mine && 'mine'];
+  return (
+    <li className={classes.filter(Boolean).join(' ')} aria-current={acting ? 'true' : undefined}>
+      <div className="combatant-main">
+        {isGM ? (
+          <input
+            key={c.initiative}
+            className="init-input"
+            type="number"
+            defaultValue={c.initiative}
+            aria-label={`Initiative for ${c.name}`}
+            onBlur={setInitiative}
+            onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
+          />
+        ) : (
+          <span className="init" title="Initiative">{c.initiative}</span>
+        )}
+        <span className="combatant-name">
+          {acting && <span className="turn-marker" aria-hidden="true">▶ </span>}
+          {c.characterId ? <Link to={`/characters/${c.characterId}`}>{c.name}</Link> : c.name}
+          {c.owner && <span className="muted small"> · {c.owner}</span>}
+          {acting && <span className="visually-hidden"> (acting now)</span>}
+        </span>
+        <span className="combatant-hp">
+          {numbers ? (
+            <>
+              <span className="hp-bar small" aria-hidden="true">
+                <span className={`hp-fill ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}`} style={{ width: `${pct}%` }} />
+              </span>
+              <span className="small">
+                HP {c.hpCurrent}/{c.hpMax}
+                {c.armorClass !== null && ` · AC ${c.armorClass}`}
+                {isGM && !c.characterId && c.hpHidden && <span className="muted"> · hidden</span>}
+              </span>
+            </>
+          ) : (
+            <span className={`health health-${(c.health || '').replace(' ', '-').toLowerCase()}`}>{c.health}</span>
+          )}
+        </span>
+        {canEdit && (
+          <button type="button" className="link-button small" onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? 'Close' : 'Change'}
+          </button>
+        )}
+      </div>
+
+      {c.conditions.length > 0 && (
+        <div className="combatant-conditions">
+          {c.conditions.map((k) => (
+            <span className="chip" key={k.id}>
+              {k.name}
+              {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
+              {canEdit && (
+                <button
+                  type="button"
+                  className="chip-x"
+                  aria-label={`Remove ${k.name} from ${c.name}`}
+                  onClick={() => run(() => api(`/conditions/${k.id}`, { method: 'DELETE' }))}
+                >
+                  ×
+                </button>
+              )}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {open && canEdit && (
+        <div className="combatant-edit">
+          <div className="edit-row">
+            <label className="inline-label">
+              Amount
+              <input
+                type="number"
+                min="1"
+                inputMode="numeric"
+                className="score-input"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            <button type="button" className="button small" onClick={() => changeHp('damage')}>Damage</button>
+            <button type="button" className="button small ghost" onClick={() => changeHp('heal')}>Heal</button>
+          </div>
+          <form className="edit-row" onSubmit={addCondition}>
+            <label className="inline-label">
+              Condition
+              <select value={condition.name} onChange={(e) => setCondition({ ...condition, name: e.target.value })}>
+                {CONDITION_NAMES.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label className="inline-label">
+              Rounds
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                className="score-input"
+                placeholder="—"
+                value={condition.rounds}
+                onChange={(e) => setCondition({ ...condition, rounds: e.target.value })}
+              />
+            </label>
+            <button className="button small ghost">Add</button>
+            <span className="muted small">Leave rounds blank for until removed.</span>
+          </form>
+          {isGM && (
+            <div className="edit-row">
+              {!c.characterId && (
+                <label className="inline-label">
+                  <input
+                    type="checkbox"
+                    checked={c.hpHidden}
+                    onChange={(e) => run(() => api(`/combatants/${c.id}`, { method: 'PATCH', body: { hpHidden: e.target.checked } }))}
+                  />
+                  Hide HP from players
+                </label>
+              )}
+              <button
+                type="button"
+                className="link-button push-right"
+                onClick={() => window.confirm(`Remove ${c.name} from the fight?`)
+                  && run(() => api(`/combatants/${c.id}`, { method: 'DELETE' }))}
+              >
+                Remove from fight
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

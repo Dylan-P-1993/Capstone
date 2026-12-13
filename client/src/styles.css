@@ -360,3 +360,71 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .situational h3, .spells h3 { font-family: var(--caps); font-size: 1.05rem; color: var(--ink-soft); margin: 0.75rem 0 0.25rem; }
 .situational ul { margin: 0; padding-left: 1.2rem; }
 .situational li { margin: 0.15rem 0; }
+
+/* Encounters and the initiative tracker */
+.campaign-links { margin: 0.5rem 0 1.25rem; }
+.encounters { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 2rem; align-items: start; }
+.encounter-list ul { list-style: none; margin: 1rem 0 0; padding: 0; }
+.encounter-list .form-label { margin-top: 0; }
+.encounter-link {
+  display: grid; gap: 0.1rem; width: 100%; text-align: left; padding: 0.5rem 0.6rem; cursor: pointer;
+  background: none; border: none; border-bottom: 1px solid var(--rule); border-left: 3px solid transparent;
+}
+.encounter-link:hover { background: rgba(201, 163, 90, 0.12); }
+.encounter-link.chosen { border-left-color: var(--rubric); background: rgba(201, 163, 90, 0.18); }
+.encounter-name { font-family: var(--display); font-size: 1.1rem; }
+.status { font-family: var(--caps); font-size: 0.85rem; padding: 0 0.45em; border-radius: 999px; border: 1px solid var(--rule-dark); color: var(--ink-soft); vertical-align: middle; }
+.status-active { border-color: var(--green); color: var(--green); }
+.status-ended { color: var(--ink-faint); }
+.encounter-detail h2 { margin: 0; }
+.encounter-detail > div > .title-row { justify-content: space-between; margin-bottom: 0.75rem; }
+.edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0.5rem 0; }
+.edit-row .grow { flex: 1 1 260px; white-space: nowrap; }
+.edit-row .grow input { width: 100%; }
+.push-right { margin-left: auto; }
+.add-combatants { padding: 0.75rem 1rem; margin-bottom: 1rem; border: 1px dashed var(--rule-dark); border-radius: var(--radius); }
+.add-combatants p { margin: 0.5rem 0 0; }
+.monster-results { list-style: none; margin: 0.25rem 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.monster-results li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+
+.round-banner {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.6rem 1rem; margin-bottom: 0.75rem;
+  border-radius: var(--radius); background: var(--leather); color: var(--parchment);
+}
+.round-banner .round { font-family: var(--caps); color: var(--gold-light); }
+.round-banner .whose { flex: 1 1 auto; font-family: var(--display); font-size: 1.2rem; }
+.round-banner.my-turn { background: var(--rubric); }
+.init-list { list-style: none; margin: 0; padding: 0; }
+.combatant { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); border-left: 4px solid transparent; }
+.combatant.pc { border-left-color: var(--blue); }
+.combatant.monster { border-left-color: var(--rule-dark); }
+.combatant.acting { background: rgba(201, 163, 90, 0.22); border-left-color: var(--gold); }
+.combatant.down .combatant-name { text-decoration: line-through; color: var(--ink-faint); }
+.combatant-main { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.init, .init-input { width: 3.5rem; flex: none; text-align: center; font-family: var(--display); font-size: 1.2rem; }
+.init-input { padding: 0.15rem 0.25rem; }
+.combatant-name { flex: 1 1 160px; font-family: var(--display); font-size: 1.15rem; }
+.turn-marker { color: var(--rubric); }
+.combatant-hp { display: grid; min-width: 150px; }
+.combatant-hp .hp-bar { margin: 0.1rem 0; height: 6px; }
+.health { font-family: var(--caps); }
+.health-wounded { color: var(--hp-mid); }
+.health-bloodied, .health-near-death, .health-down { color: var(--rubric); }
+.combatant-conditions { margin: 0.3rem 0 0 4.25rem; }
+.chip-x { background: none; border: none; padding: 0 0 0 0.3em; cursor: pointer; color: inherit; font-size: 1rem; line-height: 1; }
+.combatant-edit { margin: 0.5rem 0 0.25rem 4.25rem; padding-top: 0.25rem; border-top: 1px dotted var(--rule); }
+
+/* Bestiary */
+.bestiary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+.bestiary.has-entry { grid-template-columns: 300px minmax(0, 1fr); }
+.bestiary-search .form-label { margin-top: 0; }
+.result-button { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0.1rem 0.3rem; cursor: pointer; }
+.result-button:hover, .result-button.chosen { background: rgba(201, 163, 90, 0.18); }
+.monster h2 { margin-top: 0.5rem; }
+.monster .stat-row { margin-bottom: 0.75rem; }
+.add-to-encounter { padding: 0.5rem 0.75rem; border: 1px dashed var(--rule-dark); border-radius: var(--radius); }
+
+@media (max-width: 860px) {
+  .encounters, .bestiary.has-entry { grid-template-columns: minmax(0, 1fr); }
+  .combatant-conditions, .combatant-edit { margin-left: 0; }
+}

@@ -42,6 +42,13 @@ export default function CampaignPage() {
           <h1 className="title small">{campaign.name}</h1>
         )}
 
+        {isGM && (
+          <nav className="button-row campaign-links" aria-label="GM tools">
+            <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Encounters</Link>
+            <Link to={`/campaigns/${campaign.id}/bestiary`} className="button small ghost">Bestiary</Link>
+          </nav>
+        )}
+
         {isGM && <InviteCode campaign={campaign} onNewCode={updateCampaign} />}
 
         <MemberList campaign={campaign} members={members} onRemoved={removeMember} />
