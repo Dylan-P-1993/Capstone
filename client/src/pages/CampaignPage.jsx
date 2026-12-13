@@ -42,10 +42,14 @@ export default function CampaignPage() {
           <h1 className="title small">{campaign.name}</h1>
         )}
 
-        {isGM && (
+        {isGM ? (
           <nav className="button-row campaign-links" aria-label="GM tools">
             <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Encounters</Link>
             <Link to={`/campaigns/${campaign.id}/bestiary`} className="button small ghost">Bestiary</Link>
+          </nav>
+        ) : (
+          <nav className="button-row campaign-links" aria-label="Combat">
+            <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Initiative</Link>
           </nav>
         )}
 

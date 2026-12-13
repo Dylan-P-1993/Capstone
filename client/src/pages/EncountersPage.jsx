@@ -9,7 +9,7 @@ import Tracker from '../combat/Tracker.jsx';
 
 const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
 
-/** The GM's encounters: plan fights, add monsters and the party, then run initiative and HP. */
+/** The GM plans and runs fights here; players watch the running fight and end their own turns. */
 export default function EncountersPage() {
   const { id } = useParams();
   const campaign = useApi(`/campaigns/${id}`);
@@ -34,13 +34,59 @@ export default function EncountersPage() {
           <Link to={`/campaigns/${info.id}`}>{info.name}</Link>
           {info.role === 'gm' && <> · <Link to={`/campaigns/${info.id}/bestiary`}>Bestiary</Link></>}
         </p>
-        <h1 className="title small">Encounters</h1>
-        {info.role === 'gm' ? (
-          <EncounterManager campaignId={info.id} />
-        ) : (
-          <p className="muted">Only the GM runs encounters. The live initiative view for players is coming soon.</p>
-        )}
+        <h1 className="title small">{info.role === 'gm' ? 'Encounters' : 'Initiative'}</h1>
+        {info.role === 'gm' ? <EncounterManager campaignId={info.id} /> : <PlayerCombat campaignId={info.id} />}
       </div>
+    </div>
+  );
+}
+
+/** What players see: the running fight, checked every 3 seconds, with their own characters up top. */
+function PlayerCombat({ campaignId }) {
+  const { user } = useAuth();
+  const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
+
+  if (!live.data) return live.error ? <ErrorNote error={live.error} onRetry={live.refresh} /> : <Loading />;
+  const fight = live.data.encounter;
+  if (!fight) {
+    return (
+      <div className="empty-state">
+        <h2>No fight right now</h2>
+        <p className="muted">When your GM starts a fight, the initiative order shows up here by itself.</p>
+      </div>
+    );
+  }
+
+  const mine = fight.combatants.filter((c) => c.ownerId === user.id);
+  return (
+    <div className="player-combat">
+      <h2>{fight.name}</h2>
+      {/* Errors from a check are shown, but the last good copy of the fight stays on screen. */}
+      <ErrorNote error={live.error} />
+      {mine.length > 0 && (
+        <section className="my-combatants" aria-label="Your characters in this fight">
+          {mine.map((c) => (
+            <div key={c.id} className="my-combatant">
+              <Link to={`/characters/${c.characterId}`} className="my-name">{c.name}</Link>
+              <span className={c.hpCurrent <= 0 ? 'dying' : ''}>
+                HP {c.hpCurrent}/{c.hpMax} · AC {c.armorClass}
+              </span>
+              <span>
+                {c.conditions.length
+                  ? c.conditions.map((k) => (
+                      <span className="chip" key={k.id}>
+                        {k.name}
+                        {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
+                      </span>
+                    ))
+                  : <span className="muted small">No conditions</span>}
+              </span>
+            </div>
+          ))}
+        </section>
+      )}
+      <Tracker encounter={fight} isGM={false} me={user} onChange={live.accept} onRefresh={live.refresh} />
+      <p className="muted small">This updates by itself every few seconds.</p>
     </div>
   );
 }
