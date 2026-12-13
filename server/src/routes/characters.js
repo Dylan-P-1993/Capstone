@@ -4,6 +4,7 @@ import { query, transaction } from '../db/index.js';
 import { requireUser, requireMember } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { validateBuild, saveBuildParts } from '../lib/characterBuild.js';
+import { touchEncounter } from './encounters.js';
 
 const ABILITY_COLUMNS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -85,9 +86,15 @@ characters.patch('/:id/hp', wrap(async (req, res) => {
   if (req.body.heal !== undefined) current = Math.min(max, current + Math.max(0, int(req.body.heal, 'Healing')));
   if (req.body.hpCurrent !== undefined) current = Math.min(max, int(req.body.hpCurrent, 'Current HP'));
   if (req.body.hpTemp !== undefined) temp = Math.max(0, int(req.body.hpTemp, 'Temporary HP'));
-  await query(
-    'UPDATE characters SET hp_current = $1, hp_temp = $2, updated_at = now() WHERE id = $3',
-    [current, temp, c.id]);
+  await transaction(async (client) => {
+    await client.query(
+      'UPDATE characters SET hp_current = $1, hp_temp = $2, updated_at = now() WHERE id = $3',
+      [current, temp, c.id]);
+    // If the character is in a fight, the tracker shows the new HP too.
+    const { rows } = await client.query(
+      'UPDATE combatants SET hp_current = $1 WHERE character_id = $2 RETURNING encounter_id', [current, c.id]);
+    for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
+  });
   res.json({ hp: { max, current, temp } });
 }));
 
@@ -142,6 +149,12 @@ characters.put('/:id', wrap(async (req, res) => {
         ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max - damage, input.gestalt, input.choices, c.id],
     );
     await saveBuildParts(client, c.id, input);
+    // Keep the character's HP and AC in any fight up to date with the new build.
+    const { rows } = await client.query(
+      `UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3
+       WHERE character_id = $4 RETURNING encounter_id`,
+      [sheet.hp.max - damage, sheet.hp.max, sheet.ac.total, c.id]);
+    for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
   });
   res.json({ character: await loadForUser(req) });
 }));
@@ -149,6 +162,11 @@ characters.put('/:id', wrap(async (req, res) => {
 // DELETE /api/characters/:id  ->  deletes the character and everything on their sheet
 characters.delete('/:id', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
-  await query('DELETE FROM characters WHERE id = $1', [c.id]);
+  await transaction(async (client) => {
+    // Let anyone watching a fight this character was in see them leave it.
+    const { rows } = await client.query('SELECT DISTINCT encounter_id FROM combatants WHERE character_id = $1', [c.id]);
+    await client.query('DELETE FROM characters WHERE id = $1', [c.id]);
+    for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
+  });
   res.status(204).end();
 }));

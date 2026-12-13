@@ -1,0 +1,402 @@
+import { Router } from 'express';
+import { randomInt } from 'node:crypto';
+import { query, transaction } from '../db/index.js';
+import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
+import { requireUser, requireMember, requireGM } from '../middleware/auth.js';
+import { loadCharacter } from '../lib/characterSheet.js';
+import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
+
+const d20 = () => randomInt(1, 21);
+// Turn order: highest initiative first, and whoever was added first wins a tie.
+const ORDER = 'ORDER BY c.initiative DESC, c.id';
+
+/** Marks the fight as changed, so players polling for it know to load it again. */
+export const touchEncounter = (db, encounterId) =>
+  db.query('UPDATE encounters SET updated_at = clock_timestamp() WHERE id = $1', [encounterId]);
+
+/** Loads an encounter with its combatants in turn order, each with their conditions. */
+async function loadEncounter(db, id) {
+  const { rows } = await db.query('SELECT *, updated_at::text AS version FROM encounters WHERE id = $1', [id]);
+  if (!rows[0]) return null;
+  const combatants = await db.query(
+    `SELECT c.*, ch.user_id AS owner_id, u.username AS owner,
+            coalesce((SELECT json_agg(json_build_object('id', k.id, 'name', k.name, 'roundsRemaining', k.rounds_remaining) ORDER BY k.id)
+                      FROM combatant_conditions k WHERE k.combatant_id = c.id), '[]') AS conditions
+     FROM combatants c
+     LEFT JOIN characters ch ON ch.id = c.character_id
+     LEFT JOIN users u ON u.id = ch.user_id
+     WHERE c.encounter_id = $1 ${ORDER}`, [id]);
+  const e = rows[0];
+  return {
+    id: e.id,
+    campaignId: e.campaign_id,
+    name: e.name,
+    status: e.status,
+    round: e.round,
+    currentCombatantId: e.current_combatant_id,
+    version: e.version,
+    combatants: combatants.rows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      initiative: c.initiative,
+      characterId: c.character_id,
+      monsterId: c.monster_id,
+      ownerId: c.owner_id,
+      owner: c.owner,
+      hpCurrent: c.hp_current,
+      hpMax: c.hp_max,
+      armorClass: c.armor_class,
+      hpHidden: c.hp_hidden,
+      conditions: c.conditions,
+    })),
+  };
+}
+
+/** What players see: hidden monster HP becomes a word like Bloodied, and monster AC is left out. */
+function forPlayers(enc) {
+  return {
+    ...enc,
+    combatants: enc.combatants.map((c) => {
+      if (c.characterId) return c;
+      const hidden = c.hpHidden
+        ? { hpCurrent: null, hpMax: null, health: healthWord(c.hpCurrent, c.hpMax) }
+        : {};
+      return { ...c, ...hidden, armorClass: null };
+    }),
+  };
+}
+
+/** Sends back the encounter, in the GM's or the players' version. */
+async function reply(res, id, isGM, status = 200) {
+  const enc = await loadEncounter({ query }, id);
+  res.status(status).json({ encounter: isGM ? enc : forPlayers(enc) });
+}
+
+/** Loads the encounter in the URL and checks the user is in its campaign. */
+async function encounterFor(req, { gm = false } = {}) {
+  const enc = await loadEncounter({ query }, idParam(req.params.id));
+  if (!enc) throw new HttpError(404, 'Encounter not found');
+  const { rows } = await query(
+    'SELECT role FROM campaign_members WHERE campaign_id = $1 AND user_id = $2', [enc.campaignId, req.user.id]);
+  if (!rows[0]) throw new HttpError(404, 'Encounter not found');
+  if (gm && rows[0].role !== 'gm') throw new HttpError(403, 'Only the GM can do that');
+  return { enc, isGM: rows[0].role === 'gm' };
+}
+
+/** Loads the combatant in the URL and checks the user is in its campaign. */
+async function combatantFor(req) {
+  const { rows } = await query(
+    `SELECT c.*, e.campaign_id, ch.user_id AS owner_id, ch.hp_temp, m.role
+     FROM combatants c
+     JOIN encounters e ON e.id = c.encounter_id
+     LEFT JOIN characters ch ON ch.id = c.character_id
+     LEFT JOIN campaign_members m ON m.campaign_id = e.campaign_id AND m.user_id = $2
+     WHERE c.id = $1`, [idParam(req.params.id), req.user.id]);
+  const c = rows[0];
+  if (!c || !c.role) throw new HttpError(404, 'Combatant not found');
+  return { c, isGM: c.role === 'gm', isOwner: c.owner_id === req.user.id };
+}
+
+/** Checks a number from the request is a whole number within limits. */
+function wholeNumber(value, name, min, max) {
+  const n = Number(value);
+  if (value === '' || value === null || !Number.isInteger(n) || n < min || n > max) {
+    throw new HttpError(400, `${name} must be a whole number from ${min} to ${max}`);
+  }
+  return n;
+}
+
+// Routes under /api/campaigns/:campaignId/encounters
+export const campaignEncounters = Router({ mergeParams: true });
+campaignEncounters.use(requireUser, requireMember);
+
+// GET /active?since=<version>  ->  the running fight, for everyone in the campaign
+// Answers 304 when nothing has changed since that version, so polling every few seconds stays cheap.
+campaignEncounters.get('/active', wrap(async (req, res) => {
+  const { rows } = await query(
+    "SELECT id, updated_at::text AS version FROM encounters WHERE campaign_id = $1 AND status = 'active'",
+    [req.campaignId]);
+  const version = rows[0]?.version ?? 'none';
+  if (req.query.since && req.query.since === version) return res.status(304).end();
+  if (!rows[0]) return res.json({ encounter: null, version });
+  const enc = await loadEncounter({ query }, rows[0].id);
+  res.json({ encounter: req.role === 'gm' ? enc : forPlayers(enc), version: enc.version });
+}));
+
+// GET  ->  the campaign's encounters for the GM, running fight first, then drafts, then ended ones
+campaignEncounters.get('/', requireGM, wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT e.id, e.name, e.status, e.round,
+            (SELECT count(*)::int FROM combatants c WHERE c.encounter_id = e.id) AS "combatantCount"
+     FROM encounters e WHERE e.campaign_id = $1
+     ORDER BY (e.status = 'active') DESC, (e.status = 'draft') DESC, e.updated_at DESC`, [req.campaignId]);
+  res.json({ encounters: rows });
+}));
+
+// POST { name }  ->  creates a draft encounter
+campaignEncounters.post('/', requireGM, wrap(async (req, res) => {
+  const { rows } = await query(
+    'INSERT INTO encounters (campaign_id, name) VALUES ($1, $2) RETURNING id',
+    [req.campaignId, requireText(req.body.name, 'Encounter name', 100)]);
+  await reply(res, rows[0].id, true, 201);
+}));
+
+// Routes under /api/encounters/:id
+export const encounters = Router();
+encounters.use(requireUser);
+
+// GET  ->  the full encounter for the GM page
+encounters.get('/:id', wrap(async (req, res) => {
+  const { enc } = await encounterFor(req, { gm: true });
+  res.json({ encounter: enc });
+}));
+
+// PATCH { name?, status? }
+// status 'active' starts the fight with the highest initiative, 'ended' ends it, 'draft' resets it to run again.
+encounters.patch('/:id', wrap(async (req, res) => {
+  const { enc } = await encounterFor(req, { gm: true });
+  const { name, status } = req.body;
+  if (status !== undefined && !['draft', 'active', 'ended'].includes(status)) throw new HttpError(400, 'Unknown status');
+  if (status === 'active' && !enc.combatants.length) throw new HttpError(400, 'Add combatants before starting the fight');
+
+  await transaction(async (client) => {
+    if (name !== undefined) {
+      await client.query('UPDATE encounters SET name = $1 WHERE id = $2', [requireText(name, 'Encounter name', 100), enc.id]);
+    }
+    if (status === 'active') {
+      await client.query(
+        "UPDATE encounters SET status = 'active', round = 1, current_combatant_id = $1 WHERE id = $2",
+        [enc.combatants[0].id, enc.id]);
+    } else if (status !== undefined) {
+      await client.query('UPDATE encounters SET status = $1, current_combatant_id = NULL WHERE id = $2', [status, enc.id]);
+      // Conditions don't outlast the fight.
+      if (status === 'ended') {
+        await client.query(
+          'DELETE FROM combatant_conditions WHERE combatant_id IN (SELECT id FROM combatants WHERE encounter_id = $1)',
+          [enc.id]);
+      }
+    }
+    await touchEncounter(client, enc.id);
+  }).catch((err) => {
+    if (err.constraint === 'encounters_one_active_per_campaign') {
+      throw new HttpError(409, 'Another fight is already running in this campaign. End it first.');
+    }
+    throw err;
+  });
+  await reply(res, enc.id, true);
+}));
+
+// DELETE  ->  deletes the encounter and everyone in it
+encounters.delete('/:id', wrap(async (req, res) => {
+  const { enc } = await encounterFor(req, { gm: true });
+  await query('DELETE FROM encounters WHERE id = $1', [enc.id]);
+  res.status(204).end();
+}));
+
+// POST { monsterId, count? } adds monsters, numbered Goblin 1, Goblin 2...
+// POST { characterId } adds one character, and { party: true } adds every character not already in.
+// Initiative is rolled (d20 + bonus) unless { initiative } is given.
+encounters.post('/:id/combatants', wrap(async (req, res) => {
+  const { enc } = await encounterFor(req, { gm: true });
+  if (enc.status === 'ended') throw new HttpError(400, 'This fight has ended. Run it again to add more.');
+  const given = req.body.initiative;
+  const fixedInit = given === undefined || given === null || given === '' ? null : wholeNumber(given, 'Initiative', -50, 99);
+  const rows = [];
+
+  if (req.body.monsterId) {
+    const { rows: found } = await query(
+      "SELECT id, name, data FROM rule_entries WHERE id = $1 AND kind = 'creature'", [String(req.body.monsterId)]);
+    if (!found[0]) throw new HttpError(404, 'That creature isn’t in the bestiary');
+    if (!found[0].data?.hp) throw new HttpError(400, `${found[0].name} has no stat block of its own. Pick a specific one.`);
+    const count = req.body.count === undefined ? 1 : wholeNumber(req.body.count, 'Count', 1, 20);
+    const m = parseMonster(found[0].data);
+    const { rows: same } = await query(
+      'SELECT count(*)::int AS n FROM combatants WHERE encounter_id = $1 AND monster_id = $2', [enc.id, found[0].id]);
+    const before = same[0].n;
+    for (let i = 1; i <= count; i++) {
+      // A lone monster keeps its plain name; once there are more than one, they get numbers.
+      const number = count > 1 || before > 0 ? ` ${before + i}` : '';
+      rows.push({
+        monster_id: found[0].id, character_id: null, name: `${found[0].name}${number}`.slice(0, 100),
+        initiative: fixedInit ?? d20() + m.init, hp_current: m.hp, hp_max: m.hp, armor_class: m.ac, hp_hidden: true,
+      });
+    }
+  } else {
+    let ids;
+    if (req.body.party === true) {
+      const { rows: party } = await query(
+        `SELECT id FROM characters WHERE campaign_id = $1
+           AND id NOT IN (SELECT character_id FROM combatants WHERE encounter_id = $2 AND character_id IS NOT NULL)
+         ORDER BY id`, [enc.campaignId, enc.id]);
+      ids = party.map((p) => p.id);
+      if (!ids.length) throw new HttpError(400, 'Everyone in the party is already in this fight');
+    } else if (req.body.characterId !== undefined) {
+      ids = [idParam(req.body.characterId)];
+    } else {
+      throw new HttpError(400, 'Choose a monster or a character to add');
+    }
+    for (const id of ids) {
+      const ch = await loadCharacter({ query }, id);
+      if (!ch || ch.campaignId !== enc.campaignId) throw new HttpError(404, 'That character isn’t in this campaign');
+      if (enc.combatants.some((c) => c.characterId === id)) throw new HttpError(409, `${ch.name} is already in this fight`);
+      rows.push({
+        monster_id: null, character_id: id, name: ch.name.slice(0, 100),
+        initiative: fixedInit ?? d20() + ch.sheet.initiative, hp_current: ch.sheet.hp.current,
+        hp_max: ch.sheet.hp.max, armor_class: ch.sheet.ac.total, hp_hidden: false,
+      });
+    }
+  }
+
+  await transaction(async (client) => {
+    await client.query(
+      `INSERT INTO combatants (encounter_id, character_id, monster_id, name, initiative, hp_current, hp_max, armor_class, hp_hidden)
+       SELECT $1, x.character_id, x.monster_id, x.name, x.initiative, x.hp_current, x.hp_max, x.armor_class, x.hp_hidden
+       FROM json_to_recordset($2::json) AS x(character_id INT, monster_id TEXT, name TEXT, initiative INT,
+         hp_current INT, hp_max INT, armor_class INT, hp_hidden BOOLEAN)`,
+      [enc.id, JSON.stringify(rows)]);
+    await touchEncounter(client, enc.id);
+  });
+  await reply(res, enc.id, true, 201);
+}));
+
+// POST { expectCurrent? }  ->  ends the current turn
+// The acting combatant's conditions count down a round, and any that reach 0 are removed.
+// After the last combatant a new round starts. The GM can end anyone's turn; a player only their own.
+// expectCurrent is who the button showed as acting, so a double tap can't skip someone (409).
+encounters.post('/:id/next-turn', wrap(async (req, res) => {
+  const { enc, isGM } = await encounterFor(req);
+  if (enc.status !== 'active') throw new HttpError(400, 'This fight isn’t running');
+  const current = enc.combatants.find((c) => c.id === enc.currentCombatantId);
+  if (!isGM && current?.ownerId !== req.user.id) throw new HttpError(403, 'It isn’t your turn');
+  if (req.body.expectCurrent !== undefined && Number(req.body.expectCurrent) !== enc.currentCombatantId) {
+    throw new HttpError(409, 'The turn already moved on');
+  }
+
+  await transaction(async (client) => {
+    if (current) {
+      await client.query('DELETE FROM combatant_conditions WHERE combatant_id = $1 AND rounds_remaining = 1', [current.id]);
+      await client.query(
+        'UPDATE combatant_conditions SET rounds_remaining = rounds_remaining - 1 WHERE combatant_id = $1 AND rounds_remaining > 1',
+        [current.id]);
+    }
+    const order = enc.combatants.map((c) => c.id);
+    const next = current ? (order.indexOf(current.id) + 1) % order.length : 0;
+    const round = current && next === 0 ? enc.round + 1 : enc.round;
+    await client.query('UPDATE encounters SET current_combatant_id = $1, round = $2 WHERE id = $3', [order[next], round, enc.id]);
+    await touchEncounter(client, enc.id);
+  });
+  await reply(res, enc.id, isGM);
+}));
+
+// Routes under /api/combatants/:id
+export const combatants = Router();
+combatants.use(requireUser);
+
+// PATCH { initiative?, name?, armorClass?, hpHidden?, hpCurrent?, hpMax?, damage?, heal? }  (GM only)
+// A character's HP change is saved to their sheet too, and damage comes off their temporary HP first.
+combatants.patch('/:id', wrap(async (req, res) => {
+  const { c, isGM } = await combatantFor(req);
+  if (!isGM) throw new HttpError(403, 'Only the GM can do that');
+  const b = req.body;
+  const next = {
+    initiative: c.initiative, name: c.name, armor_class: c.armor_class, hp_hidden: c.hp_hidden,
+    hp_current: c.hp_current, hp_max: c.hp_max, hp_temp: c.hp_temp ?? 0,
+  };
+  if (b.initiative !== undefined) next.initiative = wholeNumber(b.initiative, 'Initiative', -50, 99);
+  if (b.name !== undefined) next.name = requireText(b.name, 'Name', 100);
+  if (b.armorClass !== undefined) next.armor_class = wholeNumber(b.armorClass, 'AC', 0, 99);
+  if (b.hpHidden !== undefined) next.hp_hidden = Boolean(b.hpHidden);
+  // A character's max HP comes from their sheet, so only a monster's can be changed here.
+  if (b.hpMax !== undefined && !c.character_id) next.hp_max = wholeNumber(b.hpMax, 'Max HP', 1, 9999);
+  if (b.hpCurrent !== undefined) next.hp_current = Math.min(next.hp_max, wholeNumber(b.hpCurrent, 'HP', -9999, 9999));
+  if (b.damage !== undefined) {
+    let damage = wholeNumber(b.damage, 'Damage', 0, 9999);
+    if (c.character_id) {
+      const fromTemp = Math.min(next.hp_temp, damage);
+      next.hp_temp -= fromTemp;
+      damage -= fromTemp;
+    }
+    next.hp_current -= damage;
+  }
+  if (b.heal !== undefined) next.hp_current = Math.min(next.hp_max, next.hp_current + wholeNumber(b.heal, 'Healing', 0, 9999));
+
+  await transaction(async (client) => {
+    await client.query(
+      `UPDATE combatants SET initiative = $1, name = $2, armor_class = $3, hp_hidden = $4, hp_current = $5, hp_max = $6
+       WHERE id = $7`,
+      [next.initiative, next.name, next.armor_class, next.hp_hidden, next.hp_current, next.hp_max, c.id]);
+    if (c.character_id) {
+      await client.query(
+        'UPDATE characters SET hp_current = $1, hp_temp = $2, updated_at = now() WHERE id = $3',
+        [next.hp_current, next.hp_temp, c.character_id]);
+      // The same character might be waiting in another encounter, so keep that one in step too.
+      await client.query(
+        "UPDATE combatants SET hp_current = $1 WHERE character_id = $2 AND id <> $3", [next.hp_current, c.character_id, c.id]);
+    }
+    await touchEncounter(client, c.encounter_id);
+  });
+  await reply(res, c.encounter_id, true);
+}));
+
+// DELETE  ->  removes a combatant, passing the turn on first if it was theirs
+combatants.delete('/:id', wrap(async (req, res) => {
+  const { c, isGM } = await combatantFor(req);
+  if (!isGM) throw new HttpError(403, 'Only the GM can do that');
+  await transaction(async (client) => {
+    const { rows } = await client.query('SELECT current_combatant_id FROM encounters WHERE id = $1', [c.encounter_id]);
+    if (rows[0].current_combatant_id === c.id) {
+      // The next one down the order acts, or the top of the order if they were last.
+      const { rows: after } = await client.query(
+        `SELECT id FROM combatants c WHERE encounter_id = $1 AND id <> $2
+           AND (initiative < $3 OR (initiative = $3 AND id > $2)) ${ORDER} LIMIT 1`,
+        [c.encounter_id, c.id, c.initiative]);
+      const { rows: first } = await client.query(
+        `SELECT id FROM combatants c WHERE encounter_id = $1 AND id <> $2 ${ORDER} LIMIT 1`, [c.encounter_id, c.id]);
+      await client.query('UPDATE encounters SET current_combatant_id = $1 WHERE id = $2',
+        [after[0]?.id ?? first[0]?.id ?? null, c.encounter_id]);
+    }
+    await client.query('DELETE FROM combatants WHERE id = $1', [c.id]);
+    await touchEncounter(client, c.encounter_id);
+  });
+  await reply(res, c.encounter_id, true);
+}));
+
+// POST { name, rounds? }  ->  adds a condition; leave rounds blank for one that lasts until removed
+// The GM can add one to anyone, and a player to their own character.
+combatants.post('/:id/conditions', wrap(async (req, res) => {
+  const { c, isGM, isOwner } = await combatantFor(req);
+  if (!isGM && !isOwner) throw new HttpError(403, 'You can only change your own conditions');
+  const name = requireText(req.body.name, 'Condition', 40).toLowerCase();
+  const r = req.body.rounds;
+  const rounds = r === undefined || r === null || r === '' ? null : wholeNumber(r, 'Rounds', 1, 1000);
+  await transaction(async (client) => {
+    await client.query(
+      'INSERT INTO combatant_conditions (combatant_id, name, rounds_remaining) VALUES ($1, $2, $3)', [c.id, name, rounds]);
+    await touchEncounter(client, c.encounter_id);
+  });
+  await reply(res, c.encounter_id, isGM, 201);
+}));
+
+// Routes under /api/conditions/:id
+export const conditions = Router();
+conditions.use(requireUser);
+
+// DELETE  ->  removes a condition (the GM, or the character's owner)
+conditions.delete('/:id', wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT k.id, c.encounter_id, ch.user_id AS owner_id, m.role
+     FROM combatant_conditions k
+     JOIN combatants c ON c.id = k.combatant_id
+     JOIN encounters e ON e.id = c.encounter_id
+     LEFT JOIN characters ch ON ch.id = c.character_id
+     LEFT JOIN campaign_members m ON m.campaign_id = e.campaign_id AND m.user_id = $2
+     WHERE k.id = $1`, [idParam(req.params.id), req.user.id]);
+  const k = rows[0];
+  if (!k || !k.role) throw new HttpError(404, 'Condition not found');
+  if (k.role !== 'gm' && k.owner_id !== req.user.id) throw new HttpError(403, 'You can only change your own conditions');
+  await transaction(async (client) => {
+    await client.query('DELETE FROM combatant_conditions WHERE id = $1', [k.id]);
+    await touchEncounter(client, k.encounter_id);
+  });
+  await reply(res, k.encounter_id, k.role === 'gm');
+}));
