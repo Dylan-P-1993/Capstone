@@ -13,6 +13,7 @@ import CharacterCreator from './pages/CharacterCreator.jsx';
 import EncountersPage from './pages/EncountersPage.jsx';
 import BestiaryPage from './pages/BestiaryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
+import DicePage from './pages/DicePage.jsx';
 import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/rules" element={<RulesSearch />} />
             <Route path="/rules/entry/*" element={<RuleEntry />} />
             <Route path="/bookmarks" element={<Bookmarks />} />
+            <Route path="/dice" element={<DicePage />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

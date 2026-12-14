@@ -448,3 +448,31 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 @media (max-width: 860px) {
   .notes { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Dice tray */
+.dice-tray { grid-column: 1 / -1; padding: 0.75rem 1rem; border: 1px solid var(--rule-dark); border-radius: var(--radius); background: rgba(201, 163, 90, 0.08); }
+.dice-tray h2 { margin: 0 0 0.25rem; }
+.dice-tray h3 { font-family: var(--caps); font-size: 0.95rem; font-weight: 400; color: var(--ink-soft); margin: 0.6rem 0 0.3rem; }
+.quick-rolls { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.quick-roll, .die-button {
+  padding: 0.25rem 0.65rem; border: 1px solid var(--rule-dark); border-radius: var(--radius);
+  background: var(--parchment); cursor: pointer; font-size: 0.95rem;
+}
+.quick-roll:hover, .die-button:hover { border-color: var(--rubric); }
+.quick-roll:focus-visible, .die-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.die-button { min-width: 3.25rem; font-family: var(--display); font-size: 1.1rem; }
+.plain-dice { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
+.plain-dice input { width: 4.5rem; }
+.roll-result {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-top: 0.9rem;
+  padding: 0.6rem 1rem; border-radius: var(--radius); background: var(--leather); color: var(--parchment); min-height: 3.2rem;
+}
+.roll-result .muted { color: var(--parchment); opacity: 0.8; }
+.roll-label { font-family: var(--caps); color: var(--gold-light); }
+.roll-total { font-family: var(--display); font-size: 2.2rem; line-height: 1; }
+.roll-note { font-family: var(--caps); color: var(--gold-light); }
+.roll-log .title-row { justify-content: space-between; }
+.roll-log ol { list-style: none; margin: 0; padding: 0; }
+.roll-log li { padding: 0.15rem 0; border-bottom: 1px dotted var(--rule); }
+.dice-tray .add-row { flex-wrap: nowrap; margin-top: 0; }
+.dice-tray .add-row select { flex: 1 1 auto; min-width: 0; }

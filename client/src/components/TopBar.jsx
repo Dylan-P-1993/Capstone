@@ -23,6 +23,7 @@ export default function TopBar() {
             </NavLink>
             <NavLink to="/rules">Rules</NavLink>
             <NavLink to="/bookmarks">Bookmarks</NavLink>
+            <NavLink to="/dice">Dice</NavLink>
             <span className="topbar-user">{user.username}</span>
             <button type="button" className="link-button" onClick={logOut}>
               Log out

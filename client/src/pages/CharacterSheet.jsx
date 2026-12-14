@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import DiceTray from '../components/DiceTray.jsx';
+import { parseDice, threatRange } from '../../../shared/pf1e/dice.js';
 
 const ABILITY_NAMES = {
   str: 'Strength',
@@ -13,6 +15,42 @@ const ABILITY_NAMES = {
   cha: 'Charisma',
 };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+const d20 = (modifier) => ({ count: 1, sides: 20, modifier });
+
+/** The one-tap rolls for this character, with its own bonuses already added. */
+function quickRollsFor(s) {
+  return [
+    {
+      title: 'Combat and saves',
+      rolls: [
+        { label: 'Initiative', dice: d20(s.initiative) },
+        { label: 'Fort save', dice: d20(s.saves.fortitude) },
+        { label: 'Ref save', dice: d20(s.saves.reflex) },
+        { label: 'Will save', dice: d20(s.saves.will) },
+        { label: 'CMB', dice: d20(s.cmb) },
+      ],
+    },
+    {
+      title: 'Attacks',
+      // Each weapon gets an attack roll, and a damage roll when its damage is plain dice.
+      rolls: s.attacks.flatMap((a) => {
+        const damage = parseDice(a.damage);
+        return [
+          { label: `${a.name} attack`, dice: d20(a.bonus), critFrom: threatRange(a.crit) },
+          ...(damage ? [{ label: `${a.name} damage`, dice: damage }] : []),
+        ];
+      }),
+    },
+  ];
+}
+
+/** Ability checks and every skill the character can use, for the drop-down. */
+function pickRollsFor(s) {
+  return [
+    ...Object.entries(s.abilities).map(([ab, a]) => ({ label: `${ABILITY_NAMES[ab]} check`, dice: d20(a.mod) })),
+    ...s.skills.filter((k) => k.usable).map((k) => ({ label: k.name, dice: d20(k.total) })),
+  ];
+}
 
 /** A character sheet. Everyone in the campaign can see it; the owner and the GM can change it. */
 export default function CharacterSheet() {
@@ -166,6 +204,8 @@ export default function CharacterSheet() {
               </p>
             )}
           </section>
+
+          <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
 
           <section>
             <h2>Attacks</h2>
