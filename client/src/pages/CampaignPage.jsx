@@ -46,10 +46,12 @@ export default function CampaignPage() {
           <nav className="button-row campaign-links" aria-label="GM tools">
             <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Encounters</Link>
             <Link to={`/campaigns/${campaign.id}/bestiary`} className="button small ghost">Bestiary</Link>
+            <Link to={`/campaigns/${campaign.id}/notes`} className="button small ghost">Notes</Link>
           </nav>
         ) : (
-          <nav className="button-row campaign-links" aria-label="Combat">
+          <nav className="button-row campaign-links" aria-label="Player tools">
             <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Initiative</Link>
+            <Link to={`/campaigns/${campaign.id}/notes`} className="button small ghost">Notes</Link>
           </nav>
         )}
 

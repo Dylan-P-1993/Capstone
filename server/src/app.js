@@ -10,6 +10,7 @@ import rulesRouter from './routes/rules.js';
 import bookmarksRouter from './routes/bookmarks.js';
 import { campaignCharacters, characters } from './routes/characters.js';
 import { campaignEncounters, encounters, combatants, conditions } from './routes/encounters.js';
+import campaignNotes from './routes/notes.js';
 
 const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
@@ -22,6 +23,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);
 app.use('/api/campaigns/:campaignId/characters', campaignCharacters);
 app.use('/api/campaigns/:campaignId/encounters', campaignEncounters);
+app.use('/api/campaigns/:campaignId/notes', campaignNotes);
 app.use('/api/campaigns', campaignsRouter);
 app.use('/api/characters', characters);
 app.use('/api/encounters', encounters);

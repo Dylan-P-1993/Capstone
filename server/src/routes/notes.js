@@ -1,0 +1,69 @@
+import { Router } from 'express';
+import { query } from '../db/index.js';
+import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
+import { requireUser, requireMember } from '../middleware/auth.js';
+
+const BODY_MAX = 20000;
+const COLUMNS = 'id, title, body, created_at AS "createdAt", updated_at AS "updatedAt"';
+
+/** Checks the note body is text and not too long. An empty body is fine. */
+function bodyText(value) {
+  if (value === undefined || value === null) return '';
+  if (typeof value !== 'string') throw new HttpError(400, 'Body must be text');
+  if (value.length > BODY_MAX) throw new HttpError(400, `Body must be ${BODY_MAX} characters or fewer`);
+  return value;
+}
+
+// Notes live under /api/campaigns/:campaignId/notes. Each person only ever sees their own.
+const router = Router({ mergeParams: true });
+router.use(requireUser, requireMember);
+
+// GET  ->  my notes in this campaign, most recently edited first
+router.get('/', wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT ${COLUMNS} FROM notes WHERE campaign_id = $1 AND user_id = $2 ORDER BY updated_at DESC, id DESC`,
+    [req.campaignId, req.user.id],
+  );
+  res.json({ notes: rows });
+}));
+
+// POST { title, body }  ->  creates a note
+router.post('/', wrap(async (req, res) => {
+  const title = requireText(req.body?.title, 'Title', 120);
+  const body = bodyText(req.body?.body);
+  const { rows } = await query(
+    `INSERT INTO notes (campaign_id, user_id, title, body) VALUES ($1, $2, $3, $4) RETURNING ${COLUMNS}`,
+    [req.campaignId, req.user.id, title, body],
+  );
+  res.status(201).json({ note: rows[0] });
+}));
+
+// PATCH /:noteId { title?, body? }  ->  changes my note
+router.patch('/:noteId', wrap(async (req, res) => {
+  const changes = {};
+  if (req.body?.title !== undefined) changes.title = requireText(req.body.title, 'Title', 120);
+  if (req.body?.body !== undefined) changes.body = bodyText(req.body.body);
+  if (!Object.keys(changes).length) throw new HttpError(400, 'Nothing to change');
+
+  const { rows } = await query(
+    `UPDATE notes SET title = coalesce($4, title), body = coalesce($5, body)
+     WHERE id = $1 AND campaign_id = $2 AND user_id = $3
+     RETURNING ${COLUMNS}`,
+    [idParam(req.params.noteId), req.campaignId, req.user.id, changes.title ?? null, changes.body ?? null],
+  );
+  // Someone else's note looks the same as a missing one.
+  if (!rows[0]) throw new HttpError(404, 'Note not found');
+  res.json({ note: rows[0] });
+}));
+
+// DELETE /:noteId  ->  deletes my note
+router.delete('/:noteId', wrap(async (req, res) => {
+  const { rowCount } = await query(
+    'DELETE FROM notes WHERE id = $1 AND campaign_id = $2 AND user_id = $3',
+    [idParam(req.params.noteId), req.campaignId, req.user.id],
+  );
+  if (!rowCount) throw new HttpError(404, 'Note not found');
+  res.status(204).end();
+}));
+
+export default router;
