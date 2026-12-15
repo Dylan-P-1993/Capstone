@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -132,8 +133,21 @@ function EntryView({ entry, onBookmarked }) {
 
 /** Adds or removes this rule from your bookmarks. */
 function BookmarkButton({ entry, onChange }) {
+  const { user } = useAuth();
+  const location = useLocation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+
+  // Visitors can read every rule, but need an account to keep bookmarks.
+  if (!user) {
+    return (
+      <div className="bookmark-control">
+        <Link to="/login" state={{ from: location.pathname }} className="button small ghost">
+          Log in to bookmark
+        </Link>
+      </div>
+    );
+  }
 
   const toggle = async () => {
     setBusy(true);

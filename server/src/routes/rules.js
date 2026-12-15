@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { query } from '../db/index.js';
 import { HttpError, wrap } from '../lib/http.js';
-import { requireUser } from '../middleware/auth.js';
+import { optionalUser } from '../middleware/auth.js';
 import { characterOptions } from '../lib/characterBuild.js';
 
 const router = Router();
-router.use(requireUser);
+// Anyone can read the rules, with or without an account.
+router.use(optionalUser);
 
 /** Reads an optional text filter from the query string, or null if it's missing or blank. */
 function textFilter(value, field, max) {
@@ -88,7 +89,7 @@ router.get('/character-options', wrap(async (req, res) => {
 }));
 
 // GET /api/rules/entries/pf1e:crb:spells/fireball  ->  one entry, the section it belongs to, the entries inside it,
-// and whether I've bookmarked it. Entry ids contain slashes, so everything after /entries/ is the id.
+// and whether I've bookmarked it (always false for visitors). Entry ids contain slashes, so everything after /entries/ is the id.
 router.get(/^\/entries\/(.+)$/, wrap(async (req, res) => {
   const id = req.params[0];
   const { rows } = await query(
@@ -99,7 +100,7 @@ router.get(/^\/entries\/(.+)$/, wrap(async (req, res) => {
             EXISTS (SELECT 1 FROM bookmarks b WHERE b.entry_id = e.id AND b.user_id = $2) AS bookmarked
      FROM rule_entries e
      WHERE e.id = $1`,
-    [id, req.user.id],
+    [id, req.user?.id ?? null],
   );
   if (!rows[0]) throw new HttpError(404, 'Rule not found');
 

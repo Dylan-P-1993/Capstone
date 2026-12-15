@@ -22,6 +22,9 @@ export default function Landing() {
           <Link to="/login" className="button ghost">
             Log in
           </Link>
+          <Link to="/rules" className="button ghost">
+            Browse the rules
+          </Link>
         </div>
         <ul className="feature-list">
           <li>

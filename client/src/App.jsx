@@ -30,6 +30,10 @@ export default function App() {
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
 
+          {/* The rules library is open to everyone, with or without an account. */}
+          <Route path="/rules" element={<RulesSearch />} />
+          <Route path="/rules/entry/*" element={<RuleEntry />} />
+
           {/* Pages inside here need the user to be logged in. */}
           <Route element={<ProtectedRoute />}>
             <Route path="/campaigns" element={<Campaigns />} />
@@ -51,8 +55,6 @@ export default function App() {
             {/* Older character links still work: the sheet sends them on to the campaign's address. */}
             <Route path="/characters/:characterId" element={<CharacterSheet />} />
             <Route path="/characters/:id/edit" element={<CharacterCreator />} />
-            <Route path="/rules" element={<RulesSearch />} />
-            <Route path="/rules/entry/*" element={<RuleEntry />} />
             <Route path="/bookmarks" element={<Bookmarks />} />
             <Route path="/dice" element={<DicePage />} />
           </Route>

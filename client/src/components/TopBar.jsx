@@ -31,6 +31,7 @@ export default function TopBar() {
           </>
         ) : (
           <>
+            <NavLink to="/rules">Rules</NavLink>
             <NavLink to="/login">Log in</NavLink>
             <NavLink to="/register" className="button small">
               Sign up

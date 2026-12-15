@@ -24,6 +24,21 @@ export const requireUser = wrap(async (req, res, next) => {
   next();
 });
 
+/** Lets everyone through, and puts the account on req.user if they're logged in (null for visitors). */
+export const optionalUser = wrap(async (req, res, next) => {
+  req.user = null;
+  const [scheme, token] = (req.get('authorization') || '').split(' ');
+  if (scheme !== 'Bearer' || !token) return next();
+  try {
+    const { sub } = jwt.verify(token, process.env.JWT_SECRET);
+    const { rows } = await query('SELECT id, username, email FROM users WHERE id = $1', [sub]);
+    req.user = rows[0] ?? null;
+  } catch {
+    // An old or broken login just means they browse as a visitor.
+  }
+  next();
+});
+
 /**
  * Only lets members of the campaign in the URL through, and puts their role ('gm' or 'player') on req.role.
  * Use after requireUser.
