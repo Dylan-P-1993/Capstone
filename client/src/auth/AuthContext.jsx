@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api, getToken, setToken, setUnauthorizedHandler } from '../api.js';
+import { clearAccountCopies } from '../offline/savedCopies.js';
 
 const AuthContext = createContext(null);
 
@@ -9,9 +10,11 @@ export function AuthProvider({ children }) {
   // Stays true while a saved login is being checked, so pages don't flash the login screen.
   const [loading, setLoading] = useState(Boolean(getToken()));
 
+  // Logging out also deletes the sheets and campaigns saved on this device for offline use.
   const logout = useCallback(() => {
     setToken(null);
     setUser(null);
+    clearAccountCopies();
   }, []);
 
   // When the page opens, use the saved login if there is one.
@@ -20,11 +23,13 @@ export function AuthProvider({ children }) {
     if (!getToken()) return;
     api('/auth/me')
       .then((data) => setUser(data.user))
-      .catch(() => {}) // A 401 already logs out; if the server is down, keep the login for next time.
+      .catch(() => {}) // A 401 already logs out. If the server is down and nothing is saved, keep the login for next time.
       .finally(() => setLoading(false));
   }, [logout]);
 
-  const saveLogin = useCallback((data) => {
+  // Clears any copies saved for another account before this one starts saving its own.
+  const saveLogin = useCallback(async (data) => {
+    await clearAccountCopies();
     setToken(data.token);
     setUser(data.user);
     return data.user;

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, saveCharacterRulesAhead } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import DiceTray from '../components/DiceTray.jsx';
@@ -58,6 +58,12 @@ export default function CharacterSheet() {
   const { data, error, loading, reload, setData } = useApi(`/characters/${id}`);
   const [actionError, setActionError] = useState(null);
   const navigate = useNavigate();
+  const character = data?.character;
+
+  // Save the rules this character uses, so their class, race and feats open even without a connection.
+  useEffect(() => {
+    if (character) saveCharacterRulesAhead(character);
+  }, [character]);
 
   if (loading) return <Loading />;
   if (error) {

@@ -168,7 +168,11 @@ function Results({ params, results, onPage }) {
     return (
       <div className="empty-state">
         <p className="lede">No rules match that.</p>
-        <p className="muted">Try fewer words, or clear a filter.</p>
+        <p className="muted">
+          {data.savedOnly
+            ? 'Without a connection, only rules saved on this device can be searched. Rules you open or bookmark are saved for next time.'
+            : 'Try fewer words, or clear a filter.'}
+        </p>
       </div>
     );
   }
@@ -180,6 +184,7 @@ function Results({ params, results, onPage }) {
       <p className="muted results-count" aria-live="polite">
         {data.total.toLocaleString()} {data.total === 1 ? 'result' : 'results'}
         {pages > 1 && ` · page ${page} of ${pages.toLocaleString()}`}
+        {data.savedOnly && ` · searching only the rules saved on this device`}
       </p>
       <ul className="rule-list">
         {data.results.map((r) => (

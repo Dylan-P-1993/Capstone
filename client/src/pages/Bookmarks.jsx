@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, saveRulesAhead } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { humanize } from '../rules/ruleText.js';
@@ -9,6 +9,12 @@ import { humanize } from '../rules/ruleText.js';
 export default function Bookmarks() {
   const { data, setData, error, loading, reload } = useApi('/bookmarks');
   const [removeError, setRemoveError] = useState(null);
+  const bookmarks = data?.bookmarks;
+
+  // Save every bookmarked rule, so they all open even without a connection.
+  useEffect(() => {
+    if (bookmarks) saveRulesAhead(bookmarks.map((b) => b.id));
+  }, [bookmarks]);
 
   const remove = async (id) => {
     setRemoveError(null);

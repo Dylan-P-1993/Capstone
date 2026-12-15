@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, saveCharactersAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -58,6 +58,12 @@ export default function CampaignBook() {
     const label = tabs.find(([path]) => path === section)?.[1] || (section === 'characters' ? 'Character' : 'Campaign');
     document.title = `${label} · ${campaignName} · Grimoire`;
   }, [campaignName, section, tabs]);
+
+  // Save my characters in this campaign, so their sheets open even without a connection.
+  const myCharacterIds = fresh.data?.members.find((m) => m.id === user.id)?.characters.map((c) => c.id).join(',') ?? '';
+  useEffect(() => {
+    if (myCharacterIds) saveCharactersAhead(myCharacterIds.split(',').map(Number));
+  }, [myCharacterIds]);
 
   if (fresh.error) {
     return (

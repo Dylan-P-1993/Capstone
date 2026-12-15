@@ -110,6 +110,12 @@ main:focus { outline: none; }
 .error-note .link-button { margin-left: 0.75rem; }
 .empty-state { text-align: center; padding: 3rem 1rem; }
 
+/* Shown under the top bar when there's no connection or a saved copy is on screen. */
+.offline-banner {
+  padding: 0.45rem 1.25rem; text-align: center; font-size: 0.95rem;
+  color: var(--ink); background: var(--gold-light); border-bottom: 1px solid var(--gold);
+}
+
 /* Forms */
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .form label { display: grid; gap: 0.3rem; font-family: var(--caps); color: var(--ink-soft); }

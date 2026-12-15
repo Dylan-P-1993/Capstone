@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import TopBar from './components/TopBar.jsx';
+import OfflineBanner from './components/OfflineBanner.jsx';
 import CampaignBook, { CampaignHome, MySheet } from './campaign/CampaignBook.jsx';
 import Landing from './pages/Landing.jsx';
 import AuthPage from './pages/AuthPage.jsx';
@@ -24,6 +25,7 @@ export default function App() {
     <>
       <a href="#main" className="skip-link">Skip to the page</a>
       <TopBar />
+      <OfflineBanner />
       <main className="desk" id="main" tabIndex={-1} ref={main}>
         <Routes>
           <Route path="/" element={<Landing />} />
