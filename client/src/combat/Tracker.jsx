@@ -57,6 +57,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
             <CombatantRow
               key={c.id}
               c={c}
+              campaignId={encounter.campaignId}
               isGM={isGM}
               mine={c.ownerId === me.id}
               acting={running && c.id === encounter.currentCombatantId}
@@ -71,7 +72,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
   );
 }
 
-function CombatantRow({ c, isGM, mine, acting, run }) {
+function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
   const [amount, setAmount] = useState('');
   const [condition, setCondition] = useState({ name: 'shaken', rounds: '' });
   const [open, setOpen] = useState(false);
@@ -126,7 +127,7 @@ function CombatantRow({ c, isGM, mine, acting, run }) {
         )}
         <span className="combatant-name">
           {acting && <span className="turn-marker" aria-hidden="true">▶ </span>}
-          {c.characterId ? <Link to={`/characters/${c.characterId}`}>{c.name}</Link> : c.name}
+          {c.characterId ? <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`}>{c.name}</Link> : c.name}
           {c.owner && <span className="muted small"> · {c.owner}</span>}
           {acting && <span className="visually-hidden"> (acting now)</span>}
         </span>

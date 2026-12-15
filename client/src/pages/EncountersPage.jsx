@@ -67,7 +67,7 @@ function PlayerCombat({ campaignId }) {
         <section className="my-combatants" aria-label="Your characters in this fight">
           {mine.map((c) => (
             <div key={c.id} className="my-combatant">
-              <Link to={`/characters/${c.characterId}`} className="my-name">{c.name}</Link>
+              <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`} className="my-name">{c.name}</Link>
               <span className={c.hpCurrent <= 0 ? 'dying' : ''}>
                 HP {c.hpCurrent}/{c.hpMax} · AC {c.armorClass}
               </span>

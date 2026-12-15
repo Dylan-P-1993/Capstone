@@ -4,11 +4,13 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { useCampaign } from '../campaign/CampaignBook.jsx';
 
 /** One campaign: its members, and for the GM the invite code and settings. */
 export default function CampaignPage() {
   const { id } = useParams();
   const { data, setData, error, loading, reload } = useApi(`/campaigns/${id}`);
+  const { reloadCampaign } = useCampaign();
 
   if (loading) return <Loading />;
   if (error) {
@@ -29,6 +31,11 @@ export default function CampaignPage() {
   // Lets the smaller parts below update the page without loading it again.
   const updateCampaign = (changes) => setData((d) => ({ ...d, campaign: { ...d.campaign, ...changes } }));
   const removeMember = (userId) => setData((d) => ({ ...d, members: d.members.filter((m) => m.id !== userId) }));
+  // The new name also goes up to the book's title above the tabs.
+  const renamed = (changes) => {
+    updateCampaign(changes);
+    reloadCampaign();
+  };
 
   return (
     <div className="book single">
@@ -37,22 +44,9 @@ export default function CampaignPage() {
           <Link to="/campaigns">Your campaigns</Link> · {isGM ? 'You are the GM' : 'You are a player'}
         </p>
         {isGM ? (
-          <CampaignName campaign={campaign} onRenamed={updateCampaign} />
+          <CampaignName campaign={campaign} onRenamed={renamed} />
         ) : (
           <h1 className="title small">{campaign.name}</h1>
-        )}
-
-        {isGM ? (
-          <nav className="button-row campaign-links" aria-label="GM tools">
-            <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Encounters</Link>
-            <Link to={`/campaigns/${campaign.id}/bestiary`} className="button small ghost">Bestiary</Link>
-            <Link to={`/campaigns/${campaign.id}/notes`} className="button small ghost">Notes</Link>
-          </nav>
-        ) : (
-          <nav className="button-row campaign-links" aria-label="Player tools">
-            <Link to={`/campaigns/${campaign.id}/combat`} className="button small">Initiative</Link>
-            <Link to={`/campaigns/${campaign.id}/notes`} className="button small ghost">Notes</Link>
-          </nav>
         )}
 
         {isGM && <InviteCode campaign={campaign} onNewCode={updateCampaign} />}
@@ -205,7 +199,7 @@ function MemberList({ campaign, members, onRemoved }) {
                     ? m.characters.map((ch, i) => (
                         <span key={ch.id}>
                           {i > 0 && ', '}
-                          <Link to={`/characters/${ch.id}`}>{ch.name}</Link>
+                          <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
                         </span>
                       ))
                     : 'No character yet'}

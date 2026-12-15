@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -54,7 +54,7 @@ function pickRollsFor(s) {
 
 /** A character sheet. Everyone in the campaign can see it; the owner and the GM can change it. */
 export default function CharacterSheet() {
-  const { id } = useParams();
+  const { id: campaignId, characterId: id } = useParams();
   const { data, error, loading, reload, setData } = useApi(`/characters/${id}`);
   const [actionError, setActionError] = useState(null);
   const navigate = useNavigate();
@@ -74,6 +74,8 @@ export default function CharacterSheet() {
   }
 
   const ch = data.character;
+  // An old /characters/:id link: move to the address inside the campaign, so the tabs show.
+  if (!campaignId) return <Navigate to={`/campaigns/${ch.campaignId}/characters/${ch.id}`} replace />;
   const s = ch.sheet;
   const update = (changes) => setData((d) => ({ character: { ...d.character, ...changes } }));
   const run = async (fn) => {
@@ -102,7 +104,7 @@ export default function CharacterSheet() {
     if (!window.confirm(`Delete ${ch.name}? This can’t be undone.`)) return;
     run(async () => {
       await api(`/characters/${ch.id}`, { method: 'DELETE' });
-      navigate(`/campaigns/${ch.campaignId}`);
+      navigate(`/campaigns/${ch.campaignId}/party`);
     });
   };
   const changeHp = (body) =>
@@ -115,7 +117,7 @@ export default function CharacterSheet() {
     <div className="book">
       <article className="page sheet">
         <p className="eyebrow">
-          <Link to={`/campaigns/${ch.campaignId}`}>Back to the campaign</Link>
+          <Link to={`/campaigns/${ch.campaignId}/party`}>Back to the party</Link>
         </p>
         <header className="sheet-header">
           <div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useApi } from '../hooks/useApi.js';
+import { useRulesBase } from '../hooks/useRulesBase.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { humanize } from '../rules/ruleText.js';
 
@@ -147,6 +148,7 @@ export default function RulesSearch() {
 }
 
 function Results({ params, results, onPage }) {
+  const base = useRulesBase();
   const { data, error, loading, reload } = results;
 
   if (!params.get('q') && !params.get('kind') && !params.get('book')) {
@@ -154,8 +156,8 @@ function Results({ params, results, onPage }) {
       <div className="empty-state">
         <p className="lede">Search over 28,000 rules from the Pathfinder Reference Document.</p>
         <p className="muted">
-          Try <Link to="/rules?q=fireball">fireball</Link>, <Link to="/rules?q=power%20attack">power attack</Link>, or{' '}
-          <Link to="/rules?kind=spell&list=wizard&level=1">1st-level wizard spells</Link>.
+          Try <Link to={`${base}?q=fireball`}>fireball</Link>, <Link to={`${base}?q=power%20attack`}>power attack</Link>, or{' '}
+          <Link to={`${base}?kind=spell&list=wizard&level=1`}>1st-level wizard spells</Link>.
         </p>
       </div>
     );
@@ -182,7 +184,7 @@ function Results({ params, results, onPage }) {
       <ul className="rule-list">
         {data.results.map((r) => (
           <li key={r.id}>
-            <Link to={`/rules/entry/${r.id}`} className="rule-name">
+            <Link to={`${base}/entry/${r.id}`} className="rule-name">
               {r.name}
             </Link>{' '}
             <span className="kind-badge">{humanize(r.kind)}</span>

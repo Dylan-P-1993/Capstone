@@ -1,20 +1,21 @@
-/* Grimoire: an old book on a dark desk. The full book theme comes later; this covers the basics. */
+/* Grimoire: an old book on a dark desk. Colors are checked to be readable (at least 4.5 to 1 for text). */
 :root {
   --ink: #2b1d14;
   --ink-soft: #5b4636;
-  --ink-faint: #7a6450;
+  --ink-faint: #6b5544;
   --rubric: #8e2b1e; /* red ink for headings and warnings */
   --parchment: #f2e6c9;
   --parchment-light: #f6ecd4;
   --rule: #c9b088;
   --rule-dark: #b39770;
+  --field-border: #8f7552; /* dark enough to see where a box starts */
   --gold: #c9a35a;
   --gold-light: #e2c27a;
   --leather: #4a2c20;
   --leather-dark: #2b1d14;
   --blue: #2f4a6b;
   --green: #56684a;
-  --hp-mid: #a8792a;
+  --hp-mid: #86600f;
   --display: 'IM Fell English', Georgia, serif;
   --caps: 'IM Fell English SC', Georgia, serif;
   --body: 'EB Garamond', Georgia, serif;
@@ -36,7 +37,10 @@ body {
 a { color: var(--blue); }
 h1, h2, h3 { font-family: var(--display); font-weight: 400; color: var(--rubric); margin: 0 0 0.5em; line-height: 1.15; }
 button, input, select, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* A clear focus ring for keyboard users: blue on the pages, gold on the dark bars. */
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.topbar :focus-visible, .combat-strip :focus-visible, .round-banner :focus-visible, .skip-link:focus-visible { outline-color: var(--gold-light); }
+main:focus { outline: none; }
 
 /* Top bar */
 .topbar {
@@ -113,11 +117,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .form p { margin: 0; }
 input, select, textarea {
   width: 100%; padding: 0.45rem 0.6rem; border-radius: var(--radius); font-family: var(--body);
-  background: rgba(255, 252, 240, 0.7); border: 1px solid var(--rule-dark);
+  background: rgba(255, 252, 240, 0.7); border: 1px solid var(--field-border);
 }
 input:focus, select:focus, textarea:focus {
-  border-color: var(--gold); background: #fffdf5; outline: none;
-  box-shadow: 0 0 0 2px rgba(201, 163, 90, 0.35);
+  border-color: var(--blue); background: #fffdf5; outline: none;
+  box-shadow: 0 0 0 2px var(--blue);
 }
 
 /* Front page */
@@ -314,7 +318,7 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   display: grid; gap: 0.1rem; cursor: pointer; padding: 0.6rem 0.75rem; font-family: var(--body);
   border: 1px solid var(--rule); border-radius: var(--radius); background: rgba(255, 252, 240, 0.5);
 }
-.form .choice:has(input:focus-visible) { outline: 2px solid var(--gold); outline-offset: 2px; }
+.form .choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
 .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .choice.chosen { border-color: var(--rubric); box-shadow: inset 4px 0 0 var(--rubric); background: #fffdf5; }
 .choice-name { font-family: var(--display); font-size: 1.15rem; color: var(--ink); }
@@ -459,7 +463,7 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   background: var(--parchment); cursor: pointer; font-size: 0.95rem;
 }
 .quick-roll:hover, .die-button:hover { border-color: var(--rubric); }
-.quick-roll:focus-visible, .die-button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.quick-roll:focus-visible, .die-button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .die-button { min-width: 3.25rem; font-family: var(--display); font-size: 1.1rem; }
 .plain-dice { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.4rem; }
 .plain-dice input { width: 4.5rem; }
@@ -476,3 +480,58 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .roll-log li { padding: 0.15rem 0; border-bottom: 1px dotted var(--rule); }
 .dice-tray .add-row { flex-wrap: nowrap; margin-top: 0; }
 .dice-tray .add-row select { flex: 1 1 auto; min-width: 0; }
+
+/* Skip link: hidden until a keyboard user tabs to it */
+.skip-link {
+  position: absolute; left: 1rem; top: -4rem; z-index: 50; padding: 0.5rem 1rem;
+  background: var(--leather-dark); color: var(--gold-light); border: 2px solid var(--gold); border-radius: var(--radius);
+}
+.skip-link:focus { top: 0.5rem; }
+
+/* The campaign book: its title, ribbon tabs and the page under them */
+.book-head { max-width: 1180px; margin: -0.75rem auto 0; display: flex; flex-direction: column; align-items: center; }
+.book-title { margin: 0 0 0.4rem; font-family: var(--caps); font-size: 1.15rem; letter-spacing: 0.08em; color: var(--gold-light); text-align: center; }
+.ribbons { display: flex; gap: 0.35rem; overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0.5rem 0; margin-bottom: -0.5rem; position: relative; z-index: 0; }
+.ribbon {
+  flex: none; display: block; padding: 0.45rem 1rem 0.95rem;
+  font-family: var(--caps); font-size: 1rem; letter-spacing: 0.04em; text-decoration: none;
+  color: var(--parchment-light); background: linear-gradient(#a33a2a, var(--rubric));
+  border-radius: 3px 3px 0 0; box-shadow: inset 0 -6px 8px rgba(0, 0, 0, 0.18);
+  transition: transform 0.15s ease, padding 0.15s ease;
+}
+.ribbon:hover { transform: translateY(-2px); }
+.ribbon.active { color: var(--ink); background: linear-gradient(var(--gold-light), var(--gold)); padding-top: 0.6rem; }
+.ribbon:focus-visible { outline-color: var(--gold-light); outline-offset: 1px; }
+.page-turn { position: relative; z-index: 1; }
+
+/* The page turn between tabs. People who turn off motion just see the new page. */
+.page-turn > * { animation: page-turn 0.45s ease-out both; transform-origin: left center; }
+@keyframes page-turn {
+  from { opacity: 0; transform: perspective(1600px) rotateY(-10deg) translateX(-10px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-turn > * { animation: none; }
+  .ribbon { transition: none; }
+  .ribbon:hover { transform: none; }
+}
+
+/* The combat strip along the bottom while a fight is running */
+.strip-spacer { height: 4.5rem; }
+.combat-strip {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem 1.5rem; flex-wrap: wrap;
+  padding: 0.6rem 1.25rem calc(0.6rem + env(safe-area-inset-bottom));
+  color: var(--parchment); background: linear-gradient(var(--leather), var(--leather-dark));
+  border-top: 2px solid var(--gold); box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.4);
+}
+.combat-strip.my-turn { background: linear-gradient(#a33a2a, var(--rubric)); }
+.strip-round { font-family: var(--caps); color: var(--gold-light); }
+.strip-whose { font-family: var(--display); font-size: 1.2rem; }
+.strip-link { color: var(--gold-light); }
+
+@media (max-width: 640px) {
+  .ribbons { width: 100%; padding: 4px 0.25rem 0; gap: 0.2rem; scrollbar-width: none; }
+  .ribbon { flex: 1 1 auto; min-width: 0; padding: 0.4rem 0.25rem 0.9rem; font-size: 0.8rem; letter-spacing: 0; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .ribbon.active { padding-top: 0.5rem; }
+}

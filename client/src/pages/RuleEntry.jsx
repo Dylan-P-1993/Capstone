@@ -3,12 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { useRulesBase } from '../hooks/useRulesBase.js';
 import { featuresByLevel, humanize, prepareBody, statRows } from '../rules/ruleText.js';
 
 /** One rule: its stats, its text, where it sits in the book, and a bookmark button. */
 export default function RuleEntry() {
   // Rule ids contain slashes, so the whole rest of the address is the id.
   const id = useParams()['*'];
+  const base = useRulesBase();
   const { data, setData, error, loading, reload } = useApi(`/rules/entries/${id}`);
 
   if (loading) return <Loading />;
@@ -18,7 +20,7 @@ export default function RuleEntry() {
         <div className="page">
           <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
           <p>
-            <Link to="/rules">Back to the rules library</Link>
+            <Link to={base}>Back to the rules library</Link>
           </p>
         </div>
       </div>
@@ -31,6 +33,7 @@ export default function RuleEntry() {
 }
 
 function EntryView({ entry, onBookmarked }) {
+  const base = useRulesBase();
   const navigate = useNavigate();
   const rows = useMemo(() => statRows(entry), [entry]);
   const levels = useMemo(() => featuresByLevel(entry), [entry]);
@@ -41,18 +44,19 @@ function EntryView({ entry, onBookmarked }) {
     const link = e.target.closest('a[href^="/"]');
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
-    navigate(link.getAttribute('href'));
+    // Inside a campaign, rule links stay in the campaign's Rules tab.
+    navigate(link.getAttribute('href').replace(/^\/rules(?=[/?]|$)/, base));
   };
 
   return (
     <div className="book single">
       <article className="page rule-entry">
         <nav className="eyebrow breadcrumbs" aria-label="Where this rule is">
-          <Link to="/rules">Rules library</Link>
+          <Link to={base}>Rules library</Link>
           {entry.parent && (
             <>
               {' › '}
-              <Link to={`/rules/entry/${entry.parent.id}`}>{entry.parent.name}</Link>
+              <Link to={`${base}/entry/${entry.parent.id}`}>{entry.parent.name}</Link>
             </>
           )}
         </nav>
@@ -109,7 +113,7 @@ function EntryView({ entry, onBookmarked }) {
             <ul className="rule-list compact">
               {entry.children.map((c) => (
                 <li key={c.id}>
-                  <Link to={`/rules/entry/${c.id}`} className="rule-name">
+                  <Link to={`${base}/entry/${c.id}`} className="rule-name">
                     {c.name}
                   </Link>{' '}
                   <span className="kind-badge">{humanize(c.kind)}</span>

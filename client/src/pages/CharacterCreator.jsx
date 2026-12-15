@@ -89,12 +89,13 @@ export default function CharacterCreator() {
     return (
       <div className="book single">
         <div className="page">
+          <h1 className="title small">Change {character.name}’s build</h1>
           <p className="lede">
             {character.canEdit
               ? 'Unlock the sheet before changing this character’s build.'
               : 'You can only change your own characters.'}
           </p>
-          <Link to={`/characters/${character.id}`}>Back to {character.name}</Link>
+          <Link to={`/campaigns/${character.campaignId}/characters/${character.id}`}>Back to {character.name}</Link>
         </div>
       </div>
     );
@@ -141,7 +142,7 @@ function Creator({ options, character, campaignId }) {
       const { character: saved } = character
         ? await api(`/characters/${character.id}`, { method: 'PUT', body })
         : await api(`/campaigns/${campaignId}/characters`, { method: 'POST', body });
-      navigate(`/characters/${saved.id}`);
+      navigate(`/campaigns/${saved.campaignId}/characters/${saved.id}`);
     } catch (err) {
       setSaveError(err);
       setSaving(false);
@@ -154,7 +155,7 @@ function Creator({ options, character, campaignId }) {
       <div className="page creator">
         <p className="eyebrow">
           {character ? (
-            <Link to={`/characters/${character.id}`}>Back to {character.name}</Link>
+            <Link to={`/campaigns/${character.campaignId}/characters/${character.id}`}>Back to {character.name}</Link>
           ) : (
             <Link to={`/campaigns/${campaignId}`}>Back to the campaign</Link>
           )}
