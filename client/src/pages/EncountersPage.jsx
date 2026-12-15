@@ -101,11 +101,12 @@ function EncounterManager({ campaignId }) {
   const [error, setError] = useState(null);
   const runningId = live.data?.encounter?.id ?? null;
   const encounters = list.data?.encounters || [];
+  const firstId = encounters[0]?.id ?? null;
 
   // Open the running fight first, or else the newest one.
   useEffect(() => {
-    if (selectedId === null && list.data) setSelectedId(runningId ?? encounters[0]?.id ?? null);
-  }, [list.data, runningId, selectedId, encounters]);
+    if (selectedId === null && list.data) setSelectedId(runningId ?? firstId);
+  }, [list.data, runningId, selectedId, firstId]);
 
   const create = async (e) => {
     e.preventDefault();
