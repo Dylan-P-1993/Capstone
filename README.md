@@ -1,0 +1,233 @@
+# Grimoire
+
+A table companion for Pathfinder 1st Edition. Players keep character sheets that do the math, GMs run fights with a live initiative and health tracker, and anyone can search a library of 28,451 rules entries.
+
+Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-workspaces repo.
+
+## Features
+
+- **Accounts:** sign up, log in and stay logged in (bcrypt-hashed passwords, JSON Web Tokens that last 7 days).
+- **Campaigns:** create one and become its GM, invite players with a code, rename it, make a new code, remove players, leave, or delete it.
+- **Player and GM views:** each campaign is a "book" with ribbon tabs. Players get Character, Party, Initiative, Rules and Notes; the GM gets Party, Encounters, Bestiary, Rules and Notes.
+- **Character creator:** six steps (concept, abilities, classes, skills, feats, gear) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
+- **Character sheets:** every number is worked out from the rules data: ability modifiers, HP, AC (touch and flat-footed), BAB, saves, initiative, CMB and CMD, attacks, skills and spells per day. Damage comes off temporary HP first. Ability scores are locked until the owner unlocks the sheet, and the server enforces that too.
+- **Encounters:** the GM adds monsters from the bestiary or the party, initiative is rolled, and HP and conditions are tracked. Players see the fight refresh every 3 seconds and can end their own turn. Hidden monster HP shows as words like "Bloodied".
+- **Rules library:** search names and rule text, filter by kind, book, spell list and spell level, follow links between entries, and bookmark favorites. **Anyone can use it without an account.**
+- **Notes:** private notes per campaign. Even the GM can't read a player's notes.
+- **Dice roller:** d4 to d100, plus one-tap rolls for a character's attacks, saves, skills and initiative.
+- **Works offline:** see [Offline use](#offline-use).
+- **Install on a phone:** Grimoire can be added to the home screen and opens full screen like an app.
+
+## Run it locally
+
+You need Node 22.9 or newer and PostgreSQL 14 or newer.
+
+```bash
+npm install                 # installs the server, the client and the lint tools
+cp .env.example .env        # then set JWT_SECRET (and DATABASE_URL if yours is different)
+createdb grimoire
+npm run db:migrate          # creates the tables
+npm run db:seed             # loads the rules library (about a minute) and a demo campaign
+```
+
+Then run the API and the client in two terminals:
+
+```bash
+npm run dev:server          # http://localhost:3000
+npm run dev:client          # http://localhost:5173 (sends /api requests on to :3000)
+```
+
+### Demo accounts
+
+Every demo account's password is `grimoire123`.
+
+| Username | Role in "The Sunken Crown" |
+|---|---|
+| `gm_demo` | GM |
+| `aria` | Player: Brannoc Ashvale, human fighter 3 |
+| `corwin` | Player: Ysolde Fenwick, elf wizard 3 |
+
+The campaign's invite code is `RAVEN-7Q2K`.
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev:server` / `npm run dev:client` | Runs the API / the React app in development |
+| `npm run build` | Builds the React app into `client/dist` |
+| `npm start` | Runs the API, which also serves the built app |
+| `npm test` | Runs the character math, build, dice and monster tests (Node's built-in test runner) |
+| `npm run lint` | Checks the whole project with ESLint |
+| `npm run db:migrate` | Runs any database migrations that haven't run yet |
+| `npm run db:seed` | Loads the rules library if it's missing, then **replaces** the demo data (it clears users and campaigns first) |
+| `npm run db:reset` | Deletes every table and builds the database again (refuses when `NODE_ENV=production`) |
+
+### Environment variables
+
+| Name | Needed | What it's for |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `JWT_SECRET` | Yes | Signs login tokens. Use a long random string |
+| `PORT` | No | Defaults to 3000 |
+| `DATABASE_SSL` | No | `true` for hosted databases that require SSL from outside |
+| `SETUP_ON_START` | No | `true` makes the server create its tables and load its data on start (used on Render) |
+| `CLIENT_ORIGIN` | No | Only if the React app is hosted at a different address than the API; allows it through CORS |
+| `VITE_API` | No | Build-time setting for the React app: the API's address when it's hosted somewhere else (no `/` at the end) |
+
+## Deploy to Render
+
+The repo has a `render.yaml` blueprint that creates a free PostgreSQL database and one free web service. That one service runs the API and serves the built React app, so the same address is both the frontend and the backend.
+
+1. Push the repo to GitHub.
+2. On [render.com](https://render.com), sign in with GitHub, choose **New → Blueprint**, pick this repo and click **Apply**.
+3. Wait for the first deploy (a few minutes). Because `SETUP_ON_START=true`:
+   - the server creates its tables before it starts listening, then
+   - loads the rules library in the background (watch the **Logs** for `[setup] Rules library has 28451 entries`), then
+   - adds the demo campaign **only if the database has no users yet**. Restarts and redeploys never touch real accounts.
+4. Open the `https://….onrender.com` address and log in as `aria` / `grimoire123`.
+
+Render redeploys every time you push to `main`.
+
+Good to know about the free plan:
+
+- The service goes to sleep after 15 minutes without visitors, and the next visit takes up to a minute to wake it. Pages you've opened before show their saved copy while it wakes (see below).
+- The free database expires after a set time unless you upgrade it. Render shows the date on the database's page.
+- The demo password is public, so change or delete the demo accounts before sharing the link widely.
+
+## Offline use
+
+A bad connection at the table shouldn't stop anyone from looking up a rule or their own character.
+
+- **The app itself** is kept on the device by a service worker (`client/public/sw.js`), so it opens with no connection. Pages wait at most 3 seconds for the network before opening the saved app.
+- **Data** is saved on the device as you use it (`client/src/offline/`): rules you open or search for, your bookmarks, your campaigns and notes, and character sheets.
+- **Saved ahead of time:** opening a campaign saves your characters' sheets, and opening a sheet or your bookmarks saves the full rules for your race, classes, feats, gear and bookmarked rules. So your class features are there even if you never opened them.
+- **Slow connections:** if the server hasn't answered in 4 seconds, the saved copy is shown instead, and the next pages use their saved copies straight away until the server answers again.
+- **Searching offline** looks through every rule saved on the device.
+- A banner says when you're offline or looking at a saved copy, and when it was saved. Changes (damage, notes, bookmarks) need a connection.
+- Live combat is never saved, because an old copy of a fight would be wrong.
+- Logging out deletes the saved account data on that device. Saved rules are public, so they stay.
+
+## Project layout
+
+```
+shared/pf1e/            Pathfinder math shared by the server and the client: races, classes, feats,
+                        conditions, equipment, point buy, dice, monsters, and the character sheet itself
+server/
+  data/                 the rules library (gzipped NDJSON) and its OGL Section 15 notices
+  src/
+    index.js            starts the server (and sets up the database when SETUP_ON_START=true)
+    app.js              Express app: routers, the built client, the error handler
+    db/                 connection pool, migrations, seed scripts, start-up setup, SQL files
+    lib/                character build checks, sheet loader, invite codes, HTTP helpers
+    middleware/auth.js  requireUser, optionalUser, requireMember, requireGM
+    routes/             auth, campaigns, characters, encounters, notes, rules, bookmarks
+  test/                 node:test suites
+client/
+  public/               icons, app manifest, service worker
+  src/
+    api.js              talks to the API: login token, errors, saved copies
+    auth/               login state and the protected-route wrapper
+    campaign/           the campaign book: ribbon tabs and the combat strip
+    combat/             the initiative and HP tracker
+    creator/            the character creator's steps
+    offline/            saved copies and the offline banner's state
+    pages/              one file per screen
+    styles.css          the book theme
+```
+
+## API
+
+Every route starts with `/api`. Requests and responses are JSON.
+
+- **🔒** means the route needs a login: send `Authorization: Bearer <token>` with the token from register or login.
+- **Member** means you must be in the campaign. **GM** means you must be its GM. **Owner/GM** means the character's player or the campaign's GM.
+- Errors come back as `{ "error": "message" }` with a 4xx or 5xx status.
+- If you aren't in a campaign, its campaign, characters, encounters and notes answer **404**, not 403, so nobody can find out which ids exist.
+
+### Accounts
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/auth/register` | `{ username, email, password }` | `201 { token, user }`. Username: 3–30 letters, numbers or underscores. Password: 8–72 characters |
+| POST | `/auth/login` | `{ login, password }` (login is a username or email) | `{ token, user }`, or 401 |
+| GET | `/auth/me` 🔒 | | `{ user }` |
+| GET | `/health` | | `{ ok: true }` |
+
+### Campaigns
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | `/campaigns` | 🔒 | | `{ campaigns }`: mine, with my role, the GM's name and the member count |
+| POST | `/campaigns` | 🔒 | `{ name }` | `201 { campaign }`; I become its GM |
+| POST | `/campaigns/join` | 🔒 | `{ inviteCode }` | `{ campaign }`; joining twice is fine |
+| GET | `/campaigns/:id` | Member | | `{ campaign, members }`; only the GM gets `invite_code` |
+| PATCH | `/campaigns/:id` | GM | `{ name }` | `{ campaign }` |
+| POST | `/campaigns/:id/invite-code` | GM | | `{ inviteCode }`; the old code stops working |
+| DELETE | `/campaigns/:id` | GM | | `204`; deletes everything in it |
+| DELETE | `/campaigns/:id/members/:userId` | Member | | `204`; the GM removes a player, or a player leaves. Their characters are deleted |
+
+### Characters
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | `/campaigns/:id/characters` | Member | | `{ characters }`: the party with race, classes, level, HP, AC and conditions |
+| POST | `/campaigns/:id/characters` | Member | a build: `{ name, alignment, raceId, racialBonus, abilities, gestalt, classes, skills, feats, items }` | `201 { character }` at full HP |
+| GET | `/characters/:id` | Member | | `{ character }` with its full computed `sheet` |
+| PATCH | `/characters/:id` | Owner/GM | any of `{ name, alignment, str, dex, con, int, wis, cha }` | `{ character }`; ability scores give 409 while locked |
+| PATCH | `/characters/:id/hp` | Owner/GM | `{ damage }`, `{ heal }`, `{ hpCurrent }` or `{ hpTemp }` | `{ hp: { max, current, temp } }`; a fight's tracker updates too |
+| PATCH | `/characters/:id/lock` | Owner/GM | `{ locked: true \| false }` | `{ statsLocked }` |
+| PUT | `/characters/:id` | Owner/GM | a whole build, as for POST | `{ character }`; for leveling up. 409 while locked. Damage taken carries over |
+| DELETE | `/characters/:id` | Owner/GM | | `204` |
+
+The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build.js`.
+
+### Encounters
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | `/campaigns/:id/encounters/active?since=<version>` | Member | | `{ encounter, version }` for the running fight (or `encounter: null`); **304** if nothing changed since `version`. Players see hidden HP as a word and no monster AC |
+| GET | `/campaigns/:id/encounters` | GM | | `{ encounters }`: running first, then drafts, then ended |
+| POST | `/campaigns/:id/encounters` | GM | `{ name }` | `201 { encounter }` as a draft |
+| GET | `/encounters/:id` | GM | | `{ encounter }` with combatants in turn order |
+| PATCH | `/encounters/:id` | GM | `{ name?, status? }`: `active` starts, `ended` ends, `draft` resets | `{ encounter }`; 409 if another fight is already running |
+| DELETE | `/encounters/:id` | GM | | `204` |
+| POST | `/encounters/:id/combatants` | GM | `{ monsterId, count? }`, `{ characterId }` or `{ party: true }`; optional `{ initiative }` | `201 { encounter }`; initiative is rolled unless given |
+| POST | `/encounters/:id/next-turn` | GM, or the player whose turn it is | `{ expectCurrent? }` | `{ encounter }`; conditions tick down. 409 if the turn already moved on (stops double taps) |
+| PATCH | `/combatants/:id` | GM | any of `{ initiative, name, armorClass, hpHidden, hpCurrent, hpMax, damage, heal }` | `{ encounter }`; a character's HP is saved to their sheet |
+| DELETE | `/combatants/:id` | GM | | `{ encounter }`; the turn passes on if it was theirs |
+| POST | `/combatants/:id/conditions` | GM, or the character's owner | `{ name, rounds? }` (no rounds = until removed) | `201 { encounter }` |
+| DELETE | `/conditions/:id` | GM, or the character's owner | | `{ encounter }` |
+
+### Notes
+
+Each person only ever sees their own notes.
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | `/campaigns/:id/notes` | Member | | `{ notes }`, most recently edited first |
+| POST | `/campaigns/:id/notes` | Member | `{ title, body? }` | `201 { note }` |
+| PATCH | `/campaigns/:id/notes/:noteId` | Member | `{ title?, body? }` | `{ note }` |
+| DELETE | `/campaigns/:id/notes/:noteId` | Member | | `204` |
+
+### Rules library
+
+No login needed. Rule ids contain slashes and colons (like `pf1e:crb:spells/fireball`), and everything after `/entries/` or `/bookmarks/` is the id.
+
+| Method | Path | Who | Returns |
+|---|---|---|---|
+| GET | `/rules/search?q=&kind=&book=&tag=&limit=&offset=` | Anyone | `{ results, total, limit, offset }`. Exact name matches first, then names that start with the search, then the best text matches. `tag` can repeat, like `tag=list:wizard&tag=level:1`. `limit` 1–100, default 25 |
+| GET | `/rules/filters` | Anyone | `{ kinds, books, spellLists }`, each with counts |
+| GET | `/rules/entries/:id` | Anyone | `{ entry }` with its text, stats, parent, children, attribution, and `bookmarked` (false for visitors) |
+| GET | `/rules/character-options` | Anyone | the races, classes and equipment the character creator offers |
+| GET | `/bookmarks` | 🔒 | `{ bookmarks }`, newest first |
+| PUT | `/bookmarks/:entryId` | 🔒 | `{ bookmarked: true }`; doing it twice is fine |
+| DELETE | `/bookmarks/:entryId` | 🔒 | `204` |
+
+## Rules content and license
+
+The library holds Pathfinder Roleplaying Game rules from the core-line rulebooks, released as Open Game Content under the [Open Game License 1.0a](https://paizo.com/pathfinder/compatibility/ogl). It doesn't include setting material or Paizo Product Identity.
+
+- Every entry stores its own attribution, and the rules page shows it under the entry.
+- The full Section 15 copyright notices are in `server/data/pf1e-section15.json`.
+
+Grimoire is an unofficial fan project, not published, endorsed or approved by Paizo Inc. "Pathfinder" is a trademark of Paizo Inc.
