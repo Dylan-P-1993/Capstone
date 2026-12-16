@@ -6,14 +6,17 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 
 ## Features
 
-- **Accounts:** sign up, log in and stay logged in (bcrypt-hashed passwords, JSON Web Tokens that last 7 days).
-- **Campaigns:** create one and become its GM, invite players with a code, rename it, make a new code, remove players, leave, or delete it.
-- **Player and GM views:** each campaign is a "book" with ribbon tabs. Players get Character, Party, Initiative, Rules and Notes; the GM gets Party, Encounters, Bestiary, Rules and Notes.
+- **GM and player accounts:** the front page asks "I'm a Player" or "I'm a Game Master". Each account is one or the other, chosen at sign-up, and opens its own book. Passwords are hashed with bcrypt, and logins are JSON Web Tokens that last 7 days.
+- **An open book everywhere:** every page is a two-page spread in a leather binding, with colored ribbon tabs down the right edge and a page turn between them. The front page and login show the book's cover. On a phone it becomes one page with the ribbons along the top.
+- **A player's book:** Characters, Campaigns, Notes, Rules and Dice. Players can make characters before they're in any campaign, then bring one along when they join with an invite code, or move one in or out later from its sheet.
+- **A GM's book:** Campaigns, Encounters, Bestiary, Notes, Rules and Dice. GMs can prepare fights before session night and move one into a campaign when it's time to run it.
+- **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
+- **Campaign books:** players get Character, Party, Initiative, Rules and Notes ribbons; the GM gets Party, Encounters, Bestiary, Rules and Notes.
 - **Character creator:** six steps (concept, abilities, classes, skills, feats, gear) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
 - **Character sheets:** every number is worked out from the rules data: ability modifiers, HP, AC (touch and flat-footed), BAB, saves, initiative, CMB and CMD, attacks, skills and spells per day. Damage comes off temporary HP first. Ability scores are locked until the owner unlocks the sheet, and the server enforces that too.
 - **Encounters:** the GM adds monsters from the bestiary or the party, initiative is rolled, and HP and conditions are tracked. Players see the fight refresh every 3 seconds and can end their own turn. Hidden monster HP shows as words like "Bloodied".
 - **Rules library:** search names and rule text, filter by kind, book, spell list and spell level, follow links between entries, and bookmark favorites. **Anyone can use it without an account.**
-- **Notes:** private notes per campaign. Even the GM can't read a player's notes.
+- **Notes:** private notes in each campaign, plus personal notes in your own book. Even the GM can't read a player's notes.
 - **Dice roller:** d4 to d100, plus one-tap rolls for a character's attacks, saves, skills and initiative.
 - **Works offline:** see [Offline use](#offline-use).
 - **Install on a phone:** Grimoire can be added to the home screen and opens full screen like an app.
@@ -41,11 +44,11 @@ npm run dev:client          # http://localhost:5173 (sends /api requests on to :
 
 Every demo account's password is `grimoire123`.
 
-| Username | Role in "The Sunken Crown" |
-|---|---|
-| `gm_demo` | GM |
-| `aria` | Player: Brannoc Ashvale, human fighter 3 |
-| `corwin` | Player: Ysolde Fenwick, elf wizard 3 |
+| Username | Account | In "The Sunken Crown" |
+|---|---|---|
+| `gm_demo` | GM | Runs it. Also has a prepared fight, "Goblin warband (prepared)" |
+| `aria` | Player | Plays Brannoc Ashvale, human fighter 3. Has one personal note |
+| `corwin` | Player | Plays Ysolde Fenwick, elf wizard 3 |
 
 The campaign's invite code is `RAVEN-7Q2K`.
 
@@ -99,7 +102,7 @@ Good to know about the free plan:
 A bad connection at the table shouldn't stop anyone from looking up a rule or their own character.
 
 - **The app itself** is kept on the device by a service worker (`client/public/sw.js`), so it opens with no connection. Pages wait at most 3 seconds for the network before opening the saved app.
-- **Data** is saved on the device as you use it (`client/src/offline/`): rules you open or search for, your bookmarks, your campaigns and notes, and character sheets.
+- **Data** is saved on the device as you use it (`client/src/offline/`): rules you open or search for, your bookmarks, your campaigns and notes, your character list, and character sheets.
 - **Saved ahead of time:** opening a campaign saves your characters' sheets, and opening a sheet or your bookmarks saves the full rules for your race, classes, feats, gear and bookmarked rules. So your class features are there even if you never opened them.
 - **Slow connections:** if the server hasn't answered in 4 seconds, the saved copy is shown instead, and the next pages use their saved copies straight away until the server answers again.
 - **Searching offline** looks through every rule saved on the device.
@@ -119,7 +122,7 @@ server/
     app.js              Express app: routers, the built client, the error handler
     db/                 connection pool, migrations, seed scripts, start-up setup, SQL files
     lib/                character build checks, sheet loader, invite codes, HTTP helpers
-    middleware/auth.js  requireUser, optionalUser, requireMember, requireGM
+    middleware/auth.js  requireUser, optionalUser, requireAccount, requireMember, requireGM
     routes/             auth, campaigns, characters, encounters, notes, rules, bookmarks
   test/                 node:test suites
 client/
@@ -127,6 +130,8 @@ client/
   src/
     api.js              talks to the API: login token, errors, saved copies
     auth/               login state and the protected-route wrapper
+    books/              the player's, GM's and visitors' books and their ribbons
+    components/Book.jsx the open book, its two-page spread and the cover
     campaign/           the campaign book: ribbon tabs and the combat strip
     combat/             the initiative and HP tracker
     creator/            the character creator's steps
@@ -140,7 +145,8 @@ client/
 Every route starts with `/api`. Requests and responses are JSON.
 
 - **🔒** means the route needs a login: send `Authorization: Bearer <token>` with the token from register or login.
-- **Member** means you must be in the campaign. **GM** means you must be its GM. **Owner/GM** means the character's player or the campaign's GM.
+- **GM account** and **Player account** mean the route only works for that kind of account (403 otherwise).
+- **Member** means you must be in the campaign. **GM** means you must be its GM. **Owner/GM** means the character's player or the campaign's GM. A character that isn't in a campaign is only ever seen by its player.
 - Errors come back as `{ "error": "message" }` with a 4xx or 5xx status.
 - If you aren't in a campaign, its campaign, characters, encounters and notes answer **404**, not 403, so nobody can find out which ids exist.
 
@@ -148,9 +154,9 @@ Every route starts with `/api`. Requests and responses are JSON.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/auth/register` | `{ username, email, password }` | `201 { token, user }`. Username: 3–30 letters, numbers or underscores. Password: 8–72 characters |
+| POST | `/auth/register` | `{ username, email, password, accountType }` | `201 { token, user }`. `accountType` is `gm` or `player` and can't be changed. Username: 3–30 letters, numbers or underscores. Password: 8–72 characters |
 | POST | `/auth/login` | `{ login, password }` (login is a username or email) | `{ token, user }`, or 401 |
-| GET | `/auth/me` 🔒 | | `{ user }` |
+| GET | `/auth/me` 🔒 | | `{ user }`. Every `user` has `id`, `username`, `email` and `accountType` |
 | GET | `/health` | | `{ ok: true }` |
 
 ### Campaigns
@@ -158,18 +164,21 @@ Every route starts with `/api`. Requests and responses are JSON.
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
 | GET | `/campaigns` | 🔒 | | `{ campaigns }`: mine, with my role, the GM's name and the member count |
-| POST | `/campaigns` | 🔒 | `{ name }` | `201 { campaign }`; I become its GM |
-| POST | `/campaigns/join` | 🔒 | `{ inviteCode }` | `{ campaign }`; joining twice is fine |
+| POST | `/campaigns` | GM account | `{ name }` | `201 { campaign }`; I become its GM |
+| POST | `/campaigns/join` | Player account | `{ inviteCode, characterId? }` | `{ campaign }`; `characterId` brings one of my characters that isn't in a campaign. Joining twice is fine |
 | GET | `/campaigns/:id` | Member | | `{ campaign, members }`; only the GM gets `invite_code` |
 | PATCH | `/campaigns/:id` | GM | `{ name }` | `{ campaign }` |
 | POST | `/campaigns/:id/invite-code` | GM | | `{ inviteCode }`; the old code stops working |
-| DELETE | `/campaigns/:id` | GM | | `204`; deletes everything in it |
-| DELETE | `/campaigns/:id/members/:userId` | Member | | `204`; the GM removes a player, or a player leaves. Their characters are deleted |
+| DELETE | `/campaigns/:id` | GM | | `204`; deletes its encounters and notes. Characters go back to their players |
+| DELETE | `/campaigns/:id/members/:userId` | Member | | `204`; the GM removes a player, or a player leaves. Their characters go back to them and leave any fights |
 
 ### Characters
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
+| GET | `/characters` | 🔒 | | `{ characters }`: all of mine, each with `campaignId` and `campaignName` (null if not in a campaign) |
+| POST | `/characters` | Player account | a build (see below) | `201 { character }` that isn't in a campaign yet |
+| PATCH | `/characters/:id/campaign` | Owner | `{ campaignId }`, or `null` to take it out | `{ character }`; only into a campaign I play in. Leaving takes it out of any fight |
 | GET | `/campaigns/:id/characters` | Member | | `{ characters }`: the party with race, classes, level, HP, AC and conditions |
 | POST | `/campaigns/:id/characters` | Member | a build: `{ name, alignment, raceId, racialBonus, abilities, gestalt, classes, skills, feats, items }` | `201 { character }` at full HP |
 | GET | `/characters/:id` | Member | | `{ character }` with its full computed `sheet` |
@@ -186,10 +195,12 @@ The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
 | GET | `/campaigns/:id/encounters/active?since=<version>` | Member | | `{ encounter, version }` for the running fight (or `encounter: null`); **304** if nothing changed since `version`. Players see hidden HP as a word and no monster AC |
+| GET | `/encounters` | GM account | | `{ encounters }`: every fight I've made, prepared ones (`campaignId: null`) first, each with `campaignName` |
+| POST | `/encounters` | GM account | `{ name }` | `201 { encounter }` prepared ahead of time, in no campaign. Monsters can be added; characters and starting need a campaign |
 | GET | `/campaigns/:id/encounters` | GM | | `{ encounters }`: running first, then drafts, then ended |
 | POST | `/campaigns/:id/encounters` | GM | `{ name }` | `201 { encounter }` as a draft |
-| GET | `/encounters/:id` | GM | | `{ encounter }` with combatants in turn order |
-| PATCH | `/encounters/:id` | GM | `{ name?, status? }`: `active` starts, `ended` ends, `draft` resets | `{ encounter }`; 409 if another fight is already running |
+| GET | `/encounters/:id` | GM | | `{ encounter }` with combatants in turn order. A prepared one is only for the GM who made it |
+| PATCH | `/encounters/:id` | GM | `{ name?, status?, campaignId? }`: `active` starts, `ended` ends, `draft` resets; `campaignId` moves a fight that isn't running into one of my campaigns, or back with `null` | `{ encounter }`; 409 if another fight is already running, 400 to start one with no campaign |
 | DELETE | `/encounters/:id` | GM | | `204` |
 | POST | `/encounters/:id/combatants` | GM | `{ monsterId, count? }`, `{ characterId }` or `{ party: true }`; optional `{ initiative }` | `201 { encounter }`; initiative is rolled unless given |
 | POST | `/encounters/:id/next-turn` | GM, or the player whose turn it is | `{ expectCurrent? }` | `{ encounter }`; conditions tick down. 409 if the turn already moved on (stops double taps) |
@@ -200,7 +211,7 @@ The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build
 
 ### Notes
 
-Each person only ever sees their own notes.
+Each person only ever sees their own notes. The same four routes work at `/notes` for personal notes that aren't in any campaign (any logged-in account).
 
 | Method | Path | Who | Body | Returns |
 |---|---|---|---|---|
