@@ -2,7 +2,6 @@
 import { pool } from './index.js';
 import { migrate } from './migrate.js';
 import { seedRules } from './seedRules.js';
-import { seed } from './seed.js';
 
 const log = (message) => console.log(`[setup] ${message.trim()}`);
 
@@ -19,14 +18,5 @@ async function withClient(fn) {
 /** Creates any missing tables. Quick, so it runs before the server starts. */
 export const createTables = () => withClient((client) => migrate(client, log));
 
-/**
- * Loads the rules library if it's missing, then the demo campaign if nobody has signed up yet.
- * Slow (about a minute), so it runs after the server starts. Never touches a database that has real users.
- */
-export const loadData = () =>
-  withClient(async (client) => {
-    await seedRules(client, { log });
-    const { rows } = await client.query('SELECT count(*)::int AS n FROM users');
-    if (rows[0].n > 0) return log('Users already exist, so the demo data was skipped');
-    await seed(client, log);
-  });
+/** Loads the rules library if it's missing. Slow (about a minute), so it runs after the server starts. */
+export const loadData = () => withClient((client) => seedRules(client, { log }));

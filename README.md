@@ -30,7 +30,7 @@ npm install                 # installs the server, the client and the lint tools
 cp .env.example .env        # then set JWT_SECRET (and DATABASE_URL if yours is different)
 createdb grimoire
 npm run db:migrate          # creates the tables
-npm run db:seed             # loads the rules library (about a minute) and a demo campaign
+npm run db:seed             # loads the rules library (about a minute)
 ```
 
 Then run the API and the client in two terminals:
@@ -40,17 +40,7 @@ npm run dev:server          # http://localhost:3000
 npm run dev:client          # http://localhost:5173 (sends /api requests on to :3000)
 ```
 
-### Demo accounts
-
-Every demo account's password is `grimoire123`.
-
-| Username | Account | In "The Sunken Crown" |
-|---|---|---|
-| `gm_demo` | GM | Runs it. Also has a prepared fight, "Goblin warband (prepared)" |
-| `aria` | Player | Plays Brannoc Ashvale, human fighter 3. Has one personal note |
-| `corwin` | Player | Plays Ysolde Fenwick, elf wizard 3 |
-
-The campaign's invite code is `RAVEN-7Q2K`.
+Then open http://localhost:5173 and sign up as a player or a GM. There are no demo accounts.
 
 ### Scripts
 
@@ -62,7 +52,7 @@ The campaign's invite code is `RAVEN-7Q2K`.
 | `npm test` | Runs the character math, build, dice and monster tests (Node's built-in test runner) |
 | `npm run lint` | Checks the whole project with ESLint |
 | `npm run db:migrate` | Runs any database migrations that haven't run yet |
-| `npm run db:seed` | Loads the rules library if it's missing, then **replaces** the demo data (it clears users and campaigns first) |
+| `npm run db:seed` | Loads the rules library if it's missing |
 | `npm run db:reset` | Deletes every table and builds the database again (refuses when `NODE_ENV=production`) |
 
 ### Environment variables
@@ -85,9 +75,9 @@ The repo has a `render.yaml` blueprint that creates a free PostgreSQL database a
 2. On [render.com](https://render.com), sign in with GitHub, choose **New → Blueprint**, pick this repo and click **Apply**.
 3. Wait for the first deploy (a few minutes). Because `SETUP_ON_START=true`:
    - the server creates its tables before it starts listening, then
-   - loads the rules library in the background (watch the **Logs** for `[setup] Rules library has 28451 entries`), then
-   - adds the demo campaign **only if the database has no users yet**. Restarts and redeploys never touch real accounts.
-4. Open the `https://….onrender.com` address and log in as `aria` / `grimoire123`.
+   - loads the rules library in the background (watch the **Logs** for `[setup] Rules library has 28451 entries`).
+   Restarts and redeploys never touch real accounts.
+4. Open the `https://….onrender.com` address and sign up.
 
 Render redeploys every time you push to `main`.
 
@@ -95,7 +85,6 @@ Good to know about the free plan:
 
 - The service goes to sleep after 15 minutes without visitors, and the next visit takes up to a minute to wake it. Pages you've opened before show their saved copy while it wakes (see below).
 - The free database expires after a set time unless you upgrade it. Render shows the date on the database's page.
-- The demo password is public, so change or delete the demo accounts before sharing the link widely.
 
 ## Offline use
 
@@ -120,7 +109,7 @@ server/
   src/
     index.js            starts the server (and sets up the database when SETUP_ON_START=true)
     app.js              Express app: routers, the built client, the error handler
-    db/                 connection pool, migrations, seed scripts, start-up setup, SQL files
+    db/                 connection pool, migrations, rules loader, start-up setup, SQL files
     lib/                character build checks, sheet loader, invite codes, HTTP helpers
     middleware/auth.js  requireUser, optionalUser, requireAccount, requireMember, requireGM
     routes/             auth, campaigns, characters, encounters, notes, rules, bookmarks
