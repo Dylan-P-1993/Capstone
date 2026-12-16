@@ -7,6 +7,7 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 ## Features
 
 - **GM and player accounts:** the front page asks "I'm a Player" or "I'm a Game Master". Each account is one or the other, chosen at sign-up, and opens its own book. Passwords are hashed with bcrypt, and logins are JSON Web Tokens that last 7 days.
+- **Forgotten passwords:** "Forgot your password?" emails a link that works once, for an hour. Choosing a new password logs out every other device.
 - **An open book everywhere:** every page is a two-page spread in a leather binding, with colored ribbon tabs down the right edge and a page turn between them. The front page and login show the book's cover. On a phone it becomes one page with the ribbons along the top.
 - **A player's book:** Characters, Campaigns, Notes, Rules and Dice. Players can make characters before they're in any campaign, then bring one along when they join with an invite code, or move one in or out later from its sheet.
 - **A GM's book:** Campaigns, Encounters, Bestiary, Notes, Rules and Dice. GMs can prepare fights before session night and move one into a campaign when it's time to run it.
@@ -66,6 +67,9 @@ Then open http://localhost:5173 and sign up as a player or a GM. There are no de
 | `SETUP_ON_START` | No | `true` makes the server create its tables and load its data on start (used on Render) |
 | `CLIENT_ORIGIN` | No | Only if the React app is hosted at a different address than the API; allows it through CORS |
 | `VITE_API` | No | Build-time setting for the React app: the API's address when it's hosted somewhere else (no `/` at the end) |
+| `RESEND_API_KEY` | For emails | Key from [resend.com](https://resend.com), which sends password reset emails. Without it, the emails are printed in the server log instead |
+| `EMAIL_FROM` | For emails | Who the emails come from, like `Grimoire <help@yourdomain.com>`. The domain has to be verified in Resend |
+| `APP_URL` | No | The app's address, used in reset links. Render fills in its own `.onrender.com` address, so this is only needed for a custom domain |
 
 ## Deploy to Render
 
@@ -80,6 +84,14 @@ The repo has a `render.yaml` blueprint that creates a free PostgreSQL database a
 4. Open the `https://….onrender.com` address and sign up.
 
 Render redeploys every time you push to `main`.
+
+### Turning on password reset emails
+
+Until this is set up, reset emails are only printed in Render's **Logs**.
+
+1. Make a free account at [resend.com](https://resend.com) and add your domain (**Domains → Add domain**). Resend shows a few DNS records to add where you bought the domain. Without your own domain, Resend only delivers to your own email address.
+2. In Resend, make an API key (**API Keys → Create**).
+3. In Render, open the **grimoire** service, go to **Environment**, and add `RESEND_API_KEY` (the key) and `EMAIL_FROM` (for example `Grimoire <help@yourdomain.com>`). Render restarts the service by itself.
 
 Good to know about the free plan:
 
@@ -110,7 +122,7 @@ server/
     index.js            starts the server (and sets up the database when SETUP_ON_START=true)
     app.js              Express app: routers, the built client, the error handler
     db/                 connection pool, migrations, rules loader, start-up setup, SQL files
-    lib/                character build checks, sheet loader, invite codes, HTTP helpers
+    lib/                character build checks, sheet loader, invite codes, email, HTTP helpers
     middleware/auth.js  requireUser, optionalUser, requireAccount, requireMember, requireGM
     routes/             auth, campaigns, characters, encounters, notes, rules, bookmarks
   test/                 node:test suites
@@ -145,6 +157,8 @@ Every route starts with `/api`. Requests and responses are JSON.
 |---|---|---|---|
 | POST | `/auth/register` | `{ username, email, password, accountType }` | `201 { token, user }`. `accountType` is `gm` or `player` and can't be changed. Username: 3–30 letters, numbers or underscores. Password: 8–72 characters |
 | POST | `/auth/login` | `{ login, password }` (login is a username or email) | `{ token, user }`, or 401 |
+| POST | `/auth/forgot-password` | `{ email }` | `202 { message }`, whether or not the email has an account. If it does, emails a reset link (at most one a minute) |
+| POST | `/auth/reset-password` | `{ token, password }` (token is the part of the link after `#`) | `{ token, user }`: logged in with the new password. 400 if the link expired (after an hour) or was already used. Logs out every older login |
 | GET | `/auth/me` 🔒 | | `{ user }`. Every `user` has `id`, `username`, `email` and `accountType` |
 | GET | `/health` | | `{ ok: true }` |
 

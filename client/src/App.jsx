@@ -7,6 +7,7 @@ import { GmBook, LibraryBook, PlayerBook, ToHome } from './books/HomeBooks.jsx';
 import CampaignBook, { CampaignHome, MySheet } from './campaign/CampaignBook.jsx';
 import Landing from './pages/Landing.jsx';
 import AuthPage from './pages/AuthPage.jsx';
+import { ForgotPassword, ResetPassword } from './pages/PasswordReset.jsx';
 import Campaigns from './pages/Campaigns.jsx';
 import MyCharacters from './pages/MyCharacters.jsx';
 import CampaignPage from './pages/CampaignPage.jsx';
@@ -41,6 +42,8 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
 
           {/* The rules library is open to everyone, with or without an account. */}
           <Route element={<LibraryBook />}>{rulesRoutes}</Route>

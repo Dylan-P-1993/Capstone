@@ -45,11 +45,20 @@ export function AuthProvider({ children }) {
     [saveLogin],
   );
 
-  const value = useMemo(() => ({ user, loading, login, register, logout }), [user, loading, login, register, logout]);
+  // Sets the new password from an emailed link, then logs in with it.
+  const resetPassword = useCallback(
+    (token, password) => api('/auth/reset-password', { method: 'POST', body: { token, password } }).then(saveLogin),
+    [saveLogin],
+  );
+
+  const value = useMemo(
+    () => ({ user, loading, login, register, logout, resetPassword }),
+    [user, loading, login, register, logout, resetPassword],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-/** Gives a component the logged-in user plus login, register and logout. */
+/** Gives a component the logged-in user plus login, register, logout and resetPassword. */
 export function useAuth() {
   const auth = useContext(AuthContext);
   if (!auth) throw new Error('useAuth must be used inside <AuthProvider>');

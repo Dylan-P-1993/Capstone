@@ -120,6 +120,11 @@ export default function AuthPage({ mode }) {
           />
           {!isLogin && <small>At least 8 characters.</small>}
         </label>
+        {isLogin && (
+          <p className="forgot">
+            <Link to="/forgot-password">Forgot your password?</Link>
+          </p>
+        )}
 
         <ErrorNote error={error} />
         <button className="button" disabled={busy}>

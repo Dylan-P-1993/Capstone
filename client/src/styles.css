@@ -569,6 +569,7 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .side-note { margin-top: 1.25rem; color: var(--parchment); }
 .side-note a { color: var(--gold-light); }
 .auth-page { max-width: 500px; }
+.form .forgot { text-align: right; margin-top: -0.6rem; font-size: 0.95rem; }
 .side-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .side-choice legend { margin-bottom: 0.25rem; }
 .side-choice > small { grid-column: 1 / -1; }

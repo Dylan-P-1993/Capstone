@@ -5,22 +5,39 @@ import { HttpError, wrap, idParam } from '../lib/http.js';
 /** Makes a login token for a user that lasts 7 days. */
 export const signToken = (user) => jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
+/**
+ * Finds the account a login token belongs to.
+ * Throws if the token is broken or expired. Returns null if the account is gone or the password changed after the login.
+ */
+async function userFromToken(token) {
+  const { sub, iat } = jwt.verify(token, process.env.JWT_SECRET);
+  const { rows } = await query(
+    `SELECT id, username, email, account_type AS "accountType",
+            floor(extract(epoch FROM password_changed_at)) AS "changedAt"
+     FROM users WHERE id = $1`,
+    [sub],
+  );
+  if (!rows[0]) return null;
+  const { changedAt, ...user } = rows[0];
+  // Changing the password logs out every device that logged in before the change.
+  if (changedAt !== null && iat < Number(changedAt)) return null;
+  return user;
+}
+
 /** Only lets logged-in users through, and puts their account on req.user. */
 export const requireUser = wrap(async (req, res, next) => {
   const [scheme, token] = (req.get('authorization') || '').split(' ');
   if (scheme !== 'Bearer' || !token) throw new HttpError(401, 'Please log in');
 
-  let payload;
+  let user;
   try {
-    payload = jwt.verify(token, process.env.JWT_SECRET);
-  } catch {
-    throw new HttpError(401, 'Your session has expired. Please log in again.');
+    user = await userFromToken(token);
+  } catch (err) {
+    if (err instanceof jwt.JsonWebTokenError) throw new HttpError(401, 'Your session has expired. Please log in again.');
+    throw err;
   }
-
-  // Look the user up again in case their account was deleted after they logged in.
-  const { rows } = await query('SELECT id, username, email, account_type AS "accountType" FROM users WHERE id = $1', [payload.sub]);
-  if (!rows[0]) throw new HttpError(401, 'Please log in');
-  req.user = rows[0];
+  if (!user) throw new HttpError(401, 'Please log in again');
+  req.user = user;
   next();
 });
 
@@ -30,11 +47,10 @@ export const optionalUser = wrap(async (req, res, next) => {
   const [scheme, token] = (req.get('authorization') || '').split(' ');
   if (scheme !== 'Bearer' || !token) return next();
   try {
-    const { sub } = jwt.verify(token, process.env.JWT_SECRET);
-    const { rows } = await query('SELECT id, username, email, account_type AS "accountType" FROM users WHERE id = $1', [sub]);
-    req.user = rows[0] ?? null;
-  } catch {
+    req.user = await userFromToken(token);
+  } catch (err) {
     // An old or broken login just means they browse as a visitor.
+    if (!(err instanceof jwt.JsonWebTokenError)) throw err;
   }
   next();
 });
