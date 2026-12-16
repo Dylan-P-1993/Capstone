@@ -1,42 +1,84 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ErrorNote } from '../components/Loading.jsx';
+import { CoverLayout } from '../components/Book.jsx';
+import { homeFor } from '../paths.js';
 
-/** The log in and sign up pages. They share one form. */
+const SIDES = { player: 'Player', gm: 'Game Master' };
+
+/**
+ * The log in and sign up pages. They share one form.
+ * ?as=gm or ?as=player says which side of the front page they came from: sign-up makes that kind of account.
+ */
 export default function AuthPage({ mode }) {
   const { user, login, register } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const as = SIDES[params.get('as')] ? params.get('as') : null;
   const [fields, setFields] = useState({ login: '', username: '', email: '', password: '' });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const isLogin = mode === 'login';
-  // Where to go afterwards: the page they were trying to open, or their campaigns.
-  const goTo = location.state?.from || '/campaigns';
 
-  if (user) return <Navigate to={goTo} replace />;
+  // Afterwards, go back to the page that asked for a login, or to the account's own book.
+  const goTo = (account) => location.state?.from || homeFor(account);
+  if (user) return <Navigate to={goTo(user)} replace />;
 
   const update = (name) => (e) => setFields((f) => ({ ...f, [name]: e.target.value }));
+  const choose = (side) => setParams({ as: side }, { replace: true, state: location.state });
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      if (isLogin) await login(fields.login, fields.password);
-      else await register({ username: fields.username, email: fields.email, password: fields.password });
-      navigate(goTo, { replace: true });
+      const account = isLogin
+        ? await login(fields.login, fields.password)
+        : await register({ username: fields.username, email: fields.email, password: fields.password, accountType: as });
+      // Someone who logs in through the other door still lands in their own book, with a note saying why.
+      const notice = isLogin && as && account.accountType !== as
+        ? `This is a ${SIDES[account.accountType]} account, so here’s your ${SIDES[account.accountType]} book.`
+        : undefined;
+      navigate(goTo(account), { replace: true, state: notice && { notice } });
     } catch (err) {
       setError(err);
       setBusy(false);
     }
   };
 
+  // Keeps the chosen side when switching between log in and sign up.
+  const other = { pathname: isLogin ? '/register' : '/login', search: as ? `?as=${as}` : '' };
+  const sideName = as ? SIDES[as] : null;
+
   return (
-    <div className="book single narrow">
-      <form className="page form" onSubmit={submit}>
-        <h1 className="title small">{isLogin ? 'Welcome back' : 'Create an account'}</h1>
+    <CoverLayout
+      cover={
+        <>
+          <p className="cover-title small">Grimoire</p>
+          <p className="cover-tagline">{sideName ? `The ${sideName}’s book` : 'Characters, encounters and rules'}</p>
+        </>
+      }
+    >
+      <form className="page auth-page form" onSubmit={submit}>
+        <h1 className="title small">
+          {isLogin ? 'Welcome back' : sideName ? `Create a ${sideName} account` : 'Create an account'}
+        </h1>
+
+        {!isLogin && (
+          <fieldset className="side-choice">
+            <legend>Account type</legend>
+            {Object.entries(SIDES).map(([side, name]) => (
+              <label key={side} className={`choice ${as === side ? 'chosen' : ''}`}>
+                <input type="radio" name="side" value={side} checked={as === side} onChange={() => choose(side)} required />
+                <span className="choice-name">{name}</span>
+                <small>{side === 'gm' ? 'Run campaigns and encounters.' : 'Play characters in your GM’s campaigns.'}</small>
+              </label>
+            ))}
+            <small>This can’t be changed later.</small>
+          </fieldset>
+        )}
 
         {isLogin ? (
           <label>
@@ -85,17 +127,12 @@ export default function AuthPage({ mode }) {
         </button>
 
         <p className="muted">
-          {isLogin ? (
-            <>
-              New here? <Link to="/register" state={location.state}>Create an account</Link>
-            </>
-          ) : (
-            <>
-              Already have an account? <Link to="/login" state={location.state}>Log in</Link>
-            </>
-          )}
+          {isLogin ? 'New here? ' : 'Already have an account? '}
+          <Link to={other} state={location.state}>{isLogin ? 'Create an account' : 'Log in'}</Link>
+          {' · '}
+          <Link to="/">Back to the cover</Link>
         </p>
       </form>
-    </div>
+    </CoverLayout>
   );
 }

@@ -1,0 +1,90 @@
+import { Link, NavLink, useLocation } from 'react-router-dom';
+
+// Ribbon colors in tab order: red, blue, green, brown, purple, then slate.
+const RIBBON_COLORS = ['#8e2b1e', '#2f4a6b', '#3d5a3a', '#6b4a1f', '#4a2f5a', '#3f4a52'];
+
+/**
+ * An open book: its title above, the pages inside a leather binding, and colored ribbon tabs down the right edge.
+ * tabs is a list of { to, label, active?, end? }. A new turnKey plays the page-turn animation.
+ */
+export default function Book({ title, subtitle, back, tabs, turnKey, children }) {
+  const { pathname, state } = useLocation();
+  return (
+    <div className={`open-book ${tabs ? 'has-ribbons' : ''}`}>
+      <header className="book-head">
+        {back && <Link to={back.to} className="book-back">‹ {back.label}</Link>}
+        <p className="book-title">{title}</p>
+        {subtitle && <p className="book-subtitle">{subtitle}</p>}
+        {state?.notice && <p className="book-notice" role="status">{state.notice}</p>}
+      </header>
+      <div className="book-body">
+        <div className="binding">
+          {/* A new key replays the page turn when the tab changes. */}
+          <div className="page-turn" key={turnKey ?? pathname}>
+            {children}
+          </div>
+        </div>
+        {tabs && (
+          <nav className="ribbons" aria-label="Sections of this book">
+            {tabs.map((tab, i) => {
+              const style = { '--ribbon': RIBBON_COLORS[i % RIBBON_COLORS.length] };
+              // A page can say which tab is open itself, for pages that sit under a tab without matching its address.
+              if (tab.active !== undefined) {
+                return (
+                  <Link key={tab.to} to={tab.to} style={style} className={`ribbon ${tab.active ? 'active' : ''}`}
+                    aria-current={tab.active ? 'page' : undefined}>
+                    {tab.label}
+                  </Link>
+                );
+              }
+              return (
+                <NavLink key={tab.to} to={tab.to} end={tab.end} style={style}
+                  className={({ isActive }) => `ribbon ${isActive ? 'active' : ''}`}>
+                  {tab.label}
+                </NavLink>
+              );
+            })}
+          </nav>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Two facing pages. On a phone they stack into one page, left page first. */
+export function Spread({ left, right, className = '' }) {
+  return (
+    <div className={`spread ${className}`}>
+      <div className="leaf leaf-left">{left}</div>
+      <div className="leaf leaf-right">{right}</div>
+    </div>
+  );
+}
+
+/** The closed book's leather cover, with the title stamped in gold. Something to read or fill in goes beside it. */
+export function CoverLayout({ cover, children }) {
+  return (
+    <div className="cover-layout">
+      <div className="cover">
+        <div className="cover-frame">
+          <Ornament />
+          {cover}
+          <Ornament />
+        </div>
+      </div>
+      <div className="cover-side">{children}</div>
+    </div>
+  );
+}
+
+/** The little gold flourish above and below the cover's title. */
+function Ornament() {
+  return (
+    <svg className="ornament" width="120" height="28" viewBox="0 0 120 28" aria-hidden="true" fill="none"
+      stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+      <path d="M2 14h40M78 14h40" />
+      <path d="M60 3l9 11-9 11-9-11z" />
+      <circle cx="60" cy="14" r="2.5" />
+    </svg>
+  );
+}

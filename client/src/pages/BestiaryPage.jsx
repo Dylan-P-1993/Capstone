@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
+import { Spread } from '../components/Book.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { prepareBody, statRows } from '../rules/ruleText.js';
@@ -8,10 +10,11 @@ import { parseMonster } from '../../../shared/pf1e/monster.js';
 
 const PAGE_SIZE = 25;
 
-/** The GM's bestiary: search monsters, read a stat block, and add some to an encounter. */
+/** The GM's bestiary: search monsters, read a stat block, and add some to any of their encounters. */
 export default function BestiaryPage() {
+  // Inside a campaign's book, that campaign's fights are listed first.
   const { id } = useParams();
-  const campaign = useApi(`/campaigns/${id}`);
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') || '');
   const term = params.get('q') || '';
@@ -31,7 +34,7 @@ export default function BestiaryPage() {
     return () => clearTimeout(t);
   }, [search, term, params, setParams]);
 
-  const isGM = campaign.data?.campaign.role === 'gm';
+  const isGM = user.accountType === 'gm';
   const searchQuery = new URLSearchParams({ kind: 'creature', limit: PAGE_SIZE, offset: page * PAGE_SIZE });
   if (term) searchQuery.set('q', term);
   const results = useApi(isGM ? `/rules/search?${searchQuery}` : null);
@@ -43,86 +46,78 @@ export default function BestiaryPage() {
     setParams(next);
   };
 
-  if (campaign.loading) return <Loading />;
-  if (campaign.error || !isGM) {
-    return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={campaign.error || new Error('Only the GM can use the bestiary.')} />
-          <p><Link to={`/campaigns/${id}`}>Back to the campaign</Link></p>
-        </div>
-      </div>
-    );
+  if (!isGM) {
+    return <Spread left={<ErrorNote error={new Error('Only GMs can use the bestiary.')} />} right={null} />;
   }
 
-  const info = campaign.data.campaign;
   const total = results.data?.total ?? 0;
   return (
-    <div className="book">
-      <div className="page bestiary-page">
-        <p className="eyebrow">
-          <Link to={`/campaigns/${info.id}`}>{info.name}</Link> · <Link to={`/campaigns/${info.id}/combat`}>Encounters</Link>
-        </p>
-        <h1 className="title small">Bestiary</h1>
-        <div className={`bestiary ${selected ? 'has-entry' : ''}`}>
-          <div className="bestiary-search">
-            <label className="form-label" htmlFor="bestiary-search">Search monsters</label>
-            <input
-              id="bestiary-search"
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="goblin, dragon, undead…"
-            />
-            {results.loading && <Loading label="Searching…" />}
-            <ErrorNote error={results.error} onRetry={results.reload} />
-            {results.data && (
-              <p className="results-count">{total.toLocaleString()} {total === 1 ? 'creature' : 'creatures'}</p>
-            )}
-            <ul className="rule-list compact">
-              {results.data?.results.map((r) => (
-                <li key={r.id}>
-                  <button
-                    type="button"
-                    className={`result-button ${r.id === selected ? 'chosen' : ''}`}
-                    aria-current={r.id === selected ? 'true' : undefined}
-                    onClick={() => change('entry', r.id)}
-                  >
-                    <span className="rule-name">{r.name}</span>
-                    <span className="rule-book">{r.source_book}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {total > PAGE_SIZE && (
-              <div className="pager">
-                <button type="button" className="button small ghost" disabled={page === 0}
-                  onClick={() => change('page', page - 1 || null)}>
-                  Previous
+    <Spread
+      className="bestiary-page"
+      left={
+        <div className="bestiary-search">
+          <p className="eyebrow">
+            <Link to={id ? `/campaigns/${id}/combat` : '/gm/encounters'}>Encounters</Link>
+          </p>
+          <h1 className="title small">Bestiary</h1>
+          <label className="form-label" htmlFor="bestiary-search">Search monsters</label>
+          <input
+            id="bestiary-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="goblin, dragon, undead…"
+          />
+          {results.loading && <Loading label="Searching…" />}
+          <ErrorNote error={results.error} onRetry={results.reload} />
+          {results.data && (
+            <p className="results-count">{total.toLocaleString()} {total === 1 ? 'creature' : 'creatures'}</p>
+          )}
+          <ul className="rule-list compact">
+            {results.data?.results.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  className={`result-button ${r.id === selected ? 'chosen' : ''}`}
+                  aria-current={r.id === selected ? 'true' : undefined}
+                  onClick={() => change('entry', r.id)}
+                >
+                  <span className="rule-name">{r.name}</span>
+                  <span className="rule-book">{r.source_book}</span>
                 </button>
-                <span className="small">Page {page + 1} of {Math.ceil(total / PAGE_SIZE)}</span>
-                <button type="button" className="button small ghost" disabled={(page + 1) * PAGE_SIZE >= total}
-                  onClick={() => change('page', page + 1)}>
-                  Next
-                </button>
-              </div>
-            )}
-          </div>
-          {selected ? (
-            <Monster key={selected} entryId={selected} campaignId={info.id} onClose={() => change('entry', null)} />
-          ) : (
-            <p className="muted bestiary-hint">Choose a monster to read its stat block and add it to an encounter.</p>
+              </li>
+            ))}
+          </ul>
+          {total > PAGE_SIZE && (
+            <div className="pager">
+              <button type="button" className="button small ghost" disabled={page === 0}
+                onClick={() => change('page', page - 1 || null)}>
+                Previous
+              </button>
+              <span className="small">Page {page + 1} of {Math.ceil(total / PAGE_SIZE)}</span>
+              <button type="button" className="button small ghost" disabled={(page + 1) * PAGE_SIZE >= total}
+                onClick={() => change('page', page + 1)}>
+                Next
+              </button>
+            </div>
           )}
         </div>
-      </div>
-    </div>
+      }
+      right={
+        selected ? (
+          <Monster key={selected} entryId={selected} campaignId={id ? Number(id) : null} onClose={() => change('entry', null)} />
+        ) : (
+          <p className="muted bestiary-hint">Choose a monster to read its stat block and add it to an encounter.</p>
+        )
+      }
+    />
   );
 }
 
 /** One monster's stat block, with a form to add some to an encounter. */
 function Monster({ entryId, campaignId, onClose }) {
   const { data, error, loading } = useApi(`/rules/entries/${entryId}`);
-  const list = useApi(`/campaigns/${campaignId}/encounters`);
+  const list = useApi('/encounters');
   const [target, setTarget] = useState('');
   const [count, setCount] = useState(1);
   const [done, setDone] = useState(null);
@@ -134,7 +129,9 @@ function Monster({ entryId, campaignId, onClose }) {
   if (loading) return <article className="monster"><Loading /></article>;
   if (error) return <article className="monster"><ErrorNote error={error} /></article>;
 
-  const open = (list.data?.encounters || []).filter((e) => e.status !== 'ended');
+  // Fights in this campaign come first, then prepared ones, then other campaigns'.
+  const rank = (e) => (e.campaignId === campaignId ? 0 : e.campaignId === null ? 1 : 2);
+  const open = (list.data?.encounters || []).filter((e) => e.status !== 'ended').sort((x, y) => rank(x) - rank(y));
   const chosen = target || String(open[0]?.id || '');
   const m = parseMonster(entry.data);
   const hasStats = Boolean(entry.data?.hp);
@@ -179,7 +176,9 @@ function Monster({ entryId, campaignId, onClose }) {
               to
               <select value={chosen} onChange={(e) => setTarget(e.target.value)}>
                 {open.map((e) => (
-                  <option key={e.id} value={e.id}>{e.name}{e.status === 'active' ? ' (running)' : ''}</option>
+                  <option key={e.id} value={e.id}>
+                    {e.name} ({e.status === 'active' ? 'running, ' : ''}{e.campaignName ?? 'prepared'})
+                  </option>
                 ))}
               </select>
             </label>
@@ -189,7 +188,7 @@ function Monster({ entryId, campaignId, onClose }) {
         ) : (
           list.data && (
             <p className="muted small">
-              <Link to={`/campaigns/${campaignId}/combat`}>Create an encounter</Link> to add monsters to it.
+              <Link to={campaignId ? `/campaigns/${campaignId}/combat` : '/gm/encounters'}>Create an encounter</Link> to add monsters to it.
             </p>
           )
         )

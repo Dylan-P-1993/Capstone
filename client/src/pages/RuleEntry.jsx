@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { Spread } from '../components/Book.jsx';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import { featuresByLevel, humanize, prepareBody, statRows } from '../rules/ruleText.js';
 
@@ -17,14 +18,17 @@ export default function RuleEntry() {
   if (loading) return <Loading />;
   if (error) {
     return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
-          <p>
-            <Link to={base}>Back to the rules library</Link>
-          </p>
-        </div>
-      </div>
+      <Spread
+        left={
+          <>
+            <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
+            <p>
+              <Link to={base}>Back to the rules library</Link>
+            </p>
+          </>
+        }
+        right={null}
+      />
     );
   }
 
@@ -49,85 +53,93 @@ function EntryView({ entry, onBookmarked }) {
     navigate(link.getAttribute('href').replace(/^\/rules(?=[/?]|$)/, base));
   };
 
-  return (
-    <div className="book single">
-      <article className="page rule-entry">
-        <nav className="eyebrow breadcrumbs" aria-label="Where this rule is">
-          <Link to={base}>Rules library</Link>
-          {entry.parent && (
-            <>
-              {' › '}
-              <Link to={`${base}/entry/${entry.parent.id}`}>{entry.parent.name}</Link>
-            </>
-          )}
-        </nav>
+  const heading = (
+    <>
+      <nav className="eyebrow breadcrumbs" aria-label="Where this rule is">
+        <Link to={base}>Rules library</Link>
+        {entry.parent && (
+          <>
+            {' › '}
+            <Link to={`${base}/entry/${entry.parent.id}`}>{entry.parent.name}</Link>
+          </>
+        )}
+      </nav>
+      <div className="title-row">
+        <h1 className="title small">{entry.name}</h1>
+        <BookmarkButton entry={entry} onChange={onBookmarked} />
+      </div>
+      <p className="muted entry-meta">
+        <span className="kind-badge">{humanize(entry.kind)}</span>
+        {entry.subtype && ` ${humanize(entry.subtype)} ·`} {entry.source_book}
+      </p>
+      {entry.summary && <p className="lede">{entry.summary}</p>}
+    </>
+  );
 
-        <div className="title-row">
-          <h1 className="title small">{entry.name}</h1>
-          <BookmarkButton entry={entry} onChange={onBookmarked} />
+  const stats = rows.length > 0 && (
+    <dl className="stat-block">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
-        <p className="muted entry-meta">
-          <span className="kind-badge">{humanize(entry.kind)}</span>
-          {entry.subtype && ` ${humanize(entry.subtype)} ·`} {entry.source_book}
-        </p>
-        {entry.summary && <p className="lede">{entry.summary}</p>}
+      ))}
+    </dl>
+  );
 
-        {rows.length > 0 && (
-          <dl className="stat-block">
-            {rows.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
+  const features = levels.length > 0 && (
+    <section aria-labelledby="features-heading">
+      <h2 id="features-heading">Class features by level</h2>
+      <table className="features-table">
+        <thead>
+          <tr>
+            <th scope="col">Level</th>
+            <th scope="col">Features</th>
+          </tr>
+        </thead>
+        <tbody>
+          {levels.map(([level, names]) => (
+            <tr key={level}>
+              <td>{level}</td>
+              <td>{names.join(', ')}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
 
-        {/* The rule text was cleaned when it was loaded into the database, and again by prepareBody. */}
-        <div className="rule-body" onClick={followLink} dangerouslySetInnerHTML={{ __html: body }} />
+  // The rule text was cleaned when it was loaded into the database, and again by prepareBody.
+  const text = <div className="rule-body" onClick={followLink} dangerouslySetInnerHTML={{ __html: body }} />;
 
-        {levels.length > 0 && (
-          <section aria-labelledby="features-heading">
-            <h2 id="features-heading">Class features by level</h2>
-            <table className="features-table">
-              <thead>
-                <tr>
-                  <th scope="col">Level</th>
-                  <th scope="col">Features</th>
-                </tr>
-              </thead>
-              <tbody>
-                {levels.map(([level, names]) => (
-                  <tr key={level}>
-                    <td>{level}</td>
-                    <td>{names.join(', ')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-        )}
+  const children = entry.children.length > 0 && (
+    <section aria-labelledby="children-heading">
+      <h2 id="children-heading">In this section</h2>
+      <ul className="rule-list compact">
+        {entry.children.map((c) => (
+          <li key={c.id}>
+            <Link to={`${base}/entry/${c.id}`} className="rule-name">
+              {c.name}
+            </Link>{' '}
+            <span className="kind-badge">{humanize(c.kind)}</span>
+            {c.summary && <span className="muted"> — {c.summary}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 
-        {entry.children.length > 0 && (
-          <section aria-labelledby="children-heading">
-            <h2 id="children-heading">In this section</h2>
-            <ul className="rule-list compact">
-              {entry.children.map((c) => (
-                <li key={c.id}>
-                  <Link to={`${base}/entry/${c.id}`} className="rule-name">
-                    {c.name}
-                  </Link>{' '}
-                  <span className="kind-badge">{humanize(c.kind)}</span>
-                  {c.summary && <span className="muted"> — {c.summary}</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+  const attribution = <footer className="attribution">{entry.attribution}</footer>;
 
-        <footer className="attribution">{entry.attribution}</footer>
-      </article>
-    </div>
+  // A rule with stats keeps them on the left page and its text on the right, like a printed stat block.
+  // A rule that is all text starts on the left, with the entries inside it on the right.
+  const hasStats = rows.length > 0 || levels.length > 0;
+  return (
+    <Spread
+      className="rule-entry"
+      left={<>{heading}{stats}{features}{!hasStats && text}</>}
+      right={<>{hasStats && text}{children}{attribution}</>}
+    />
   );
 }
 

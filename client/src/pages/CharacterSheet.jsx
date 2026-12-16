@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { useRulesBase } from '../hooks/useRulesBase.js';
+import { Spread } from '../components/Book.jsx';
+import { characterPath } from '../paths.js';
 import { api, saveCharacterRulesAhead } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -58,6 +61,7 @@ export default function CharacterSheet() {
   const { data, error, loading, reload, setData } = useApi(`/characters/${id}`);
   const [actionError, setActionError] = useState(null);
   const navigate = useNavigate();
+  const rulesBase = useRulesBase();
   const character = data?.character;
 
   // Save the rules this character uses, so their class, race and feats open even without a connection.
@@ -68,21 +72,25 @@ export default function CharacterSheet() {
   if (loading) return <Loading />;
   if (error) {
     return (
-      <div className="book">
-        <div className="page">
-          <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
-          <p>
-            <Link to="/campaigns">Back to your campaigns</Link>
-          </p>
-        </div>
-      </div>
+      <Spread
+        left={
+          <>
+            <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
+            <p>
+              <Link to="/">Back to your book</Link>
+            </p>
+          </>
+        }
+        right={null}
+      />
     );
   }
 
   const ch = data.character;
-  // An old /characters/:id link: move to the address inside the campaign, so the tabs show.
-  if (!campaignId) return <Navigate to={`/campaigns/${ch.campaignId}/characters/${ch.id}`} replace />;
+  // If the character lives in a different book than this address, open it there.
+  if ((campaignId ? Number(campaignId) : null) !== ch.campaignId) return <Navigate to={characterPath(ch)} replace />;
   const s = ch.sheet;
+  const back = ch.campaignId ? { to: `/campaigns/${ch.campaignId}/party`, label: 'Back to the party' } : { to: '/play', label: 'All your characters' };
   const update = (changes) => setData((d) => ({ character: { ...d.character, ...changes } }));
   const run = async (fn) => {
     setActionError(null);
@@ -103,14 +111,14 @@ export default function CharacterSheet() {
     });
   const setScore = (ab, value) =>
     run(async () => {
-      const { character } = await api(`/characters/${ch.id}`, { method: 'PATCH', body: { [ab]: Number(value) } });
-      setData(() => ({ character }));
+      const { character: changed } = await api(`/characters/${ch.id}`, { method: 'PATCH', body: { [ab]: Number(value) } });
+      setData(() => ({ character: changed }));
     });
   const deleteCharacter = () => {
     if (!window.confirm(`Delete ${ch.name}? This can’t be undone.`)) return;
     run(async () => {
       await api(`/characters/${ch.id}`, { method: 'DELETE' });
-      navigate(`/campaigns/${ch.campaignId}/party`);
+      navigate(back.to);
     });
   };
   const changeHp = (body) =>
@@ -119,192 +127,271 @@ export default function CharacterSheet() {
       update({ sheet: { ...s, hp } });
     });
 
-  return (
-    <div className="book">
-      <article className="page sheet">
-        <p className="eyebrow">
-          <Link to={`/campaigns/${ch.campaignId}/party`}>Back to the party</Link>
-        </p>
-        <header className="sheet-header">
-          <div>
-            <h1 className="sheet-name">{ch.name}</h1>
-            <p className="muted">
-              {s.race} {ch.classes.map((c) => `${c.name} ${c.levels}`).join(' / ')}
-              {ch.alignment && ` · ${ch.alignment}`} · played by {ch.owner}
-            </p>
-          </div>
-          {ch.canEdit && (
-            <button
-              type="button"
-              className={`lock ${ch.statsLocked ? 'locked' : 'unlocked'}`}
-              onClick={toggleLock}
-              aria-pressed={ch.statsLocked}
-              title={ch.statsLocked ? 'Unlock to edit ability scores' : 'Lock so they can’t be changed by accident'}
-            >
-              {ch.statsLocked ? '🔒 Stats locked' : '🔓 Editing stats'}
-            </button>
-          )}
-        </header>
-        {ch.canEdit && !ch.statsLocked && (
-          <div className="unlocked-bar small">
-            <span>Unlocked: you can change the ability scores below.</span>
-            <Link to={`/characters/${ch.id}/edit`} className="button small">
-              Change build
-            </Link>
-            <button type="button" className="button ghost small" onClick={deleteCharacter}>
-              Delete character
-            </button>
-          </div>
-        )}
-        <ErrorNote error={actionError} />
-        {s.warnings.length > 0 && (
-          <ul className="warnings">
-            {s.warnings.map((w) => (
-              <li key={w}>{w}</li>
-            ))}
-          </ul>
-        )}
-
-        <div className="sheet-grid">
-          <section className="abilities" aria-label="Ability scores">
-            {Object.entries(s.abilities).map(([ab, a]) => (
-              <div className="ability" key={ab}>
-                <abbr title={ABILITY_NAMES[ab]}>{ab.toUpperCase()}</abbr>
-                {ch.canEdit && !ch.statsLocked ? (
-                  <input
-                    type="number"
-                    min="1"
-                    max="40"
-                    defaultValue={a.base}
-                    aria-label={`${ABILITY_NAMES[ab]} (before racial bonus)`}
-                    onBlur={(e) => Number(e.target.value) !== a.base && setScore(ab, e.target.value)}
-                  />
-                ) : (
-                  <span className="score">{a.score}</span>
-                )}
-                <span className="mod">{signed(a.mod)}</span>
-              </div>
-            ))}
-          </section>
-
-          <section className="vitals">
-            <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} />
-            <dl className="stat-row">
-              <Stat label="AC" value={s.ac.total} sub={`touch ${s.ac.touch} · flat ${s.ac.flatFooted}`} />
-              <Stat label="Init" value={signed(s.initiative)} />
-              <Stat label="BAB" value={signed(s.bab)} />
-              <Stat label="CMB" value={signed(s.cmb)} sub={`CMD ${s.cmd}`} />
-              <Stat label="Speed" value={`${s.speed} ft`} sub={s.otherSpeeds.join(', ') || undefined} />
-            </dl>
-            <dl className="stat-row">
-              <Stat label="Fort" value={signed(s.saves.fortitude)} />
-              <Stat label="Ref" value={signed(s.saves.reflex)} />
-              <Stat label="Will" value={signed(s.saves.will)} />
-            </dl>
-            {s.conditions.length > 0 && (
-              <p className="conditions">
-                Conditions:{' '}
-                {s.conditions.map((c) => (
-                  <span className="chip" key={c}>
-                    {c}
-                  </span>
-                ))}
-              </p>
-            )}
-          </section>
-
-          <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
-
-          <section>
-            <h2>Attacks</h2>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Weapon</th>
-                  <th>Attack</th>
-                  <th>Damage</th>
-                  <th>Critical</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.attacks.map((a) => (
-                  <tr key={a.name}>
-                    <td>{a.name}</td>
-                    <td>{a.attacks}</td>
-                    <td>{a.damage ?? '—'}</td>
-                    <td>{a.crit ?? '—'}</td>
-                  </tr>
-                ))}
-                {!s.attacks.length && (
-                  <tr>
-                    <td colSpan="4" className="muted">
-                      No weapons equipped.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-            <h2>Feats</h2>
-            <ul className="feat-list">
-              {ch.feats.map((f) => (
-                <li key={`${f.id}|${f.choice}`}>
-                  <Link to={`/rules/entry/${f.id}`}>{f.name}</Link>
-                  {f.choice && ` (${f.choice})`}
-                </li>
-              ))}
-            </ul>
-            <h2>Gear</h2>
-            <ul className="feat-list">
-              {ch.items
-                .filter((i) => i.category !== 'weapon')
-                .map((i) => (
-                  <li key={i.id}>{i.name}</li>
-                ))}
-            </ul>
-          </section>
-
-          <section>
-            <h2>
-              Skills{' '}
-              <span className="muted small">
-                ({s.skillRanks.spent} of {s.skillRanks.available} ranks)
-              </span>
-            </h2>
-            <table className="table skills">
-              <thead>
-                <tr>
-                  <th>Skill</th>
-                  <th>Total</th>
-                  <th>Ranks</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.skills.map((k) => (
-                  <tr key={k.name} className={k.usable ? '' : 'unusable'}>
-                    <td>
-                      {k.classSkill && (
-                        <span className="class-skill" title="Class skill">
-                          ●
-                        </span>
-                      )}{' '}
-                      {k.name} <span className="muted small">{k.ability}</span>
-                    </td>
-                    <td>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
-                    <td>{k.ranks || ''}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <Defenses defenses={s.defenses} />
-          <Situational notes={s.situational} />
-          <Spells spells={s.spells} classes={ch.classes} />
+  const left = (
+    <article className="sheet" aria-labelledby="sheet-name">
+      <p className="eyebrow">
+        <Link to={back.to}>{back.label}</Link>
+      </p>
+      <header className="sheet-header">
+        <div>
+          <h1 className="sheet-name" id="sheet-name">{ch.name}</h1>
+          <p className="muted">
+            {s.race} {ch.classes.map((c) => `${c.name} ${c.levels}`).join(' / ')}
+            {ch.alignment && ` · ${ch.alignment}`} · played by {ch.owner}
+          </p>
         </div>
-      </article>
+        {ch.canEdit && (
+          <button
+            type="button"
+            className={`lock ${ch.statsLocked ? 'locked' : 'unlocked'}`}
+            onClick={toggleLock}
+            aria-pressed={ch.statsLocked}
+            title={ch.statsLocked ? 'Unlock to edit ability scores' : 'Lock so they can’t be changed by accident'}
+          >
+            {ch.statsLocked ? '🔒 Stats locked' : '🔓 Editing stats'}
+          </button>
+        )}
+      </header>
+      {ch.canEdit && !ch.statsLocked && (
+        <div className="unlocked-bar small">
+          <span>Unlocked: you can change the ability scores below.</span>
+          <Link to={`${characterPath(ch)}/edit`} className="button small">
+            Change build
+          </Link>
+          <button type="button" className="button ghost small" onClick={deleteCharacter}>
+            Delete character
+          </button>
+        </div>
+      )}
+      <ErrorNote error={actionError} />
+      {s.warnings.length > 0 && (
+        <ul className="warnings">
+          {s.warnings.map((w) => (
+            <li key={w}>{w}</li>
+          ))}
+        </ul>
+      )}
+
+      <section className="abilities" aria-label="Ability scores">
+        {Object.entries(s.abilities).map(([ab, a]) => (
+          <div className="ability" key={ab}>
+            <abbr title={ABILITY_NAMES[ab]}>{ab.toUpperCase()}</abbr>
+            {ch.canEdit && !ch.statsLocked ? (
+              <input
+                type="number"
+                min="1"
+                max="40"
+                defaultValue={a.base}
+                aria-label={`${ABILITY_NAMES[ab]} (before racial bonus)`}
+                onBlur={(e) => Number(e.target.value) !== a.base && setScore(ab, e.target.value)}
+              />
+            ) : (
+              <span className="score">{a.score}</span>
+            )}
+            <span className="mod">{signed(a.mod)}</span>
+          </div>
+        ))}
+      </section>
+
+      <section className="vitals" aria-label="Health and defenses">
+        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} />
+        <dl className="stat-row">
+          <Stat label="AC" value={s.ac.total} sub={`touch ${s.ac.touch} · flat ${s.ac.flatFooted}`} />
+          <Stat label="Init" value={signed(s.initiative)} />
+          <Stat label="BAB" value={signed(s.bab)} />
+          <Stat label="CMB" value={signed(s.cmb)} sub={`CMD ${s.cmd}`} />
+          <Stat label="Speed" value={`${s.speed} ft`} sub={s.otherSpeeds.join(', ') || undefined} />
+        </dl>
+        <dl className="stat-row">
+          <Stat label="Fort" value={signed(s.saves.fortitude)} />
+          <Stat label="Ref" value={signed(s.saves.reflex)} />
+          <Stat label="Will" value={signed(s.saves.will)} />
+        </dl>
+        {s.conditions.length > 0 && (
+          <p className="conditions">
+            Conditions:{' '}
+            {s.conditions.map((c) => (
+              <span className="chip" key={c}>
+                {c}
+              </span>
+            ))}
+          </p>
+        )}
+      </section>
+      <Defenses defenses={s.defenses} />
+
+      <section>
+        <h2>
+          Skills{' '}
+          <span className="muted small">
+            ({s.skillRanks.spent} of {s.skillRanks.available} ranks)
+          </span>
+        </h2>
+        <table className="table skills">
+          <thead>
+            <tr>
+              <th>Skill</th>
+              <th>Total</th>
+              <th>Ranks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.skills.map((k) => (
+              <tr key={k.name} className={k.usable ? '' : 'unusable'}>
+                <td>
+                  {k.classSkill && (
+                    <span className="class-skill" title="Class skill">
+                      ●
+                    </span>
+                  )}{' '}
+                  {k.name} <span className="muted small">{k.ability}</span>
+                </td>
+                <td>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
+                <td>{k.ranks || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+    </article>
+  );
+
+  const right = (
+    <div className="sheet">
+      <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
+      <section>
+        <h2>Attacks</h2>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Weapon</th>
+              <th>Attack</th>
+              <th>Damage</th>
+              <th>Critical</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.attacks.map((a) => (
+              <tr key={a.name}>
+                <td>{a.name}</td>
+                <td>{a.attacks}</td>
+                <td>{a.damage ?? '—'}</td>
+                <td>{a.crit ?? '—'}</td>
+              </tr>
+            ))}
+            {!s.attacks.length && (
+              <tr>
+                <td colSpan="4" className="muted">
+                  No weapons equipped.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+      <section>
+        <h2>Feats</h2>
+        <ul className="feat-list">
+          {ch.feats.map((f) => (
+            <li key={`${f.id}|${f.choice}`}>
+              <Link to={`${rulesBase}/entry/${f.id}`}>{f.name}</Link>
+              {f.choice && ` (${f.choice})`}
+            </li>
+          ))}
+        </ul>
+        <h2>Gear</h2>
+        <ul className="feat-list">
+          {ch.items
+            .filter((i) => i.category !== 'weapon')
+            .map((i) => (
+              <li key={i.id}>{i.name}</li>
+            ))}
+        </ul>
+      </section>
+      <Situational notes={s.situational} />
+      <Spells spells={s.spells} classes={ch.classes} rulesBase={rulesBase} />
+      {ch.viewerRole !== 'gm' && ch.canEdit && <CampaignPlace character={ch} onMoved={(moved) => setData(() => ({ character: moved }))} />}
     </div>
   );
+
+  return <Spread className="sheet-spread" left={left} right={right} />;
 }
+
+/** Old /characters/:id addresses: finds which book the character is in and opens it there. */
+export function CharacterRedirect({ edit = false }) {
+  const { characterId } = useParams();
+  const { data, error, loading } = useApi(`/characters/${characterId}`);
+  if (loading) return <Loading />;
+  if (error) return <div className="loose-page"><ErrorNote error={error} /></div>;
+  return <Navigate to={`${characterPath(data.character)}${edit ? '/edit' : ''}`} replace />;
+}
+
+/** Which campaign the character plays in, and a way for its player to move it in or out. */
+function CampaignPlace({ character, onMoved }) {
+  const navigate = useNavigate();
+  const campaigns = useApi(character.campaignId ? null : '/campaigns');
+  const [target, setTarget] = useState('');
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const playable = (campaigns.data?.campaigns || []).filter((c) => c.role === 'player');
+
+  const move = async (campaignId) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const { character: moved } = await api(`/characters/${character.id}/campaign`, { method: 'PATCH', body: { campaignId } });
+      onMoved(moved);
+      navigate(characterPath(moved), { replace: true });
+    } catch (err) {
+      setError(err);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <section className="campaign-place">
+      <h2>Campaign</h2>
+      {character.campaignId ? (
+        <>
+          <p className="muted">This character plays in this campaign.</p>
+          <button
+            type="button"
+            className="button ghost small"
+            disabled={busy}
+            onClick={() =>
+              window.confirm(`Take ${character.name} out of this campaign? They’ll leave any fight they’re in.`) && move(null)
+            }
+          >
+            Take out of the campaign
+          </button>
+        </>
+      ) : playable.length ? (
+        <div className="add-row">
+          <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Campaign to bring this character into">
+            <option value="">Choose a campaign…</option>
+            {playable.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="button small" disabled={!target || busy} onClick={() => move(Number(target))}>
+            Bring into campaign
+          </button>
+        </div>
+      ) : (
+        campaigns.data && (
+          <p className="muted small">
+            Not in a campaign yet. <Link to="/play/campaigns">Join one</Link> with your GM’s invite code to bring this
+            character along.
+          </p>
+        )
+      )}
+      <ErrorNote error={error} />
+    </section>
+  );
+}
+
 
 /** One labeled number, like AC or Init. */
 function Stat({ label, value, sub }) {
@@ -433,7 +520,7 @@ function Situational({ notes }) {
 const ordinal = (n) => (n === 0 ? '0' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
 /** Spells per day, save DCs and concentration for each spellcasting class. */
-function Spells({ spells, classes }) {
+function Spells({ spells, classes, rulesBase }) {
   if (!spells.length) return null;
   return (
     <section className="spells">
@@ -448,7 +535,7 @@ function Spells({ spells, classes }) {
             {sp.noTable ? (
               <p className="muted">
                 Save DC is {sp.dcBase} + the spell’s level. Spells per day are in the{' '}
-                {classId ? <Link to={`/rules/entry/${classId}`}>{sp.className} class table</Link> : 'class table'}.
+                {classId ? <Link to={`${rulesBase}/entry/${classId}`}>{sp.className} class table</Link> : 'class table'}.
               </p>
             ) : sp.levels.length === 0 ? (
               <p className="muted">No spells at this level yet.</p>

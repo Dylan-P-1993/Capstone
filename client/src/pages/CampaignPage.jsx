@@ -5,8 +5,10 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
+import { Spread } from '../components/Book.jsx';
+import { homeFor } from '../paths.js';
 
-/** One campaign: its members, and for the GM the invite code and settings. */
+/** One campaign: its name and settings on the left page, its members and their characters on the right. */
 export default function CampaignPage() {
   const { id } = useParams();
   const { data, setData, error, loading, reload } = useApi(`/campaigns/${id}`);
@@ -15,14 +17,7 @@ export default function CampaignPage() {
   if (loading) return <Loading />;
   if (error) {
     return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
-          <p>
-            <Link to="/campaigns">Back to your campaigns</Link>
-          </p>
-        </div>
-      </div>
+      <Spread left={<ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />} right={null} />
     );
   }
 
@@ -38,24 +33,22 @@ export default function CampaignPage() {
   };
 
   return (
-    <div className="book single">
-      <div className="page campaign-page">
-        <p className="eyebrow">
-          <Link to="/campaigns">Your campaigns</Link> · {isGM ? 'You are the GM' : 'You are a player'}
-        </p>
-        {isGM ? (
-          <CampaignName campaign={campaign} onRenamed={renamed} />
-        ) : (
-          <h1 className="title small">{campaign.name}</h1>
-        )}
-
-        {isGM && <InviteCode campaign={campaign} onNewCode={updateCampaign} />}
-
-        <MemberList campaign={campaign} members={members} onRemoved={removeMember} />
-
-        <DangerZone campaign={campaign} />
-      </div>
-    </div>
+    <Spread
+      className="campaign-page"
+      left={
+        <>
+          <p className="eyebrow">{isGM ? 'You are the GM' : 'You are a player'}</p>
+          {isGM ? (
+            <CampaignName campaign={campaign} onRenamed={renamed} />
+          ) : (
+            <h1 className="title small">{campaign.name}</h1>
+          )}
+          {isGM && <InviteCode campaign={campaign} onNewCode={updateCampaign} />}
+          <DangerZone campaign={campaign} />
+        </>
+      }
+      right={<MemberList campaign={campaign} members={members} onRemoved={removeMember} />}
+    />
   );
 }
 
@@ -168,7 +161,7 @@ function MemberList({ campaign, members, onRemoved }) {
   const [error, setError] = useState(null);
 
   const remove = async (member) => {
-    if (!window.confirm(`Remove ${member.username} from the campaign? Their characters will be deleted.`)) return;
+    if (!window.confirm(`Remove ${member.username} from the campaign? Their characters go back to their own book.`)) return;
     setError(null);
     try {
       await api(`/campaigns/${campaign.id}/members/${member.id}`, { method: 'DELETE' });
@@ -182,9 +175,11 @@ function MemberList({ campaign, members, onRemoved }) {
     <section aria-labelledby="members-heading">
       <div className="title-row">
         <h2 id="members-heading">Members</h2>
-        <Link to={`/campaigns/${campaign.id}/characters/new`} className="button small">
-          Create a character
-        </Link>
+        {campaign.role === 'player' && (
+          <Link to={`/campaigns/${campaign.id}/characters/new`} className="button small">
+            Create a character
+          </Link>
+        )}
       </div>
       <ErrorNote error={error} />
       <ul className="member-list">
@@ -230,14 +225,14 @@ function DangerZone({ campaign }) {
 
   const act = async () => {
     const question = isGM
-      ? `Delete “${campaign.name}”? Every character, encounter and note in it will be lost. This can’t be undone.`
-      : `Leave “${campaign.name}”? Your characters in it will be deleted.`;
+      ? `Delete “${campaign.name}”? Its encounters and notes will be lost, and players’ characters go back to their own books. This can’t be undone.`
+      : `Leave “${campaign.name}”? Your characters in it come back to your own book.`;
     if (!window.confirm(question)) return;
     setError(null);
     try {
       const path = isGM ? `/campaigns/${campaign.id}` : `/campaigns/${campaign.id}/members/${user.id}`;
       await api(path, { method: 'DELETE' });
-      navigate('/campaigns');
+      navigate(isGM ? homeFor(user) : '/play/campaigns');
     } catch (err) {
       setError(err);
     }

@@ -1,6 +1,8 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { homeFor } from '../paths.js';
 
+/** The bar across the top. Inside a book, the ribbon tabs do the rest of the navigating. */
 export default function TopBar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -12,19 +14,19 @@ export default function TopBar() {
 
   return (
     <header className="topbar">
-      <Link to={user ? '/campaigns' : '/'} className="brand">
+      <Link to={user ? homeFor(user) : '/'} className="brand">
         Grimoire
       </Link>
       <nav className="topbar-nav" aria-label="Main">
         {user ? (
           <>
-            <NavLink to="/campaigns" end>
-              Campaigns
+            <NavLink to={homeFor(user)} end className="topbar-home">
+              Your book
             </NavLink>
-            <NavLink to="/rules">Rules</NavLink>
-            <NavLink to="/bookmarks">Bookmarks</NavLink>
-            <NavLink to="/dice">Dice</NavLink>
-            <span className="topbar-user">{user.username}</span>
+            <span className="topbar-user">
+              {user.username}{' '}
+              <span className={`role-badge ${user.accountType}`}>{user.accountType === 'gm' ? 'GM' : 'Player'}</span>
+            </span>
             <button type="button" className="link-button" onClick={logOut}>
               Log out
             </button>

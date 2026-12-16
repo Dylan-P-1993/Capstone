@@ -1,104 +1,93 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import { usePoll } from '../hooks/usePoll.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { Spread } from '../components/Book.jsx';
 import Tracker from '../combat/Tracker.jsx';
+import { useCampaign } from '../campaign/CampaignBook.jsx';
 
-const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
+export const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
 
-/** The GM plans and runs fights here; players watch the running fight and end their own turns. */
+/** A campaign's fights. The GM plans and runs them; players watch the running fight and end their own turns. */
 export default function EncountersPage() {
-  const { id } = useParams();
-  const campaign = useApi(`/campaigns/${id}`);
-
-  if (campaign.loading) return <Loading />;
-  if (campaign.error) {
-    return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={campaign.error} />
-          <p><Link to="/campaigns">Back to your campaigns</Link></p>
-        </div>
-      </div>
-    );
-  }
-
-  const { campaign: info } = campaign.data;
-  return (
-    <div className="book">
-      <div className="page encounters-page">
-        <p className="eyebrow">
-          <Link to={`/campaigns/${info.id}`}>{info.name}</Link>
-          {info.role === 'gm' && <> · <Link to={`/campaigns/${info.id}/bestiary`}>Bestiary</Link></>}
-        </p>
-        <h1 className="title small">{info.role === 'gm' ? 'Encounters' : 'Initiative'}</h1>
-        {info.role === 'gm' ? <EncounterManager campaignId={info.id} /> : <PlayerCombat campaignId={info.id} />}
-      </div>
-    </div>
-  );
+  const { campaign } = useCampaign();
+  return campaign.role === 'gm' ? <EncounterManager campaignId={campaign.id} /> : <PlayerCombat campaignId={campaign.id} />;
 }
 
-/** What players see: the running fight, checked every 3 seconds, with their own characters up top. */
+/** What players see: their own characters on the left page, the whole initiative order on the right. Checked every 3 seconds. */
 function PlayerCombat({ campaignId }) {
   const { user } = useAuth();
   const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
+  const fight = live.data?.encounter;
 
-  if (!live.data) return live.error ? <ErrorNote error={live.error} onRetry={live.refresh} /> : <Loading />;
-  const fight = live.data.encounter;
+  if (!live.data) {
+    return <Spread left={live.error ? <ErrorNote error={live.error} onRetry={live.refresh} /> : <Loading />} right={null} />;
+  }
   if (!fight) {
     return (
-      <div className="empty-state">
-        <h2>No fight right now</h2>
-        <p className="muted">When your GM starts a fight, the initiative order shows up here by itself.</p>
-      </div>
+      <Spread
+        left={
+          <div className="empty-state">
+            <h1 className="title small">No fight right now</h1>
+            <p className="muted">When your GM starts a fight, the initiative order shows up here by itself.</p>
+          </div>
+        }
+        right={null}
+      />
     );
   }
 
   const mine = fight.combatants.filter((c) => c.ownerId === user.id);
   return (
-    <div className="player-combat">
-      <h2>{fight.name}</h2>
-      {/* Errors from a check are shown, but the last good copy of the fight stays on screen. */}
-      <ErrorNote error={live.error} />
-      {mine.length > 0 && (
-        <section className="my-combatants" aria-label="Your characters in this fight">
-          {mine.map((c) => (
-            <div key={c.id} className="my-combatant">
-              <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`} className="my-name">{c.name}</Link>
-              <span className={c.hpCurrent <= 0 ? 'dying' : ''}>
-                HP {c.hpCurrent}/{c.hpMax} · AC {c.armorClass}
-              </span>
-              <span>
-                {c.conditions.length
-                  ? c.conditions.map((k) => (
-                      <span className="chip" key={k.id}>
-                        {k.name}
-                        {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
-                      </span>
-                    ))
-                  : <span className="muted small">No conditions</span>}
-              </span>
-            </div>
-          ))}
-        </section>
-      )}
-      <Tracker encounter={fight} isGM={false} me={user} onChange={live.accept} onRefresh={live.refresh} />
-      <p className="muted small">This updates by itself every few seconds.</p>
-    </div>
+    <Spread
+      left={
+        <div className="player-combat">
+          <p className="eyebrow">Initiative</p>
+          <h1 className="title small">{fight.name}</h1>
+          {/* Errors from a check are shown, but the last good copy of the fight stays on screen. */}
+          <ErrorNote error={live.error} />
+          {mine.length > 0 ? (
+            <section className="my-combatants" aria-label="Your characters in this fight">
+              {mine.map((c) => (
+                <div key={c.id} className="my-combatant">
+                  <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`} className="my-name">{c.name}</Link>
+                  <span className={c.hpCurrent <= 0 ? 'dying' : ''}>
+                    HP {c.hpCurrent}/{c.hpMax} · AC {c.armorClass}
+                  </span>
+                  <span>
+                    {c.conditions.length
+                      ? c.conditions.map((k) => (
+                          <span className="chip" key={k.id}>
+                            {k.name}
+                            {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
+                          </span>
+                        ))
+                      : <span className="muted small">No conditions</span>}
+                  </span>
+                </div>
+              ))}
+            </section>
+          ) : (
+            <p className="muted">None of your characters are in this fight.</p>
+          )}
+          <p className="muted small">This updates by itself every few seconds.</p>
+        </div>
+      }
+      right={<Tracker encounter={fight} isGM={false} me={user} onChange={live.accept} onRefresh={live.refresh} />}
+    />
   );
 }
 
+/** The GM's fights in one campaign: the list on the left page, the chosen fight on the right. */
 function EncounterManager({ campaignId }) {
   const { user } = useAuth();
   const list = useApi(`/campaigns/${campaignId}/encounters`);
   // The running fight is checked every 3 seconds, so turns players end show up here.
   const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
   const [selectedId, setSelectedId] = useState(null);
-  const [name, setName] = useState('');
-  const [error, setError] = useState(null);
   const runningId = live.data?.encounter?.id ?? null;
   const encounters = list.data?.encounters || [];
   const firstId = encounters[0]?.id ?? null;
@@ -108,69 +97,29 @@ function EncounterManager({ campaignId }) {
     if (selectedId === null && list.data) setSelectedId(runningId ?? firstId);
   }, [list.data, runningId, selectedId, firstId]);
 
-  const create = async (e) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      const { encounter } = await api(`/campaigns/${campaignId}/encounters`, { method: 'POST', body: { name } });
-      setName('');
-      list.reload();
-      setSelectedId(encounter.id);
-    } catch (err) {
-      setError(err);
-    }
-  };
-
   return (
-    <div className="encounters">
-      <aside className="encounter-list" aria-label="Your encounters">
-        <form className="new-encounter" onSubmit={create}>
-          <label className="form-label" htmlFor="new-encounter-name">New encounter</label>
-          <div className="add-row">
-            <input
-              id="new-encounter-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Goblin ambush"
-              maxLength={100}
-              required
-            />
-            <button className="button small">Create</button>
-          </div>
-        </form>
-        <ErrorNote error={error} />
-        {list.loading && <Loading />}
-        <ErrorNote error={list.error} onRetry={list.reload} />
-        <ul>
-          {encounters.map((e) => (
-            <li key={e.id}>
-              <button
-                type="button"
-                className={`encounter-link ${e.id === selectedId ? 'chosen' : ''}`}
-                aria-current={e.id === selectedId ? 'true' : undefined}
-                onClick={() => setSelectedId(e.id)}
-              >
-                <span className="encounter-name">{e.name}</span>
-                <span className="small muted">
-                  <span className={`status status-${e.status}`}>{STATUS_WORDS[e.status]}</span>
-                  {' · '}
-                  {e.combatantCount} in the fight
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {list.data && !encounters.length && (
-          <p className="muted small">Plan an encounter ahead of time, then start it when the fight begins.</p>
-        )}
-      </aside>
-
-      <section className="encounter-detail">
-        {selectedId ? (
+    <Spread
+      left={
+        <>
+          <p className="eyebrow">
+            <Link to={`/campaigns/${campaignId}/bestiary`}>Bestiary</Link> · <Link to="/gm/encounters">Prepared fights</Link>
+          </p>
+          <h1 className="title small">Encounters</h1>
+          <EncounterList
+            list={list}
+            encounters={encounters}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            createPath={`/campaigns/${campaignId}/encounters`}
+            empty="Plan an encounter ahead of time, then start it when the fight begins."
+          />
+        </>
+      }
+      right={
+        selectedId ? (
           <EncounterDetail
             key={selectedId}
             id={selectedId}
-            campaignId={campaignId}
             me={user}
             live={selectedId === runningId ? live : null}
             onListChange={() => {
@@ -185,13 +134,79 @@ function EncounterManager({ campaignId }) {
           />
         ) : (
           list.data && <p className="muted">Create an encounter to begin.</p>
-        )}
-      </section>
+        )
+      }
+    />
+  );
+}
+
+/** A form to make a new encounter, and the list of encounters to choose from. */
+export function EncounterList({ list, encounters, selectedId, onSelect, createPath, empty }) {
+  const [name, setName] = useState('');
+  const [error, setError] = useState(null);
+
+  const create = async (e) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      const { encounter } = await api(createPath, { method: 'POST', body: { name } });
+      setName('');
+      list.reload();
+      onSelect(encounter.id);
+    } catch (err) {
+      setError(err);
+    }
+  };
+
+  return (
+    <div className="encounter-list">
+      <form className="new-encounter" onSubmit={create}>
+        <label className="form-label" htmlFor="new-encounter-name">New encounter</label>
+        <div className="add-row">
+          <input
+            id="new-encounter-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Goblin ambush"
+            maxLength={100}
+            required
+          />
+          <button className="button small">Create</button>
+        </div>
+      </form>
+      <ErrorNote error={error} />
+      {list.loading && <Loading />}
+      <ErrorNote error={list.error} onRetry={list.reload} />
+      <ul>
+        {encounters.map((e) => (
+          <li key={e.id}>
+            <button
+              type="button"
+              className={`encounter-link ${e.id === selectedId ? 'chosen' : ''}`}
+              aria-current={e.id === selectedId ? 'true' : undefined}
+              onClick={() => onSelect(e.id)}
+            >
+              <span className="encounter-name">{e.name}</span>
+              <span className="small muted">
+                {/* Encounters not in a campaign yet are prepared fights. */}
+                <span className={`status status-${e.status}`}>{e.campaignId === null ? 'prepared' : STATUS_WORDS[e.status]}</span>
+                {' · '}
+                {e.combatantCount} in the fight
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {list.data && !encounters.length && <p className="muted small">{empty}</p>}
     </div>
   );
 }
 
-function EncounterDetail({ id, campaignId, me, live, onListChange, onDeleted }) {
+/**
+ * One encounter: its controls, a form to add combatants, and the initiative order.
+ * A prepared encounter (not in a campaign yet) can be moved into one of the GM's campaigns to run it.
+ */
+export function EncounterDetail({ id, me, live, onListChange, onDeleted }) {
   // The running fight comes from the 3-second check; any other encounter is loaded once.
   const own = useApi(live ? null : `/encounters/${id}`);
   const encounter = live ? live.data?.encounter : own.data?.encounter;
@@ -216,6 +231,7 @@ function EncounterDetail({ id, campaignId, me, live, onListChange, onDeleted }) 
 
   if (!encounter) return own.error ? <ErrorNote error={own.error} /> : <Loading />;
 
+  const prepared = encounter.campaignId === null;
   const setStatus = (status) =>
     run(() => api(`/encounters/${id}`, { method: 'PATCH', body: { status } }), { listChanged: true });
   const remove = () => {
@@ -227,14 +243,14 @@ function EncounterDetail({ id, campaignId, me, live, onListChange, onDeleted }) 
   };
 
   return (
-    <div>
+    <div className="encounter-detail">
       <div className="title-row">
         <h2>
           {encounter.name}{' '}
-          <span className={`status status-${encounter.status}`}>{STATUS_WORDS[encounter.status]}</span>
+          <span className={`status status-${encounter.status}`}>{prepared ? 'prepared' : STATUS_WORDS[encounter.status]}</span>
         </h2>
         <div className="button-row">
-          {encounter.status === 'draft' && (
+          {!prepared && encounter.status === 'draft' && (
             <button type="button" className="button" onClick={() => setStatus('active')}>Start fight</button>
           )}
           {encounter.status === 'active' && (
@@ -247,21 +263,62 @@ function EncounterDetail({ id, campaignId, me, live, onListChange, onDeleted }) 
         </div>
       </div>
       <ErrorNote error={error} />
-      {encounter.status !== 'ended' && (
-        <AddCombatants encounter={encounter} campaignId={campaignId} run={run} />
-      )}
+      {prepared && <RunInCampaign encounter={encounter} run={run} />}
+      {encounter.status !== 'ended' && <AddCombatants encounter={encounter} run={run} />}
       <Tracker encounter={encounter} isGM me={me} onChange={show} onRefresh={refresh} />
     </div>
   );
 }
 
-/** Adds the party, one character, or monsters found by searching the bestiary. */
-function AddCombatants({ encounter, campaignId, run }) {
+/** Moves a prepared encounter into one of the GM's campaigns, ready to start there. */
+function RunInCampaign({ encounter, run }) {
+  const navigate = useNavigate();
+  const campaigns = useApi('/campaigns');
+  const [target, setTarget] = useState('');
+  const mine = (campaigns.data?.campaigns || []).filter((c) => c.role === 'gm');
+
+  const move = () =>
+    run(async () => {
+      await api(`/encounters/${encounter.id}`, { method: 'PATCH', body: { campaignId: Number(target) } });
+      navigate(`/campaigns/${target}/combat`);
+    });
+
+  return (
+    <div className="run-in-campaign edit-row">
+      {mine.length ? (
+        <>
+          <label className="inline-label">
+            Run it in
+            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="">Choose a campaign…</option>
+              {mine.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="button small" disabled={!target} onClick={move}>
+            Move to campaign
+          </button>
+        </>
+      ) : (
+        campaigns.data && (
+          <span className="muted small">
+            <Link to="/gm">Start a campaign</Link> to run this fight with your players.
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
+/** Adds the party, one character, or monsters found by searching the bestiary. Characters need a campaign. */
+function AddCombatants({ encounter, run }) {
+  const campaignId = encounter.campaignId;
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState('');
   const [count, setCount] = useState(1);
   const [characterId, setCharacterId] = useState('');
-  const party = useApi(`/campaigns/${campaignId}/characters`);
+  const party = useApi(campaignId ? `/campaigns/${campaignId}/characters` : null);
   const results = useApi(term ? `/rules/search?${new URLSearchParams({ kind: 'creature', q: term, limit: 8 })}` : null);
 
   // Wait until typing pauses before searching.
@@ -282,38 +339,42 @@ function AddCombatants({ encounter, campaignId, run }) {
 
   return (
     <div className="add-combatants">
-      <div className="edit-row">
-        <button type="button" className="button small" onClick={() => add({ party: true })} disabled={!available.length}>
-          Add the whole party
-        </button>
-        {available.length > 0 && (
-          <>
-            <label className="inline-label">
-              or one character
-              <select value={characterId} onChange={(e) => setCharacterId(e.target.value)}>
-                <option value="">Choose…</option>
-                {available.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.owner})</option>)}
-              </select>
-            </label>
-            <button
-              type="button"
-              className="button small ghost"
-              disabled={!characterId}
-              onClick={() => {
-                add({ characterId: Number(characterId) });
-                setCharacterId('');
-              }}
-            >
-              Add
-            </button>
-          </>
-        )}
-        {party.data && !available.length && (
-          <span className="muted small">
-            {party.data.characters.length ? 'The whole party is in this fight.' : 'Nobody in the campaign has a character yet.'}
-          </span>
-        )}
-      </div>
+      {campaignId ? (
+        <div className="edit-row">
+          <button type="button" className="button small" onClick={() => add({ party: true })} disabled={!available.length}>
+            Add the whole party
+          </button>
+          {available.length > 0 && (
+            <>
+              <label className="inline-label">
+                or one character
+                <select value={characterId} onChange={(e) => setCharacterId(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {available.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.owner})</option>)}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="button small ghost"
+                disabled={!characterId}
+                onClick={() => {
+                  add({ characterId: Number(characterId) });
+                  setCharacterId('');
+                }}
+              >
+                Add
+              </button>
+            </>
+          )}
+          {party.data && !available.length && (
+            <span className="muted small">
+              {party.data.characters.length ? 'The whole party is in this fight.' : 'Nobody in the campaign has a character yet.'}
+            </span>
+          )}
+        </div>
+      ) : (
+        <p className="muted small">The party joins once you move this fight into a campaign.</p>
+      )}
 
       <div className="edit-row">
         <label className="inline-label grow">
@@ -355,7 +416,7 @@ function AddCombatants({ encounter, campaignId, run }) {
       )}
       <p className="muted small">
         Initiative is rolled for everyone you add. Type over any initiative to change it.{' '}
-        <Link to={`/campaigns/${campaignId}/bestiary`}>Browse the bestiary</Link>
+        <Link to={campaignId ? `/campaigns/${campaignId}/bestiary` : '/gm/bestiary'}>Browse the bestiary</Link>
       </p>
     </div>
   );

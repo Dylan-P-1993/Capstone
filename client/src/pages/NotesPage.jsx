@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { Spread } from '../components/Book.jsx';
 
 const NEW = 'new';
 const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-/** My private notes for one campaign: a list on the left and the open note on the right. */
+/** My private notes: a list on the left page and the open note on the right. Inside a campaign, that campaign's notes; in my own book, personal ones. */
 export default function NotesPage() {
   const { id } = useParams();
-  const campaign = useApi(`/campaigns/${id}`);
-  const list = useApi(`/campaigns/${id}/notes`);
+  const apiBase = id ? `/campaigns/${id}/notes` : '/notes';
+  const list = useApi(apiBase);
   const [selectedId, setSelectedId] = useState(null);
   const notes = list.data?.notes || [];
 
@@ -20,19 +21,6 @@ export default function NotesPage() {
     if (selectedId === null && list.data) setSelectedId(list.data.notes[0]?.id ?? NEW);
   }, [list.data, selectedId]);
 
-  if (campaign.loading) return <Loading />;
-  if (campaign.error) {
-    return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={campaign.error} />
-          <p><Link to="/campaigns">Back to your campaigns</Link></p>
-        </div>
-      </div>
-    );
-  }
-
-  const info = campaign.data.campaign;
   const selected = notes.find((n) => n.id === selectedId) || null;
 
   // Puts a saved note at the top of the list, since it's now the most recently edited.
@@ -47,61 +35,50 @@ export default function NotesPage() {
   };
 
   return (
-    <div className="book">
-      <div className="page notes-page">
-        <p className="eyebrow">
-          <Link to={`/campaigns/${info.id}`}>{info.name}</Link> · Only you can see these
-        </p>
-        <div className="title-row">
-          <h1 className="title small">Notes</h1>
-          <button type="button" className="button small" onClick={() => setSelectedId(NEW)}>
-            New note
-          </button>
-        </div>
-
-        <div className="notes">
-          <aside className="note-list" aria-label="Your notes">
-            {list.loading && <Loading />}
-            <ErrorNote error={list.error} onRetry={list.reload} />
-            <ul>
-              {notes.map((n) => (
-                <li key={n.id}>
-                  <button
-                    type="button"
-                    className={`encounter-link ${n.id === selectedId ? 'chosen' : ''}`}
-                    aria-current={n.id === selectedId ? 'true' : undefined}
-                    onClick={() => setSelectedId(n.id)}
-                  >
-                    <span className="encounter-name">{n.title}</span>
-                    <span className="small muted">{when(n.updatedAt)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {list.data && !notes.length && (
-              <p className="muted small">Jot down names, clues and loot so you remember them next session.</p>
-            )}
-          </aside>
-
-          <section className="note-detail">
-            {list.data && (selected || selectedId === NEW) && (
-              <NoteForm
-                key={selected?.id ?? NEW}
-                campaignId={info.id}
-                note={selected}
-                onSaved={saved}
-                onDeleted={removed}
-              />
-            )}
-          </section>
-        </div>
-      </div>
-    </div>
+    <Spread
+      className="notes-page"
+      left={
+        <>
+          <p className="eyebrow">{id ? 'This campaign · only you can see these' : 'Your own notes · only you can see these'}</p>
+          <div className="title-row">
+            <h1 className="title small">Notes</h1>
+            <button type="button" className="button small" onClick={() => setSelectedId(NEW)}>
+              New note
+            </button>
+          </div>
+          {list.loading && <Loading />}
+          <ErrorNote error={list.error} onRetry={list.reload} />
+          <ul className="note-list">
+            {notes.map((n) => (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  className={`encounter-link ${n.id === selectedId ? 'chosen' : ''}`}
+                  aria-current={n.id === selectedId ? 'true' : undefined}
+                  onClick={() => setSelectedId(n.id)}
+                >
+                  <span className="encounter-name">{n.title}</span>
+                  <span className="small muted">{when(n.updatedAt)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {list.data && !notes.length && (
+            <p className="muted small">Jot down names, clues, loot and ideas so you remember them next session.</p>
+          )}
+        </>
+      }
+      right={
+        list.data && (selected || selectedId === NEW) ? (
+          <NoteForm key={selected?.id ?? NEW} apiBase={apiBase} note={selected} onSaved={saved} onDeleted={removed} />
+        ) : null
+      }
+    />
   );
 }
 
 /** The title and body of one note, with Save and Delete. A missing note means a new one. */
-function NoteForm({ campaignId, note, onSaved, onDeleted }) {
+function NoteForm({ apiBase, note, onSaved, onDeleted }) {
   const [title, setTitle] = useState(note?.title ?? '');
   const [body, setBody] = useState(note?.body ?? '');
   const [error, setError] = useState(null);
@@ -114,7 +91,7 @@ function NoteForm({ campaignId, note, onSaved, onDeleted }) {
     setBusy(true);
     setError(null);
     try {
-      const path = note ? `/campaigns/${campaignId}/notes/${note.id}` : `/campaigns/${campaignId}/notes`;
+      const path = note ? `${apiBase}/${note.id}` : apiBase;
       const data = await api(path, { method: note ? 'PATCH' : 'POST', body: { title, body } });
       setSavedAt(Date.now());
       onSaved(data.note);
@@ -129,7 +106,7 @@ function NoteForm({ campaignId, note, onSaved, onDeleted }) {
     setBusy(true);
     setError(null);
     try {
-      await api(`/campaigns/${campaignId}/notes/${note.id}`, { method: 'DELETE' });
+      await api(`${apiBase}/${note.id}`, { method: 'DELETE' });
       onDeleted(note.id);
     } catch (err) {
       setError(err);

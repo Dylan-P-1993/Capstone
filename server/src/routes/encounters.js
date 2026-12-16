@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { randomInt } from 'node:crypto';
 import { query, transaction } from '../db/index.js';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
-import { requireUser, requireMember, requireGM } from '../middleware/auth.js';
+import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
 
@@ -30,6 +30,7 @@ async function loadEncounter(db, id) {
   return {
     id: e.id,
     campaignId: e.campaign_id,
+    gmId: e.gm_id,
     name: e.name,
     status: e.status,
     round: e.round,
@@ -72,10 +73,14 @@ async function reply(res, id, isGM, status = 200) {
   res.status(status).json({ encounter: isGM ? enc : forPlayers(enc) });
 }
 
-/** Loads the encounter in the URL and checks the user is in its campaign. */
+/** Loads the encounter in the URL and checks the user is in its campaign. A prepared encounter is only for the GM who made it. */
 async function encounterFor(req, { gm = false } = {}) {
   const enc = await loadEncounter({ query }, idParam(req.params.id));
   if (!enc) throw new HttpError(404, 'Encounter not found');
+  if (enc.campaignId === null) {
+    if (enc.gmId !== req.user.id) throw new HttpError(404, 'Encounter not found');
+    return { enc, isGM: true };
+  }
   const { rows } = await query(
     'SELECT role FROM campaign_members WHERE campaign_id = $1 AND user_id = $2', [enc.campaignId, req.user.id]);
   if (!rows[0]) throw new HttpError(404, 'Encounter not found');
@@ -86,7 +91,8 @@ async function encounterFor(req, { gm = false } = {}) {
 /** Loads the combatant in the URL and checks the user is in its campaign. */
 async function combatantFor(req) {
   const { rows } = await query(
-    `SELECT c.*, e.campaign_id, ch.user_id AS owner_id, ch.hp_temp, m.role
+    `SELECT c.*, e.campaign_id, ch.user_id AS owner_id, ch.hp_temp,
+            CASE WHEN e.campaign_id IS NULL THEN (CASE WHEN e.gm_id = $2 THEN 'gm' END) ELSE m.role END AS role
      FROM combatants c
      JOIN encounters e ON e.id = c.encounter_id
      LEFT JOIN characters ch ON ch.id = c.character_id
@@ -136,14 +142,33 @@ campaignEncounters.get('/', requireGM, wrap(async (req, res) => {
 // POST { name }  ->  creates a draft encounter
 campaignEncounters.post('/', requireGM, wrap(async (req, res) => {
   const { rows } = await query(
-    'INSERT INTO encounters (campaign_id, name) VALUES ($1, $2) RETURNING id',
-    [req.campaignId, requireText(req.body.name, 'Encounter name', 100)]);
+    'INSERT INTO encounters (campaign_id, gm_id, name) VALUES ($1, $2, $3) RETURNING id',
+    [req.campaignId, req.user.id, requireText(req.body.name, 'Encounter name', 100)]);
   await reply(res, rows[0].id, true, 201);
 }));
 
-// Routes under /api/encounters/:id
+// Routes under /api/encounters
 export const encounters = Router();
 encounters.use(requireUser);
+
+// GET  ->  every encounter I've made as a GM: prepared ones first, then ones in my campaigns
+encounters.get('/', requireAccount('gm'), wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT e.id, e.name, e.status, e.round, e.campaign_id AS "campaignId", c.name AS "campaignName",
+            (SELECT count(*)::int FROM combatants x WHERE x.encounter_id = e.id) AS "combatantCount"
+     FROM encounters e LEFT JOIN campaigns c ON c.id = e.campaign_id
+     WHERE e.gm_id = $1
+     ORDER BY (e.campaign_id IS NULL) DESC, (e.status = 'active') DESC, e.updated_at DESC`, [req.user.id]);
+  res.json({ encounters: rows });
+}));
+
+// POST { name }  ->  a prepared encounter that isn't in a campaign yet (GM accounts only)
+encounters.post('/', requireAccount('gm'), wrap(async (req, res) => {
+  const { rows } = await query(
+    'INSERT INTO encounters (gm_id, name) VALUES ($1, $2) RETURNING id',
+    [req.user.id, requireText(req.body.name, 'Encounter name', 100)]);
+  await reply(res, rows[0].id, true, 201);
+}));
 
 // GET  ->  the full encounter for the GM page
 encounters.get('/:id', wrap(async (req, res) => {
@@ -151,15 +176,34 @@ encounters.get('/:id', wrap(async (req, res) => {
   res.json({ encounter: enc });
 }));
 
-// PATCH { name?, status? }
+// PATCH { name?, status?, campaignId? }
 // status 'active' starts the fight with the highest initiative, 'ended' ends it, 'draft' resets it to run again.
+// campaignId moves a fight that isn't running into one of my campaigns, or back to my prepared fights with null.
 encounters.patch('/:id', wrap(async (req, res) => {
   const { enc } = await encounterFor(req, { gm: true });
   const { name, status } = req.body;
   if (status !== undefined && !['draft', 'active', 'ended'].includes(status)) throw new HttpError(400, 'Unknown status');
+  let campaignId = enc.campaignId;
+  if (req.body.campaignId !== undefined) {
+    if (enc.status === 'active') throw new HttpError(400, 'End the fight before moving it');
+    campaignId = req.body.campaignId === null ? null : idParam(req.body.campaignId);
+    if (campaignId !== null) {
+      const { rows } = await query('SELECT 1 FROM campaigns WHERE id = $1 AND gm_id = $2', [campaignId, req.user.id]);
+      if (!rows[0]) throw new HttpError(404, 'Campaign not found');
+    }
+  }
+  if (status === 'active' && campaignId === null) throw new HttpError(400, 'Choose a campaign to run this fight in first');
   if (status === 'active' && !enc.combatants.length) throw new HttpError(400, 'Add combatants before starting the fight');
 
   await transaction(async (client) => {
+    if (campaignId !== enc.campaignId) {
+      await client.query('UPDATE encounters SET campaign_id = $1 WHERE id = $2', [campaignId, enc.id]);
+      // Characters only come along if they're in the new campaign.
+      await client.query(
+        `DELETE FROM combatants WHERE encounter_id = $1 AND character_id IS NOT NULL
+           AND character_id NOT IN (SELECT id FROM characters WHERE campaign_id IS NOT DISTINCT FROM $2)`,
+        [enc.id, campaignId]);
+    }
     if (name !== undefined) {
       await client.query('UPDATE encounters SET name = $1 WHERE id = $2', [requireText(name, 'Encounter name', 100), enc.id]);
     }
@@ -222,6 +266,7 @@ encounters.post('/:id/combatants', wrap(async (req, res) => {
       });
     }
   } else {
+    if (enc.campaignId === null) throw new HttpError(400, 'Move this fight into a campaign before adding characters');
     let ids;
     if (req.body.party === true) {
       const { rows: party } = await query(
@@ -384,7 +429,8 @@ conditions.use(requireUser);
 // DELETE  ->  removes a condition (the GM, or the character's owner)
 conditions.delete('/:id', wrap(async (req, res) => {
   const { rows } = await query(
-    `SELECT k.id, c.encounter_id, ch.user_id AS owner_id, m.role
+    `SELECT k.id, c.encounter_id, ch.user_id AS owner_id,
+            CASE WHEN e.campaign_id IS NULL THEN (CASE WHEN e.gm_id = $2 THEN 'gm' END) ELSE m.role END AS role
      FROM combatant_conditions k
      JOIN combatants c ON c.id = k.combatant_id
      JOIN encounters e ON e.id = c.encounter_id

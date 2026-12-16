@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Spread } from '../components/Book.jsx';
+import { characterPath } from '../paths.js';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -68,7 +70,8 @@ const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
 
 /** The character creator, for a new character or for changing an existing one's build. */
 export default function CharacterCreator() {
-  const { campaignId, id } = useParams();
+  // In a campaign's book the campaign is :id; in a player's own book there is none.
+  const { id: campaignId, characterId: id } = useParams();
   const options = useApi('/rules/character-options');
   const existing = useApi(id ? `/characters/${id}` : null);
 
@@ -76,28 +79,30 @@ export default function CharacterCreator() {
   const error = options.error || existing.error;
   if (error) {
     return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={error} onRetry={error.status === 404 ? undefined : () => { options.reload(); existing.reload(); }} />
-        </div>
-      </div>
+      <Spread
+        left={<ErrorNote error={error} onRetry={error.status === 404 ? undefined : () => { options.reload(); existing.reload(); }} />}
+        right={null}
+      />
     );
   }
 
   const character = existing.data?.character;
   if (character && (!character.canEdit || character.statsLocked)) {
     return (
-      <div className="book single">
-        <div className="page">
-          <h1 className="title small">Change {character.name}’s build</h1>
-          <p className="lede">
-            {character.canEdit
-              ? 'Unlock the sheet before changing this character’s build.'
-              : 'You can only change your own characters.'}
-          </p>
-          <Link to={`/campaigns/${character.campaignId}/characters/${character.id}`}>Back to {character.name}</Link>
-        </div>
-      </div>
+      <Spread
+        left={
+          <>
+            <h1 className="title small">Change {character.name}’s build</h1>
+            <p className="lede">
+              {character.canEdit
+                ? 'Unlock the sheet before changing this character’s build.'
+                : 'You can only change your own characters.'}
+            </p>
+            <Link to={characterPath(character)}>Back to {character.name}</Link>
+          </>
+        }
+        right={null}
+      />
     );
   }
 
@@ -105,7 +110,7 @@ export default function CharacterCreator() {
     <Creator
       options={options.data}
       character={character}
-      campaignId={character ? character.campaignId : campaignId}
+      campaignId={character ? character.campaignId : campaignId ? Number(campaignId) : null}
     />
   );
 }
@@ -141,8 +146,8 @@ function Creator({ options, character, campaignId }) {
       const body = toServer(build);
       const { character: saved } = character
         ? await api(`/characters/${character.id}`, { method: 'PUT', body })
-        : await api(`/campaigns/${campaignId}/characters`, { method: 'POST', body });
-      navigate(`/campaigns/${saved.campaignId}/characters/${saved.id}`);
+        : await api(campaignId ? `/campaigns/${campaignId}/characters` : '/characters', { method: 'POST', body });
+      navigate(characterPath(saved));
     } catch (err) {
       setSaveError(err);
       setSaving(false);
@@ -150,65 +155,65 @@ function Creator({ options, character, campaignId }) {
   };
 
   const [label, StepView] = STEPS[step];
-  return (
-    <div className="book">
-      <div className="page creator">
-        <p className="eyebrow">
-          {character ? (
-            <Link to={`/campaigns/${character.campaignId}/characters/${character.id}`}>Back to {character.name}</Link>
-          ) : (
-            <Link to={`/campaigns/${campaignId}`}>Back to the campaign</Link>
-          )}
-        </p>
-        <h1 className="title small">{character ? `Change ${character.name}’s build` : 'Create a character'}</h1>
+  const back = character
+    ? <Link to={characterPath(character)}>Back to {character.name}</Link>
+    : campaignId ? <Link to={`/campaigns/${campaignId}`}>Back to the campaign</Link> : <Link to="/play">Back to your characters</Link>;
+  const left = (
+    <div className="creator">
+      <p className="eyebrow">{back}</p>
+      <h1 className="title small">{character ? `Change ${character.name}’s build` : 'Create a character'}</h1>
 
-        <nav aria-label="Creator steps">
-          <ol className="creator-steps">
-            {STEPS.map(([name], i) => (
-              <li key={name}>
-                <button
-                  type="button"
-                  className={i === step ? 'current' : ''}
-                  aria-current={i === step ? 'step' : undefined}
-                  onClick={() => setStep(i)}
-                >
-                  <span className="step-number">{i + 1}</span> {name}
-                </button>
-              </li>
-            ))}
-          </ol>
-        </nav>
-
-        <div className="creator-layout">
-          <section className="creator-step" aria-labelledby="step-heading">
-            <h2 id="step-heading">
-              {step + 1}. {label}
-            </h2>
-            <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} />
-            <div className="step-buttons">
-              <button type="button" className="button ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
-                Back
+      <nav aria-label="Creator steps">
+        <ol className="creator-steps">
+          {STEPS.map(([name], i) => (
+            <li key={name}>
+              <button
+                type="button"
+                className={i === step ? 'current' : ''}
+                aria-current={i === step ? 'step' : undefined}
+                onClick={() => setStep(i)}
+              >
+                <span className="step-number">{i + 1}</span> {name}
               </button>
-              {step < STEPS.length - 1 && (
-                <button type="button" className="button" onClick={() => setStep(step + 1)}>
-                  Next: {STEPS[step + 1][0]}
-                </button>
-              )}
-            </div>
-          </section>
+            </li>
+          ))}
+        </ol>
+      </nav>
 
-          <Preview
-            build={build}
-            sheet={preview.sheet}
-            problems={preview.problems}
-            onSave={save}
-            saving={saving}
-            saveError={saveError}
-            isNew={!character}
-          />
+      <section className="creator-step" aria-labelledby="step-heading">
+        <h2 id="step-heading">
+          {step + 1}. {label}
+        </h2>
+        <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} />
+        <div className="step-buttons">
+          <button type="button" className="button ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
+            Back
+          </button>
+          {step < STEPS.length - 1 && (
+            <button type="button" className="button" onClick={() => setStep(step + 1)}>
+              Next: {STEPS[step + 1][0]}
+            </button>
+          )}
         </div>
-      </div>
+      </section>
     </div>
+  );
+  return (
+    <Spread
+      className="creator-spread"
+      left={left}
+      right={
+        <Preview
+          build={build}
+          sheet={preview.sheet}
+          problems={preview.problems}
+          onSave={save}
+          saving={saving}
+          saveError={saveError}
+          isNew={!character}
+        />
+      }
+    />
   );
 }
 

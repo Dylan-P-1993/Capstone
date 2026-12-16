@@ -10,7 +10,7 @@ import rulesRouter from './routes/rules.js';
 import bookmarksRouter from './routes/bookmarks.js';
 import { campaignCharacters, characters } from './routes/characters.js';
 import { campaignEncounters, encounters, combatants, conditions } from './routes/encounters.js';
-import campaignNotes from './routes/notes.js';
+import { campaignNotes, personalNotes } from './routes/notes.js';
 
 const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
@@ -29,6 +29,7 @@ app.use('/api/characters', characters);
 app.use('/api/encounters', encounters);
 app.use('/api/combatants', combatants);
 app.use('/api/conditions', conditions);
+app.use('/api/notes', personalNotes);
 app.use('/api/rules', rulesRouter);
 app.use('/api/bookmarks', bookmarksRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));

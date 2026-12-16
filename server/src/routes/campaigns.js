@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query, transaction } from '../db/index.js';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { inviteCode } from '../lib/inviteCode.js';
-import { requireUser, requireMember, requireGM } from '../middleware/auth.js';
+import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 
 const router = Router();
 router.use(requireUser);
@@ -36,8 +36,8 @@ router.get('/', wrap(async (req, res) => {
   res.json({ campaigns: rows });
 }));
 
-// POST /api/campaigns  { name }  ->  the new campaign, with me as its GM
-router.post('/', wrap(async (req, res) => {
+// POST /api/campaigns  { name }  ->  the new campaign, with me as its GM (GM accounts only)
+router.post('/', requireAccount('gm'), wrap(async (req, res) => {
   const name = requireText(req.body.name, 'Campaign name', 100);
   const campaign = await transaction(async (client) => {
     const { rows } = await withNewCode(
@@ -54,21 +54,32 @@ router.post('/', wrap(async (req, res) => {
   res.status(201).json({ campaign: { ...campaign, role: 'gm' } });
 }));
 
-// POST /api/campaigns/join  { inviteCode }  ->  the campaign I joined
-// Joining a campaign I'm already in just returns it.
-router.post('/join', wrap(async (req, res) => {
+// POST /api/campaigns/join  { inviteCode, characterId? }  ->  the campaign I joined (player accounts only)
+// characterId brings one of my characters that isn't in a campaign yet. Joining a campaign I'm already in just returns it.
+router.post('/join', requireAccount('player'), wrap(async (req, res) => {
   const code = typeof req.body.inviteCode === 'string' ? req.body.inviteCode.trim().toUpperCase() : '';
   const { rows } = await query('SELECT id, name, game_system FROM campaigns WHERE invite_code = $1', [code]);
   if (!rows[0]) throw new HttpError(404, 'No campaign has that invite code');
 
-  // If I'm already a member, this keeps my current role (so a GM stays the GM).
-  const member = await query(
-    `INSERT INTO campaign_members (campaign_id, user_id, role) VALUES ($1, $2, 'player')
-     ON CONFLICT (campaign_id, user_id) DO UPDATE SET role = campaign_members.role
-     RETURNING role`,
-    [rows[0].id, req.user.id],
-  );
-  res.json({ campaign: { ...rows[0], role: member.rows[0].role } });
+  const characterId = req.body.characterId === undefined || req.body.characterId === null ? null : idParam(req.body.characterId);
+  const role = await transaction(async (client) => {
+    // If I'm already a member, this keeps my current role.
+    const member = await client.query(
+      `INSERT INTO campaign_members (campaign_id, user_id, role) VALUES ($1, $2, 'player')
+       ON CONFLICT (campaign_id, user_id) DO UPDATE SET role = campaign_members.role
+       RETURNING role`,
+      [rows[0].id, req.user.id],
+    );
+    if (characterId) {
+      const moved = await client.query(
+        'UPDATE characters SET campaign_id = $1 WHERE id = $2 AND user_id = $3 AND campaign_id IS NULL',
+        [rows[0].id, characterId, req.user.id],
+      );
+      if (!moved.rowCount) throw new HttpError(400, 'That character is already in a campaign');
+    }
+    return member.rows[0].role;
+  });
+  res.json({ campaign: { ...rows[0], role } });
 }));
 
 // GET /api/campaigns/:id  ->  the campaign and its members with their characters
@@ -115,7 +126,7 @@ router.delete('/:id', requireMember, requireGM, wrap(async (req, res) => {
 }));
 
 // DELETE /api/campaigns/:id/members/:userId
-// The GM can remove a player, and a player can remove themselves to leave. Their characters are deleted too.
+// The GM can remove a player, and a player can remove themselves to leave. Their characters go back to the player.
 router.delete('/:id/members/:userId', requireMember, wrap(async (req, res) => {
   const userId = idParam(req.params.userId);
   const self = userId === req.user.id;
@@ -123,7 +134,13 @@ router.delete('/:id/members/:userId', requireMember, wrap(async (req, res) => {
   if (self && req.role === 'gm') throw new HttpError(400, 'The GM can’t leave their own campaign. Delete it instead.');
 
   await transaction(async (client) => {
-    await client.query('DELETE FROM characters WHERE campaign_id = $1 AND user_id = $2', [req.campaignId, userId]);
+    // Take their characters out of this campaign's fights, then give the characters back to the player.
+    await client.query(
+      'DELETE FROM combatants WHERE character_id IN (SELECT id FROM characters WHERE campaign_id = $1 AND user_id = $2)',
+      [req.campaignId, userId],
+    );
+    await client.query('UPDATE characters SET campaign_id = NULL WHERE campaign_id = $1 AND user_id = $2', [req.campaignId, userId]);
+    await client.query('UPDATE encounters SET updated_at = clock_timestamp() WHERE campaign_id = $1', [req.campaignId]);
     const { rowCount } = await client.query(
       "DELETE FROM campaign_members WHERE campaign_id = $1 AND user_id = $2 AND role = 'player'",
       [req.campaignId, userId],

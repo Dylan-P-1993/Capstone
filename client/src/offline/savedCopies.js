@@ -8,7 +8,8 @@ const SAVED_PATHS = [
   /^\/auth\/me$/,
   /^\/campaigns(\/\d+)?$/,
   /^\/campaigns\/\d+\/(characters|notes)$/,
-  /^\/characters\/\d+$/,
+  /^\/characters(\/\d+)?$/,
+  /^\/notes$/,
   /^\/bookmarks$/,
   /^\/rules\/(search\?|filters$|character-options$|entries\/)/,
 ];

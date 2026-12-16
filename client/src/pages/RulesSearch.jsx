@@ -4,6 +4,9 @@ import { useApi } from '../hooks/useApi.js';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { humanize } from '../rules/ruleText.js';
+import { Spread } from '../components/Book.jsx';
+import { useAuth } from '../auth/AuthContext.jsx';
+import BookmarkList from './Bookmarks.jsx';
 
 const PAGE_SIZE = 25;
 const SPELL_LEVELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
@@ -59,91 +62,114 @@ export default function RulesSearch() {
   const kind = params.get('kind') || '';
   const choices = filters.data;
 
-  return (
-    <div className="book">
-      <div className="page">
-        <p className="eyebrow">Pathfinder 1e</p>
-        <h1 className="title small">Rules library</h1>
+  const left = (
+    <>
+      <p className="eyebrow">Pathfinder 1e</p>
+      <h1 className="title small">Rules library</h1>
 
-        <form className="rules-search" role="search" onSubmit={submit}>
-          <label className="visually-hidden" htmlFor="rules-q">
-            Search the rules
-          </label>
-          <input
-            id="rules-q"
-            type="search"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Search spells, feats, monsters, rules…"
-            maxLength={200}
-          />
-          <button className="button">Search</button>
-        </form>
-
-        <ErrorNote error={filters.error} onRetry={filters.reload} />
-        {choices && (
-          <div className="rules-filters">
-            <label>
-              Kind
-              <select value={kind} onChange={(e) => change({ kind: e.target.value })}>
-                <option value="">Any kind</option>
-                {choices.kinds.map((k) => (
-                  <option key={k.kind} value={k.kind}>
-                    {humanize(k.kind)} ({k.count.toLocaleString()})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Book
-              <select value={params.get('book') || ''} onChange={(e) => change({ book: e.target.value })}>
-                <option value="">Any book</option>
-                {choices.books.map((b) => (
-                  <option key={b.book} value={b.book}>
-                    {b.book}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {kind === 'spell' && (
-              <>
-                <label>
-                  Spell list
-                  <select value={params.get('list') || ''} onChange={(e) => change({ list: e.target.value })}>
-                    <option value="">Any class</option>
-                    {choices.spellLists.map((l) => (
-                      <option key={l.list} value={l.list}>
-                        {humanize(l.list)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Spell level
-                  <select value={params.get('level') || ''} onChange={(e) => change({ level: e.target.value })}>
-                    <option value="">Any level</option>
-                    {SPELL_LEVELS.map((n) => (
-                      <option key={n} value={n}>
-                        {n === 0 ? '0 (cantrips and orisons)' : n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
-          </div>
-        )}
-
-        <Results
-          params={params}
-          results={results}
-          onPage={(page) => {
-            change({ page: page > 1 ? String(page) : '' });
-            window.scrollTo(0, 0);
-          }}
+      <form className="rules-search" role="search" onSubmit={submit}>
+        <label className="visually-hidden" htmlFor="rules-q">
+          Search the rules
+        </label>
+        <input
+          id="rules-q"
+          type="search"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Search spells, feats, monsters, rules…"
+          maxLength={200}
         />
-      </div>
-    </div>
+        <button className="button">Search</button>
+      </form>
+
+      <ErrorNote error={filters.error} onRetry={filters.reload} />
+      {choices && (
+        <div className="rules-filters">
+          <label>
+            Kind
+            <select value={kind} onChange={(e) => change({ kind: e.target.value })}>
+              <option value="">Any kind</option>
+              {choices.kinds.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {humanize(k.kind)} ({k.count.toLocaleString()})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Book
+            <select value={params.get('book') || ''} onChange={(e) => change({ book: e.target.value })}>
+              <option value="">Any book</option>
+              {choices.books.map((b) => (
+                <option key={b.book} value={b.book}>
+                  {b.book}
+                </option>
+              ))}
+            </select>
+          </label>
+          {kind === 'spell' && (
+            <>
+              <label>
+                Spell list
+                <select value={params.get('list') || ''} onChange={(e) => change({ list: e.target.value })}>
+                  <option value="">Any class</option>
+                  {choices.spellLists.map((l) => (
+                    <option key={l.list} value={l.list}>
+                      {humanize(l.list)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Spell level
+                <select value={params.get('level') || ''} onChange={(e) => change({ level: e.target.value })}>
+                  <option value="">Any level</option>
+                  {SPELL_LEVELS.map((n) => (
+                    <option key={n} value={n}>
+                      {n === 0 ? '0 (cantrips and orisons)' : n}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+        </div>
+      )}
+
+      <Results
+        params={params}
+        results={results}
+        onPage={(page) => {
+          change({ page: page > 1 ? String(page) : '' });
+          window.scrollTo(0, 0);
+        }}
+      />
+    </>
+  );
+  return <Spread className="rules-spread" left={left} right={<RulesSide />} />;
+}
+
+/** The right-hand page: your bookmarks, or for visitors, what the library holds. */
+function RulesSide() {
+  const { user } = useAuth();
+  const base = useRulesBase();
+  if (user) return <BookmarkList />;
+  return (
+    <section>
+      <h2>What’s in the library</h2>
+      <p>
+        More than 28,000 entries from the Pathfinder Roleplaying Game: spells, feats, classes, races, monsters, items and
+        the core rules, all searchable by name or text.
+      </p>
+      <p className="muted">
+        Try <Link to={`${base}?kind=spell&list=cleric&level=1`}>1st-level cleric spells</Link> or{' '}
+        <Link to={`${base}?kind=feat&q=critical`}>feats about criticals</Link>.
+      </p>
+      <p>
+        <Link to="/register">Make a free account</Link> to bookmark rules. Bookmarked rules, and any you open, still load
+        with a bad connection.
+      </p>
+    </section>
   );
 }
 

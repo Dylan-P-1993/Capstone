@@ -1,43 +1,54 @@
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { CoverLayout } from '../components/Book.jsx';
+import { homeFor } from '../paths.js';
 
-/** The front page for visitors. Logged-in users go straight to their campaigns. */
+/** The front page: the book's cover, and a choice between the player's side and the GM's side. */
 export default function Landing() {
   const { user, loading } = useAuth();
-  if (!loading && user) return <Navigate to="/campaigns" replace />;
+  if (!loading && user) return <Navigate to={homeFor(user)} replace />;
 
   return (
-    <div className="book single landing">
-      <div className="page">
-        <p className="eyebrow">A table companion for Pathfinder</p>
-        <h1 className="title">Grimoire</h1>
-        <p className="lede">
-          Character sheets that do the math, a searchable library of more than 28,000 rules entries, and a live
-          initiative and health tracker the whole table can see.
-        </p>
-        <div className="actions">
-          <Link to="/register" className="button">
-            Start a campaign
-          </Link>
-          <Link to="/login" className="button ghost">
-            Log in
-          </Link>
-          <Link to="/rules" className="button ghost">
-            Browse the rules
-          </Link>
-        </div>
-        <ul className="feature-list">
-          <li>
-            <strong>Players</strong> keep a sheet that works out AC, saves, attacks and skills for them.
-          </li>
-          <li>
-            <strong>GMs</strong> run encounters and track every combatant’s health and conditions.
-          </li>
-          <li>
-            <strong>Everyone</strong> can look up any feat, spell or rule in the middle of a session.
-          </li>
-        </ul>
+    <CoverLayout
+      cover={
+        <>
+          <h1 className="cover-title">Grimoire</h1>
+          <p className="cover-tagline">
+            Characters, encounters and rules,
+            <br />
+            bound in one book for the whole table.
+          </p>
+        </>
+      }
+    >
+      <h2 className="side-heading">Who’s opening the book?</h2>
+      <div className="doors">
+        <section className="door" aria-labelledby="door-player">
+          <h3 id="door-player">I’m a Player</h3>
+          <p>
+            Build characters whose sheets do the math, join your GM’s campaign with an invite code, and look up any rule
+            mid-session. Free.
+          </p>
+          <div className="button-row">
+            <Link to="/register?as=player" className="button">Sign up as a Player</Link>
+            <Link to="/login?as=player" className="button ghost">Log in</Link>
+          </div>
+        </section>
+        <section className="door door-gm" aria-labelledby="door-gm">
+          <h3 id="door-gm">I’m a Game Master</h3>
+          <p>
+            Run campaigns, prepare encounters ahead of time, and track every combatant’s health and conditions while your
+            players follow along.
+          </p>
+          <div className="button-row">
+            <Link to="/register?as=gm" className="button">Sign up as a GM</Link>
+            <Link to="/login?as=gm" className="button ghost">Log in</Link>
+          </div>
+        </section>
       </div>
-    </div>
+      <p className="side-note">
+        Just need a rule? <Link to="/rules">Browse the rules library</Link>, no account needed.
+      </p>
+    </CoverLayout>
   );
 }

@@ -4,48 +4,44 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import { Spread } from '../components/Book.jsx';
 
-/** The logged-in home page: your campaigns, plus forms to start one or join one. */
+/** Your campaigns on the left page. On the right, GMs start a new one and players join one. */
 export default function Campaigns() {
   const { user } = useAuth();
+  const isGM = user.accountType === 'gm';
   const { data, error, loading, reload } = useApi('/campaigns');
 
   return (
-    <div className="book">
-      <div className="page">
-        <p className="eyebrow">Welcome, {user.username}</p>
-        <h1 className="title small">Your campaigns</h1>
-
-        <div className="dashboard">
-          <section aria-labelledby="campaign-list-heading">
-            <h2 id="campaign-list-heading" className="visually-hidden">
-              Campaign list
-            </h2>
-            {loading ? (
-              <Loading label="Finding your campaigns…" />
-            ) : error ? (
-              <ErrorNote error={error} onRetry={reload} />
-            ) : (
-              <CampaignList campaigns={data.campaigns} />
-            )}
-          </section>
-
-          <aside className="dashboard-forms">
-            <CreateForm />
-            <JoinForm />
-          </aside>
-        </div>
-      </div>
-    </div>
+    <Spread
+      left={
+        <>
+          <p className="eyebrow">{isGM ? 'Games you run' : 'Games you play in'}</p>
+          <h1 className="title small">Your campaigns</h1>
+          {loading ? (
+            <Loading label="Finding your campaigns…" />
+          ) : error ? (
+            <ErrorNote error={error} onRetry={reload} />
+          ) : (
+            <CampaignList campaigns={data.campaigns} isGM={isGM} />
+          )}
+        </>
+      }
+      right={isGM ? <CreateForm /> : <JoinForm />}
+    />
   );
 }
 
-function CampaignList({ campaigns }) {
+function CampaignList({ campaigns, isGM }) {
   if (campaigns.length === 0) {
     return (
       <div className="empty-state">
-        <p className="lede">You’re not in any campaigns yet.</p>
-        <p className="muted">Start one as the GM, or join a friend’s game with their invite code.</p>
+        <p className="lede">No campaigns yet.</p>
+        <p className="muted">
+          {isGM
+            ? 'Start one on the next page. You’ll get an invite code to give your players.'
+            : 'Ask your GM for their invite code and enter it on the next page.'}
+        </p>
       </div>
     );
   }
@@ -88,33 +84,42 @@ function CreateForm() {
   };
 
   return (
-    <form className="form side-form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <h2>Start a campaign</h2>
       <label>
         Campaign name
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
-        <small>You’ll be the GM and get a code to share with your players.</small>
+        <small>You’ll get an invite code to share with your players.</small>
       </label>
       <ErrorNote error={error} />
       <button className="button" disabled={busy}>
         {busy ? 'Creating…' : 'Create campaign'}
       </button>
+      <p className="muted small">
+        Fights you plan ahead of time live under the <Link to="/gm/encounters">Encounters</Link> ribbon. Move one into a
+        campaign when you’re ready to run it.
+      </p>
     </form>
   );
 }
 
 function JoinForm() {
   const navigate = useNavigate();
+  const mine = useApi('/characters');
   const [code, setCode] = useState('');
+  const [characterId, setCharacterId] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // Only characters that aren't already in a campaign can come along.
+  const free = (mine.data?.characters || []).filter((c) => !c.campaignId);
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const { campaign } = await api('/campaigns/join', { method: 'POST', body: { inviteCode: code } });
+      const body = { inviteCode: code, ...(characterId && { characterId: Number(characterId) }) };
+      const { campaign } = await api('/campaigns/join', { method: 'POST', body });
       navigate(`/campaigns/${campaign.id}`);
     } catch (err) {
       setError(err);
@@ -123,7 +128,7 @@ function JoinForm() {
   };
 
   return (
-    <form className="form side-form" onSubmit={submit}>
+    <form className="form" onSubmit={submit}>
       <h2>Join a campaign</h2>
       <label>
         Invite code
@@ -138,6 +143,19 @@ function JoinForm() {
         />
         <small>Ask your GM for this.</small>
       </label>
+      {free.length > 0 && (
+        <label>
+          Bring a character
+          <select value={characterId} onChange={(e) => setCharacterId(e.target.value)}>
+            <option value="">Not yet (I’ll choose or make one later)</option>
+            {free.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}, {c.race} {c.classes.map((k) => `${k.name} ${k.levels}`).join(' / ')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <ErrorNote error={error} />
       <button className="button" disabled={busy}>
         {busy ? 'Joining…' : 'Join campaign'}

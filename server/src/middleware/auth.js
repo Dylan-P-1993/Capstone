@@ -18,7 +18,7 @@ export const requireUser = wrap(async (req, res, next) => {
   }
 
   // Look the user up again in case their account was deleted after they logged in.
-  const { rows } = await query('SELECT id, username, email FROM users WHERE id = $1', [payload.sub]);
+  const { rows } = await query('SELECT id, username, email, account_type AS "accountType" FROM users WHERE id = $1', [payload.sub]);
   if (!rows[0]) throw new HttpError(401, 'Please log in');
   req.user = rows[0];
   next();
@@ -31,7 +31,7 @@ export const optionalUser = wrap(async (req, res, next) => {
   if (scheme !== 'Bearer' || !token) return next();
   try {
     const { sub } = jwt.verify(token, process.env.JWT_SECRET);
-    const { rows } = await query('SELECT id, username, email FROM users WHERE id = $1', [sub]);
+    const { rows } = await query('SELECT id, username, email, account_type AS "accountType" FROM users WHERE id = $1', [sub]);
     req.user = rows[0] ?? null;
   } catch {
     // An old or broken login just means they browse as a visitor.
@@ -55,6 +55,12 @@ export const requireMember = wrap(async (req, res, next) => {
   req.role = rows[0].role;
   next();
 });
+
+/** Only lets GM accounts, or only player accounts, through. Use after requireUser. */
+export const requireAccount = (type) => (req, res, next) => {
+  if (req.user.accountType === type) return next();
+  next(new HttpError(403, type === 'gm' ? 'Only GM accounts can do that' : 'Only player accounts can do that'));
+};
 
 /** Only lets the campaign's GM through. Use after requireMember. */
 export function requireGM(req, res, next) {

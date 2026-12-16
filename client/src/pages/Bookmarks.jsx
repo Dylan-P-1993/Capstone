@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, saveRulesAhead } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
+import { useRulesBase } from '../hooks/useRulesBase.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { humanize } from '../rules/ruleText.js';
 
-/** The rules you've bookmarked, newest first. */
-export default function Bookmarks() {
+/** The rules you've bookmarked, newest first. Shown beside the rules search. */
+export default function BookmarkList() {
+  const base = useRulesBase();
   const { data, setData, error, loading, reload } = useApi('/bookmarks');
   const [removeError, setRemoveError] = useState(null);
   const bookmarks = data?.bookmarks;
@@ -27,52 +29,35 @@ export default function Bookmarks() {
   };
 
   return (
-    <div className="book single">
-      <div className="page">
-        <p className="eyebrow">
-          <Link to="/rules">Rules library</Link>
-        </p>
-        <h1 className="title small">Your bookmarks</h1>
-
-        {loading ? (
-          <Loading label="Finding your bookmarks…" />
-        ) : error ? (
-          <ErrorNote error={error} onRetry={reload} />
-        ) : data.bookmarks.length === 0 ? (
-          <div className="empty-state">
-            <p className="lede">No bookmarks yet.</p>
-            <p className="muted">
-              Press ☆ Bookmark on any rule to keep it here. <Link to="/rules">Search the rules</Link>
-            </p>
-          </div>
-        ) : (
-          <>
-            <ErrorNote error={removeError} />
-            <ul className="rule-list">
-              {data.bookmarks.map((b) => (
-                <li key={b.id} className="bookmark-row">
-                  <div>
-                    <Link to={`/rules/entry/${b.id}`} className="rule-name">
-                      {b.name}
-                    </Link>{' '}
-                    <span className="kind-badge">{humanize(b.kind)}</span>
-                    <span className="muted rule-book">{b.source_book}</span>
-                    {b.summary && <p className="rule-summary">{b.summary}</p>}
-                  </div>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={() => remove(b.id)}
-                    aria-label={`Remove bookmark for ${b.name}`}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
-    </div>
+    <section aria-labelledby="bookmarks-heading">
+      <h2 id="bookmarks-heading">Your bookmarks</h2>
+      {loading ? (
+        <Loading label="Finding your bookmarks…" />
+      ) : error ? (
+        <ErrorNote error={error} onRetry={reload} />
+      ) : bookmarks.length === 0 ? (
+        <p className="muted">Press ☆ Bookmark on any rule to keep it here. Bookmarked rules also open without a connection.</p>
+      ) : (
+        <>
+          <ErrorNote error={removeError} />
+          <ul className="rule-list compact">
+            {bookmarks.map((b) => (
+              <li key={b.id} className="bookmark-row">
+                <div>
+                  <Link to={`${base}/entry/${b.id}`} className="rule-name">
+                    {b.name}
+                  </Link>{' '}
+                  <span className="kind-badge">{humanize(b.kind)}</span>
+                  {b.summary && <p className="rule-summary">{b.summary}</p>}
+                </div>
+                <button type="button" className="link-button" onClick={() => remove(b.id)} aria-label={`Remove bookmark for ${b.name}`}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

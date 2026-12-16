@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, Navigate, Outlet, useLocation, useOutletContext, useParams } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { api, saveCharactersAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
+import Book, { Spread } from '../components/Book.jsx';
+import { useApi } from '../hooks/useApi.js';
+import { homeFor } from '../paths.js';
 
 const PLAYER_TABS = [
   ['sheet', 'Character'],
@@ -24,7 +27,7 @@ const GM_TABS = [
 export const useCampaign = () => useOutletContext();
 
 /**
- * Wraps every page inside a campaign: ribbon tabs on top, a page turn when the tab changes,
+ * Wraps every page inside a campaign in its own book: ribbon tabs down the right edge, a page turn when the tab changes,
  * and the combat strip at the bottom while a fight is running.
  */
 export default function CampaignBook() {
@@ -67,11 +70,9 @@ export default function CampaignBook() {
 
   if (fresh.error) {
     return (
-      <div className="book single">
-        <div className="page">
-          <ErrorNote error={fresh.error} />
-          <p><Link to="/campaigns">Back to your campaigns</Link></p>
-        </div>
+      <div className="loose-page">
+        <ErrorNote error={fresh.error} />
+        <p><Link to={homeFor(user)}>Back to your book</Link></p>
       </div>
     );
   }
@@ -82,31 +83,26 @@ export default function CampaignBook() {
   const myCharacters = members.find((m) => m.id === user.id)?.characters || [];
   // A character page is under my Character tab when it's mine, and under Party when it's someone else's.
   const viewing = section === 'characters' ? Number(pathname.split('/')[4]) : null;
-  const activeTab = section === 'characters' ? (!isGM && myCharacters.some((c) => c.id === viewing) ? 'sheet' : 'party') : section;
+  const mine = myCharacters.some((c) => c.id === viewing) || pathname.endsWith('/characters/new');
+  const activeTab = section === 'characters' ? (!isGM && mine ? 'sheet' : 'party') : section;
+  const ribbonTabs = (isGM ? GM_TABS : PLAYER_TABS).map(([path, label]) => ({
+    to: `/campaigns/${id}/${path}`, label, active: activeTab === path,
+  }));
+  const gmName = members.find((m) => m.role === 'gm')?.username;
 
   return (
-    <div className="campaign-book">
-      <div className="book-head">
-        <p className="book-title">{campaign.name}</p>
-        <nav className="ribbons" aria-label="Campaign sections">
-          {(isGM ? GM_TABS : PLAYER_TABS).map(([path, label]) => (
-            <Link
-              key={path}
-              to={`/campaigns/${id}/${path}`}
-              className={`ribbon ${activeTab === path ? 'active' : ''}`}
-              aria-current={activeTab === path ? 'page' : undefined}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-      {/* A new key on each tab replays the page-turn animation. */}
-      <div className="page-turn" key={activeTab}>
+    <>
+      <Book
+        title={campaign.name}
+        subtitle={isGM ? 'You run this campaign' : `Run by ${gmName}`}
+        back={{ to: isGM ? '/gm' : '/play/campaigns', label: 'Your book' }}
+        tabs={ribbonTabs}
+        turnKey={activeTab}
+      >
         <Outlet context={{ campaign, members, myCharacters, reloadCampaign: reload }} />
-      </div>
+      </Book>
       {section !== 'combat' && <CombatStrip campaignId={id} me={user} />}
-    </div>
+    </>
   );
 }
 
@@ -142,21 +138,62 @@ export function CampaignHome() {
   return <Navigate to={`/campaigns/${campaign.id}/${campaign.role === 'gm' ? 'party' : 'sheet'}`} replace />;
 }
 
-/** The Character tab: opens my character, or offers to make one. */
+/** The Character tab: opens my character, or offers to make one or bring one I already have. */
 export function MySheet() {
-  const { campaign, myCharacters } = useCampaign();
+  const { campaign, myCharacters, reloadCampaign } = useCampaign();
+  const navigate = useNavigate();
+  const mine = useApi(myCharacters.length ? null : '/characters');
+  const [error, setError] = useState(null);
   if (myCharacters.length) {
     return <Navigate to={`/campaigns/${campaign.id}/characters/${myCharacters[0].id}`} replace />;
   }
+  const free = (mine.data?.characters || []).filter((c) => !c.campaignId);
+
+  const bring = async (characterId) => {
+    setError(null);
+    try {
+      await api(`/characters/${characterId}/campaign`, { method: 'PATCH', body: { campaignId: campaign.id } });
+      reloadCampaign();
+      navigate(`/campaigns/${campaign.id}/characters/${characterId}`);
+    } catch (err) {
+      setError(err);
+    }
+  };
+
   return (
-    <div className="book single">
-      <div className="page empty-state">
-        <h1 className="title small">No character yet</h1>
-        <p className="muted">Build one in six steps. The sheet works out the numbers for you.</p>
-        <Link to={`/campaigns/${campaign.id}/characters/new`} className="button">
-          Create a character
-        </Link>
-      </div>
-    </div>
+    <Spread
+      left={
+        <div className="empty-state">
+          <h1 className="title small">No character yet</h1>
+          <p className="muted">Build one in six steps. The sheet works out the numbers for you.</p>
+          <Link to={`/campaigns/${campaign.id}/characters/new`} className="button">
+            Create a character
+          </Link>
+        </div>
+      }
+      right={
+        <>
+          <h2>Bring a character you already have</h2>
+          {mine.loading && <Loading />}
+          <ErrorNote error={mine.error || error} />
+          {mine.data && !free.length && (
+            <p className="muted">All your characters are already in campaigns. Make a new one on the left.</p>
+          )}
+          <ul className="member-list">
+            {free.map((c) => (
+              <li key={c.id}>
+                <span>
+                  <strong>{c.name}</strong>{' '}
+                  <span className="muted">{c.race} {c.classes.map((k) => `${k.name} ${k.levels}`).join(' / ')}</span>
+                </span>
+                <button type="button" className="button small" onClick={() => bring(c.id)}>
+                  Bring in
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      }
+    />
   );
 }

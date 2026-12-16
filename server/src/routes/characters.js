@@ -1,12 +1,35 @@
 import { Router } from 'express';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { query, transaction } from '../db/index.js';
-import { requireUser, requireMember } from '../middleware/auth.js';
+import { requireUser, requireMember, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 import { touchEncounter } from './encounters.js';
 
 const ABILITY_COLUMNS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+/** The short version of a character that lists show. */
+const summary = (c) => ({
+  id: c.id, name: c.name, owner: c.owner, userId: c.userId, campaignId: c.campaignId,
+  race: c.sheet.race, classes: c.classes, level: c.sheet.level,
+  hp: c.sheet.hp, ac: c.sheet.ac.total, conditions: c.sheet.conditions,
+});
+
+/** Saves a new character from a creator build, at full HP, in a campaign or in none. Returns its id. */
+async function createCharacter(req, campaignId) {
+  const { sheet, input } = await validateBuild({ query }, req.body);
+  return transaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO characters (campaign_id, user_id, name, race_id, racial_bonus, alignment,
+         str, dex, con, int, wis, cha, hp_current, gestalt, choices)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+      [campaignId, req.user.id, req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
+        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt, input.choices],
+    );
+    await saveBuildParts(client, rows[0].id, input);
+    return rows[0].id;
+  });
+}
 
 // Routes under /api/campaigns/:campaignId/characters
 export const campaignCharacters = Router({ mergeParams: true });
@@ -15,44 +38,51 @@ campaignCharacters.use(requireUser, requireMember);
 // GET -> every character in the campaign, with the numbers the party list shows
 campaignCharacters.get('/', wrap(async (req, res) => {
   const { rows } = await query('SELECT id FROM characters WHERE campaign_id = $1 ORDER BY id', [req.campaignId]);
-  const party = await Promise.all(rows.map(async ({ id }) => {
-    const c = await loadCharacter({ query }, id);
-    return {
-      id: c.id, name: c.name, owner: c.owner, userId: c.userId,
-      race: c.sheet.race, classes: c.classes, level: c.sheet.level,
-      hp: c.sheet.hp, ac: c.sheet.ac.total, conditions: c.sheet.conditions,
-    };
-  }));
+  const party = await Promise.all(rows.map(async ({ id }) => summary(await loadCharacter({ query }, id))));
   res.json({ characters: party });
 }));
 
 // POST { name, alignment, raceId, racialBonus, abilities, gestalt, classes, skills, feats, items }
 // Creates a character from a creator build, starting at full HP. The server checks the build again first.
 campaignCharacters.post('/', wrap(async (req, res) => {
-  const { sheet, input } = await validateBuild({ query }, req.body);
-  const id = await transaction(async (client) => {
-    const { rows } = await client.query(
-      `INSERT INTO characters (campaign_id, user_id, name, race_id, racial_bonus, alignment,
-         str, dex, con, int, wis, cha, hp_current, gestalt, choices)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
-      [req.campaignId, req.user.id, req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
-        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt, input.choices],
-    );
-    await saveBuildParts(client, rows[0].id, input);
-    return rows[0].id;
-  });
+  const id = await createCharacter(req, req.campaignId);
   const character = await loadCharacter({ query }, id);
   res.status(201).json({ character: { ...character, canEdit: true, viewerRole: req.role } });
 }));
 
-// Routes under /api/characters/:id
+// Routes under /api/characters
 export const characters = Router();
 characters.use(requireUser);
 
-/** Loads a character and checks who can see it. Anyone in the campaign can view it; only its owner and the GM can change it. */
+// GET  ->  all my characters, in a campaign or not
+characters.get('/', wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT ch.id, c.name AS campaign_name FROM characters ch
+     LEFT JOIN campaigns c ON c.id = ch.campaign_id
+     WHERE ch.user_id = $1 ORDER BY ch.id`, [req.user.id]);
+  const mine = await Promise.all(rows.map(async (r) => ({
+    ...summary(await loadCharacter({ query }, r.id)), campaignName: r.campaign_name,
+  })));
+  res.json({ characters: mine });
+}));
+
+// POST { a build, as for a campaign }  ->  a character that isn't in a campaign yet (player accounts only)
+characters.post('/', requireAccount('player'), wrap(async (req, res) => {
+  const id = await createCharacter(req, null);
+  res.status(201).json({ character: { ...(await loadCharacter({ query }, id)), canEdit: true, viewerRole: null } });
+}));
+
+/**
+ * Loads a character and checks who can see it. Anyone in its campaign can view it; only its owner and the GM can change it.
+ * A character that isn't in a campaign is only seen by its owner.
+ */
 async function loadForUser(req, { write = false } = {}) {
   const c = await loadCharacter({ query }, idParam(req.params.id));
   if (!c) throw new HttpError(404, 'Character not found');
+  if (c.campaignId === null) {
+    if (c.userId !== req.user.id) throw new HttpError(404, 'Character not found');
+    return { ...c, canEdit: true, viewerRole: null };
+  }
   const { rows } = await query(
     'SELECT role FROM campaign_members WHERE campaign_id = $1 AND user_id = $2', [c.campaignId, req.user.id]);
   const role = rows[0]?.role;
@@ -154,6 +184,27 @@ characters.put('/:id', wrap(async (req, res) => {
       `UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3
        WHERE character_id = $4 RETURNING encounter_id`,
       [sheet.hp.max - damage, sheet.hp.max, sheet.ac.total, c.id]);
+    for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
+  });
+  res.json({ character: await loadForUser(req) });
+}));
+
+// PATCH /api/characters/:id/campaign { campaignId }  ->  moves my character into a campaign I play in, or out with null
+characters.patch('/:id/campaign', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  if (c.userId !== req.user.id) throw new HttpError(403, 'Only the character’s player can move it');
+  const target = req.body.campaignId === null ? null : idParam(req.body.campaignId);
+  if (target === c.campaignId) return res.json({ character: c });
+  if (target !== null) {
+    const { rows } = await query(
+      "SELECT 1 FROM campaign_members WHERE campaign_id = $1 AND user_id = $2 AND role = 'player'", [target, req.user.id]);
+    if (!rows[0]) throw new HttpError(404, 'Campaign not found');
+  }
+  await transaction(async (client) => {
+    // Leaving a campaign takes the character out of its fights too.
+    const { rows } = await client.query(
+      'DELETE FROM combatants WHERE character_id = $1 RETURNING encounter_id', [c.id]);
+    await client.query('UPDATE characters SET campaign_id = $1, updated_at = now() WHERE id = $2', [target, c.id]);
     for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
   });
   res.json({ character: await loadForUser(req) });

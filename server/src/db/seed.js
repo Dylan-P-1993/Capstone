@@ -47,12 +47,12 @@ export async function seed(client, log = console.log) {
 
     const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
     const users = {};
-    for (const [username, email] of [
-      ['gm_demo', 'gm@example.com'],
-      ['aria', 'aria@example.com'],
-      ['corwin', 'corwin@example.com'],
+    for (const [username, email, account_type] of [
+      ['gm_demo', 'gm@example.com', 'gm'],
+      ['aria', 'aria@example.com', 'player'],
+      ['corwin', 'corwin@example.com', 'player'],
     ]) {
-      users[username] = await insert(client, 'users', { username, email, password_hash: passwordHash });
+      users[username] = await insert(client, 'users', { username, email, account_type, password_hash: passwordHash });
     }
 
     const campaign = await insert(client, 'campaigns', {
@@ -117,12 +117,28 @@ export async function seed(client, log = console.log) {
       campaign_id: campaign.id, user_id: users.aria.id, title: 'Leads',
       body: 'Ask the harbormaster about the ship that sank with the crown.',
     });
+    // A personal note that isn't part of any campaign.
+    await insert(client, 'notes', {
+      user_id: users.aria.id, title: 'Character ideas',
+      body: 'A half-orc cleric who used to be a smuggler.',
+    });
 
     // A fight the GM has set up but not started.
-    const encounter = await insert(client, 'encounters', { campaign_id: campaign.id, name: 'Coast road ambush' });
+    const encounter = await insert(client, 'encounters', {
+      campaign_id: campaign.id, gm_id: users.gm_demo.id, name: 'Coast road ambush',
+    });
     for (const [name, initiative] of [['Goblin 1', 17], ['Goblin 2', 9]]) {
       await insert(client, 'combatants', {
         encounter_id: encounter.id, monster_id: id('monsters/goblin'), name, initiative,
+        hp_current: 6, hp_max: 6, armor_class: 16,
+      });
+    }
+
+    // A fight the GM is preparing ahead of time, not yet in any campaign.
+    const prepared = await insert(client, 'encounters', { gm_id: users.gm_demo.id, name: 'Goblin warband (prepared)' });
+    for (const [name, initiative] of [['Goblin 1', 14], ['Goblin 2', 11], ['Goblin 3', 6]]) {
+      await insert(client, 'combatants', {
+        encounter_id: prepared.id, monster_id: id('monsters/goblin'), name, initiative,
         hp_current: 6, hp_max: 6, armor_class: 16,
       });
     }
@@ -132,5 +148,5 @@ export async function seed(client, log = console.log) {
     await client.query('ROLLBACK');
     throw err;
   }
-  log(`Seeded 3 demo users (password "${DEMO_PASSWORD}"), 1 campaign, 2 characters, 2 notes and 1 encounter`);
+  log(`Seeded 3 demo users (password "${DEMO_PASSWORD}"), 1 campaign, 2 characters, 3 notes and 2 encounters`);
 }
