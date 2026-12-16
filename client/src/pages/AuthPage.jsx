@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ErrorNote } from '../components/Loading.jsx';
 import { CoverLayout } from '../components/Book.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { homeFor } from '../paths.js';
 
 const SIDES = { player: 'Player', gm: 'Game Master' };
@@ -107,19 +108,16 @@ export default function AuthPage({ mode }) {
           </>
         )}
 
-        <label>
-          Password
-          <input
-            type="password"
-            value={fields.password}
-            onChange={update('password')}
-            autoComplete={isLogin ? 'current-password' : 'new-password'}
-            minLength={isLogin ? undefined : 8}
-            maxLength={72}
-            required
-          />
-          {!isLogin && <small>At least 8 characters.</small>}
-        </label>
+        <PasswordInput
+          label="Password"
+          hint={isLogin ? null : 'At least 8 characters.'}
+          value={fields.password}
+          onChange={update('password')}
+          autoComplete={isLogin ? 'current-password' : 'new-password'}
+          minLength={isLogin ? undefined : 8}
+          maxLength={72}
+          required
+        />
         {isLogin && (
           <p className="forgot">
             <Link to="/forgot-password">Forgot your password?</Link>

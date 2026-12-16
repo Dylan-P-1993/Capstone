@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { ErrorNote } from '../components/Loading.jsx';
 import { CoverLayout } from '../components/Book.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { homeFor } from '../paths.js';
 
 const cover = (
@@ -96,20 +97,17 @@ export function ResetPassword() {
         <h1 className="title small">Choose a new password</h1>
         {token ? (
           <>
-            <label>
-              New password
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={72}
-                required
-                autoFocus
-              />
-              <small>At least 8 characters. Every other device you’re logged in on will be logged out.</small>
-            </label>
+            <PasswordInput
+              label="New password"
+              hint="At least 8 characters. Every other device you’re logged in on will be logged out."
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="new-password"
+              minLength={8}
+              maxLength={72}
+              required
+              autoFocus
+            />
             <ErrorNote error={error} />
             <button className="button" disabled={busy}>{busy ? 'One moment…' : 'Save new password'}</button>
           </>
