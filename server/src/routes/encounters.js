@@ -7,8 +7,8 @@ import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
 
 const d20 = () => randomInt(1, 21);
-// Turn order: highest initiative first, and whoever was added first wins a tie.
-const ORDER = 'ORDER BY c.initiative DESC, c.id';
+// Turn order: highest initiative first, and whoever was added first wins a tie. Anyone not rolled yet goes last.
+const ORDER = 'ORDER BY c.initiative DESC NULLS LAST, c.id';
 
 /** Marks the fight as changed, so players polling for it know to load it again. */
 export const touchEncounter = (db, encounterId) =>
@@ -112,6 +112,39 @@ function wholeNumber(value, name, min, max) {
   return n;
 }
 
+/** A character's row in a fight, with their HP and AC from their sheet. */
+const characterRow = (ch, initiative) => ({
+  monster_id: null, character_id: ch.id, name: ch.name.slice(0, 100), initiative,
+  hp_current: ch.sheet.hp.current, hp_max: ch.sheet.hp.max, armor_class: ch.sheet.ac.total, hp_hidden: false,
+});
+
+/** Adds rows to a fight in one go. */
+const insertCombatants = (db, encounterId, rows) =>
+  db.query(
+    `INSERT INTO combatants (encounter_id, character_id, monster_id, name, initiative, hp_current, hp_max, armor_class, hp_hidden)
+     SELECT $1, x.character_id, x.monster_id, x.name, x.initiative, x.hp_current, x.hp_max, x.armor_class, x.hp_hidden
+     FROM json_to_recordset($2::json) AS x(character_id INT, monster_id TEXT, name TEXT, initiative INT,
+       hp_current INT, hp_max INT, armor_class INT, hp_hidden BOOLEAN)`,
+    [encounterId, JSON.stringify(rows)]);
+
+/** The campaign's characters who aren't in this fight yet, loaded with their sheets. */
+async function missingParty(db, campaignId, encounterId) {
+  const { rows } = await db.query(
+    `SELECT id FROM characters WHERE campaign_id = $1
+       AND id NOT IN (SELECT character_id FROM combatants WHERE encounter_id = $2 AND character_id IS NOT NULL)
+     ORDER BY id`, [campaignId, encounterId]);
+  const party = [];
+  for (const { id } of rows) party.push(await loadCharacter(db, id));
+  return party.filter(Boolean);
+}
+
+/** Puts the whole party into a fight, without initiative until the GM rolls it. */
+async function addParty(db, campaignId, encounterId) {
+  const party = await missingParty(db, campaignId, encounterId);
+  if (party.length) await insertCombatants(db, encounterId, party.map((ch) => characterRow(ch, null)));
+  return party.length;
+}
+
 // Routes under /api/campaigns/:campaignId/encounters
 export const campaignEncounters = Router({ mergeParams: true });
 campaignEncounters.use(requireUser, requireMember);
@@ -139,12 +172,16 @@ campaignEncounters.get('/', requireGM, wrap(async (req, res) => {
   res.json({ encounters: rows });
 }));
 
-// POST { name }  ->  creates a draft encounter
+// POST { name }  ->  creates a draft encounter with the whole party already in it
 campaignEncounters.post('/', requireGM, wrap(async (req, res) => {
-  const { rows } = await query(
-    'INSERT INTO encounters (campaign_id, gm_id, name) VALUES ($1, $2, $3) RETURNING id',
-    [req.campaignId, req.user.id, requireText(req.body.name, 'Encounter name', 100)]);
-  await reply(res, rows[0].id, true, 201);
+  const name = requireText(req.body.name, 'Encounter name', 100);
+  const id = await transaction(async (client) => {
+    const { rows } = await client.query(
+      'INSERT INTO encounters (campaign_id, gm_id, name) VALUES ($1, $2, $3) RETURNING id', [req.campaignId, req.user.id, name]);
+    await addParty(client, req.campaignId, rows[0].id);
+    return rows[0].id;
+  });
+  await reply(res, id, true, 201);
 }));
 
 // Routes under /api/encounters
@@ -203,16 +240,26 @@ encounters.patch('/:id', wrap(async (req, res) => {
         `DELETE FROM combatants WHERE encounter_id = $1 AND character_id IS NOT NULL
            AND character_id NOT IN (SELECT id FROM characters WHERE campaign_id IS NOT DISTINCT FROM $2)`,
         [enc.id, campaignId]);
+      // The new campaign's party joins the fight.
+      if (campaignId !== null) await addParty(client, campaignId, enc.id);
     }
     if (name !== undefined) {
       await client.query('UPDATE encounters SET name = $1 WHERE id = $2', [requireText(name, 'Encounter name', 100), enc.id]);
     }
     if (status === 'active') {
+      // Everyone needs an initiative, including any party members who just joined by moving the fight.
+      const { rows: unrolled } = await client.query(
+        'SELECT 1 FROM combatants WHERE encounter_id = $1 AND initiative IS NULL LIMIT 1', [enc.id]);
+      if (unrolled[0]) throw new HttpError(400, 'Roll initiative before starting the fight');
       await client.query(
         "UPDATE encounters SET status = 'active', round = 1, current_combatant_id = $1 WHERE id = $2",
         [enc.combatants[0].id, enc.id]);
     } else if (status !== undefined) {
       await client.query('UPDATE encounters SET status = $1, current_combatant_id = NULL WHERE id = $2', [status, enc.id]);
+      // Running it again starts with fresh initiative.
+      if (status === 'draft') {
+        await client.query('UPDATE combatants SET initiative = NULL WHERE encounter_id = $1', [enc.id]);
+      }
       // Conditions don't outlast the fight.
       if (status === 'ended') {
         await client.query(
@@ -239,12 +286,15 @@ encounters.delete('/:id', wrap(async (req, res) => {
 
 // POST { monsterId, count? } adds monsters, numbered Goblin 1, Goblin 2...
 // POST { characterId } adds one character, and { party: true } adds every character not already in.
-// Initiative is rolled (d20 + bonus) unless { initiative } is given.
+// Before the fight starts nobody has initiative until Roll initiative; once it's running, newcomers roll as they join.
 encounters.post('/:id/combatants', wrap(async (req, res) => {
   const { enc } = await encounterFor(req, { gm: true });
   if (enc.status === 'ended') throw new HttpError(400, 'This fight has ended. Run it again to add more.');
   const given = req.body.initiative;
   const fixedInit = given === undefined || given === null || given === '' ? null : wholeNumber(given, 'Initiative', -50, 99);
+  const running = enc.status === 'active';
+  // A typed initiative wins; otherwise roll d20 + bonus only if the fight is already running.
+  const initFor = (bonus) => fixedInit ?? (running ? d20() + bonus : null);
   const rows = [];
 
   if (req.body.monsterId) {
@@ -262,46 +312,57 @@ encounters.post('/:id/combatants', wrap(async (req, res) => {
       const number = count > 1 || before > 0 ? ` ${before + i}` : '';
       rows.push({
         monster_id: found[0].id, character_id: null, name: `${found[0].name}${number}`.slice(0, 100),
-        initiative: fixedInit ?? d20() + m.init, hp_current: m.hp, hp_max: m.hp, armor_class: m.ac, hp_hidden: true,
+        initiative: initFor(m.init), hp_current: m.hp, hp_max: m.hp, armor_class: m.ac, hp_hidden: true,
       });
     }
   } else {
     if (enc.campaignId === null) throw new HttpError(400, 'Move this fight into a campaign before adding characters');
-    let ids;
+    let party;
     if (req.body.party === true) {
-      const { rows: party } = await query(
-        `SELECT id FROM characters WHERE campaign_id = $1
-           AND id NOT IN (SELECT character_id FROM combatants WHERE encounter_id = $2 AND character_id IS NOT NULL)
-         ORDER BY id`, [enc.campaignId, enc.id]);
-      ids = party.map((p) => p.id);
-      if (!ids.length) throw new HttpError(400, 'Everyone in the party is already in this fight');
+      party = await missingParty({ query }, enc.campaignId, enc.id);
+      if (!party.length) throw new HttpError(400, 'Everyone in the party is already in this fight');
     } else if (req.body.characterId !== undefined) {
-      ids = [idParam(req.body.characterId)];
+      const ch = await loadCharacter({ query }, idParam(req.body.characterId));
+      if (!ch || ch.campaignId !== enc.campaignId) throw new HttpError(404, 'That character isn’t in this campaign');
+      if (enc.combatants.some((c) => c.characterId === ch.id)) throw new HttpError(409, `${ch.name} is already in this fight`);
+      party = [ch];
     } else {
       throw new HttpError(400, 'Choose a monster or a character to add');
     }
-    for (const id of ids) {
-      const ch = await loadCharacter({ query }, id);
-      if (!ch || ch.campaignId !== enc.campaignId) throw new HttpError(404, 'That character isn’t in this campaign');
-      if (enc.combatants.some((c) => c.characterId === id)) throw new HttpError(409, `${ch.name} is already in this fight`);
-      rows.push({
-        monster_id: null, character_id: id, name: ch.name.slice(0, 100),
-        initiative: fixedInit ?? d20() + ch.sheet.initiative, hp_current: ch.sheet.hp.current,
-        hp_max: ch.sheet.hp.max, armor_class: ch.sheet.ac.total, hp_hidden: false,
-      });
-    }
+    for (const ch of party) rows.push(characterRow(ch, initFor(ch.sheet.initiative)));
+  }
+
+  await transaction(async (client) => {
+    await insertCombatants(client, enc.id, rows);
+    await touchEncounter(client, enc.id);
+  });
+  await reply(res, enc.id, true, 201);
+}));
+
+// POST  ->  rolls initiative for everyone in the fight at once: d20 + each one's bonus (GM only, before it starts)
+encounters.post('/:id/roll-initiative', wrap(async (req, res) => {
+  const { enc } = await encounterFor(req, { gm: true });
+  if (enc.status !== 'draft') throw new HttpError(400, 'Initiative is rolled before the fight starts');
+  if (!enc.combatants.length) throw new HttpError(400, 'Add someone to the fight first');
+
+  const monsterIds = [...new Set(enc.combatants.map((c) => c.monsterId).filter(Boolean))];
+  const { rows: monsters } = await query('SELECT id, data FROM rule_entries WHERE id = ANY($1)', [monsterIds]);
+  const monsterBonus = new Map(monsters.map((m) => [m.id, parseMonster(m.data).init]));
+  const rolls = [];
+  for (const c of enc.combatants) {
+    let bonus = 0;
+    if (c.monsterId) bonus = monsterBonus.get(c.monsterId) ?? 0;
+    else if (c.characterId) bonus = (await loadCharacter({ query }, c.characterId))?.sheet.initiative ?? 0;
+    rolls.push({ id: c.id, initiative: d20() + bonus });
   }
 
   await transaction(async (client) => {
     await client.query(
-      `INSERT INTO combatants (encounter_id, character_id, monster_id, name, initiative, hp_current, hp_max, armor_class, hp_hidden)
-       SELECT $1, x.character_id, x.monster_id, x.name, x.initiative, x.hp_current, x.hp_max, x.armor_class, x.hp_hidden
-       FROM json_to_recordset($2::json) AS x(character_id INT, monster_id TEXT, name TEXT, initiative INT,
-         hp_current INT, hp_max INT, armor_class INT, hp_hidden BOOLEAN)`,
-      [enc.id, JSON.stringify(rows)]);
+      `UPDATE combatants c SET initiative = x.initiative
+       FROM json_to_recordset($1::json) AS x(id INT, initiative INT) WHERE c.id = x.id`, [JSON.stringify(rolls)]);
     await touchEncounter(client, enc.id);
   });
-  await reply(res, enc.id, true, 201);
+  await reply(res, enc.id, true);
 }));
 
 // POST { expectCurrent? }  ->  ends the current turn
