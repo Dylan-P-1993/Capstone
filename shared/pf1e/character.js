@@ -5,6 +5,7 @@ import { sumConditions } from './conditions.js';
 import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
 import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
+import { mythicBoosts, mythicSheet } from './mythic.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -163,6 +164,7 @@ function spellcasting(classes, m, scores) {
  * @param {Array}  [c.items]         [{ name, category, armorBonus, maxDex, armorCheck, enhancement,
  *                                      damageDice (Medium size), crit, attackAbility, ranged, twoHanded, equipped }]
  * @param {string[]} [c.conditions]  active condition names (see conditions.js)
+ * @param {number} [c.mythicPowerUsed] uses of mythic power spent today (choices.mythic holds the mythic build)
  */
 export function computeCharacter(c) {
   const race = c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 };
@@ -192,11 +194,13 @@ export function computeCharacter(c) {
 
   // Ability scores: base, then race, then conditions such as fatigued.
   const racial = applyRace(race, c.abilities, c.racialBonus);
+  // Mythic tiers add +2 to a chosen ability at every even tier.
+  const boosts = mythicBoosts(choices.mythic);
   if (race.chooseBonus && !c.racialBonus) warnings.push(`${race.name}: choose an ability for the +2 racial bonus.`);
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
-    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + (cond[ab] || 0));
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (cond[ab] || 0));
     abilities[ab] = { base: c.abilities[ab], score, mod: mod(score) };
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
@@ -214,15 +218,19 @@ export function computeCharacter(c) {
   const favoredLevels = (bonus) => sum(favored.filter((f) => f.bonus === bonus)
     .map((f) => sum(classes.filter((k) => k.id === f.classId).map((k) => k.levels))));
 
-  // Feat slots: one at 1st level and every odd level, plus human and class bonus feats.
-  const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats');
+  // Mythic tiers: path HP, mythic feats, initiative and mythic power (see mythic.js).
+  const mythic = mythicSheet(choices.mythic, { conScore: scores.con });
+  if (mythic) mythic.powerUsed = Math.min(mythic.powerMax, Math.max(0, c.mythicPowerUsed || 0));
+
+  // Feat slots: one at 1st level and every odd level, plus human, class and mythic bonus feats.
+  const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0);
   if (feats.length > featSlots) warnings.push(`${feats.length} feats chosen, but only ${featSlots} available.`);
 
   // Hit points: max die at 1st level, average (rounded up) after that, plus Con, Toughness and favored class.
   const hitDice = perLevel('hitDice');
   const dieHp = hitDice.reduce((s, d, i) => s + (i === 0 ? d : d / 2 + 1), 0);
   const toughness = hasFeat('toughness') ? Math.max(3, level) : 0;
-  const hpMax = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp'));
+  const hpMax = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0);
 
   // Armor and shield. Fighter armor training lowers the armor's check penalty and raises its max Dex.
   const worn = (c.items || []).filter((i) => i.equipped !== false);
@@ -259,7 +267,7 @@ export function computeCharacter(c) {
     reflex: best('reflex') + m.dex + featSave('reflex') + (raceSaves.reflex || 0) + grace + cond.saves,
     will: best('will') + m.wis + featSave('will') + (raceSaves.will || 0) + grace + cond.saves,
   };
-  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative;
+  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + (mythic?.initiativeBonus || 0);
 
   // Combat maneuvers. Monks use their monk level for CMB, and Agile Maneuvers uses Dex if it's better.
   const monkBab = features.monkLevels ? babFor('3/4', features.monkLevels) : 0;
@@ -388,6 +396,8 @@ export function computeCharacter(c) {
   for (const [target, text] of race.situational || []) note(target, fill(text), race.name);
   for (const f of feats) if (f.info?.note) note(f.info.note[0], fill(f.info.note[1], f.choice), 'Feat');
   for (const [target, text, source] of features.notes) note(target, text, source);
+  if (mythic) note('other', `Surge: spend one use of mythic power to add ${mythic.surge} to any d20 roll you just made`, 'Mythic');
+  if (mythic?.tier >= 5) note('saves', 'Mythic Saving Throws: a successful save against a non-mythic effect means no effect at all', 'Mythic');
 
   const spellResistance = race.spellResistance ? race.spellResistance + level : null;
 
@@ -411,6 +421,7 @@ export function computeCharacter(c) {
     skillRanks: { available: ranksAvailable, spent: ranksSpent },
     featSlots: { available: featSlots, chosen: feats.length },
     spells: spellcasting(classes, m, scores),
+    mythic,
     defenses: { spellResistance, resist: race.resist || null },
     situational,
     conditions,

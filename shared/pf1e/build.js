@@ -4,6 +4,7 @@ import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js'
 import { RACES } from './races.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPONS, WEAPON_GROUP_NAMES } from './equipment.js';
+import { cleanMythic, mythicProblems } from './mythic.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -164,6 +165,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
       raceSkills,
       raceSkillFocus: race.skillFocusChoice ? choices.raceSkillFocus || null : null,
       weaponTraining: groups,
+      // Mythic picks still being made show in the preview; their problems are added below.
+      mythic: cleanMythic(choices.mythic, totalLevels(classes, 1)),
     },
     items,
   };
@@ -183,6 +186,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
     problems.push(`${race.skillChoices.label}: pick ${race.skillChoices.count === 1 ? 'a skill' : `${race.skillChoices.count} skills`}.`);
   }
   if (race.skillFocusChoice && !choices.raceSkillFocus) problems.push(`${race.name}: pick a skill for your bonus Skill Focus.`);
+  // Mythic: tiers gained at chosen levels, a path, and the picks each tier gives (see mythic.js).
+  problems.push(...mythicProblems(choices.mythic, sheet.level));
   return { problems, sheet, input };
 }
 
