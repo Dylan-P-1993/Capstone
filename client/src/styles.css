@@ -239,6 +239,35 @@ input:focus, select:focus, textarea:focus {
   border: 1px solid var(--rubric); border-radius: 999px; color: var(--rubric); background: rgba(142, 43, 30, 0.06);
 }
 .sheet-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+/* Level, XP and the Level up button sit in the sheet's top corner, above the lock. */
+.sheet-corner { display: grid; justify-items: end; gap: 0.5rem; max-width: 15rem; }
+.level-corner { display: grid; justify-items: end; gap: 0.35rem; text-align: right; }
+.xp-total { font-family: var(--display); font-size: 1.1rem; }
+.xp-bar { display: block; width: 12rem; height: 6px; margin-top: 0.2rem; border-radius: 3px; background: rgba(43, 29, 20, 0.15); overflow: hidden; }
+.xp-bar span { display: block; height: 100%; background: var(--gold); }
+.level-up-link { box-shadow: 0 0 0 3px var(--gold-light), 0 2px 0 #5e1b12; }
+.level-reason { margin: 0; }
+/* The Level up page. */
+.level-up fieldset { margin-top: 1rem; }
+.level-up .new-class { margin-top: 0.6rem; display: flex; }
+.level-up .new-class select { flex: 1; }
+.level-choice { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.tier-now { margin-top: 1rem; }
+.level-gains h3 { margin: 1rem 0 0.25rem; font-size: 1.15rem; }
+.gain-classes { list-style: none; margin: 0; padding: 0; }
+.feature-list { margin: 0.25rem 0; padding-left: 1.2rem; }
+.gain-table { margin: 0.75rem 0; }
+.gain-table th { text-align: left; font-weight: normal; font-family: var(--caps); color: var(--ink-soft); }
+.level-up-button { width: 100%; margin-top: 0.75rem; }
+/* The GM's leveling controls on the party page. */
+.leveling-box { margin-top: 1.25rem; padding: 1rem 1.1rem; border: 1px dashed var(--rule-dark); border-radius: var(--radius); display: grid; gap: 0.75rem; }
+.leveling-box h2 { margin: 0; }
+.leveling-box .method-toggle { display: flex; flex-wrap: wrap; gap: 1rem; }
+.leveling-box .note { margin: 0; }
+.char-xp { font-size: 0.95rem; }
+.ready-badge { font-family: var(--caps); font-size: 0.8rem; padding: 0 0.45em; border-radius: 999px; color: var(--parchment-light); background: var(--green); }
+.award-row { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.25rem; }
+.award-row input { width: 6.5rem; padding: 0.2rem 0.4rem; }
 .sheet-name { font-size: 2.2rem; margin: 0; }
 .lock {
   cursor: pointer; font-family: var(--caps); padding: 0.35rem 0.8rem; border-radius: 999px;

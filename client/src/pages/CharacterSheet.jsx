@@ -5,6 +5,7 @@ import { Spread } from '../components/Book.jsx';
 import { characterPath } from '../paths.js';
 import { api, saveCharacterRulesAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { usePoll } from '../hooks/usePoll.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import DiceTray from '../components/DiceTray.jsx';
@@ -150,6 +151,8 @@ export default function CharacterSheet() {
             {s.mythic && ` · ${s.mythic.pathName} tier ${s.mythic.tier}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
           </p>
         </div>
+        <div className="sheet-corner">
+          <LevelCorner ch={ch} />
         {ch.canEdit && (
           <button
             type="button"
@@ -161,6 +164,7 @@ export default function CharacterSheet() {
             {ch.statsLocked ? '🔒 Stats locked' : '🔓 Editing stats'}
           </button>
         )}
+        </div>
       </header>
       {ch.canEdit && !ch.statsLocked && (
         <div className="unlocked-bar small">
@@ -419,6 +423,36 @@ function CampaignPlace({ character, onMoved }) {
   );
 }
 
+
+/**
+ * The top corner of the sheet: XP toward the next level in an XP game, and the Level up button when leveling is allowed.
+ * Checked every few seconds, so XP and levels the GM hands out show up without reloading.
+ */
+function LevelCorner({ ch }) {
+  const live = usePoll(`/characters/${ch.id}/progress`, 5000);
+  const p = live.data?.progress || ch.progress;
+  if (!p) return null;
+  const span = p.xpGame && p.nextXp ? p.nextXp - p.levelXp : 0;
+  const pct = span ? Math.min(100, Math.max(0, ((p.xp - p.levelXp) / span) * 100)) : 100;
+  return (
+    <div className="level-corner">
+      {p.xpGame && (
+        <div className="xp" aria-live="polite">
+          <span className="xp-total">{p.xp.toLocaleString('en-US')} XP</span>
+          {p.nextXp && <span className="muted small"> / {p.nextXp.toLocaleString('en-US')} for level {p.level + 1}</span>}
+          <span className="xp-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+        </div>
+      )}
+      {ch.canEdit && (p.canLevelUp ? (
+        <Link to={`${characterPath(ch)}/level-up`} className="button level-up-link">
+          Level up{p.levelsReady > 0 ? ' (from your GM)' : ''}
+        </Link>
+      ) : (
+        ch.campaignId && <p className="small muted level-reason">{p.reason}</p>
+      ))}
+    </div>
+  );
+}
 
 /** The mythic block: path and tier, a mythic power tracker, and what each tier gives. */
 function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {

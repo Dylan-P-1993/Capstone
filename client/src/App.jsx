@@ -15,6 +15,7 @@ import RulesSearch from './pages/RulesSearch.jsx';
 import RuleEntry from './pages/RuleEntry.jsx';
 import CharacterSheet, { CharacterRedirect } from './pages/CharacterSheet.jsx';
 import CharacterCreator from './pages/CharacterCreator.jsx';
+import LevelUp from './pages/LevelUp.jsx';
 import EncountersPage from './pages/EncountersPage.jsx';
 import PreparedEncounters from './pages/PreparedEncounters.jsx';
 import BestiaryPage from './pages/BestiaryPage.jsx';
@@ -56,6 +57,7 @@ export default function App() {
               <Route path="characters/new" element={<CharacterCreator />} />
               <Route path="characters/:characterId" element={<CharacterSheet />} />
               <Route path="characters/:characterId/edit" element={<CharacterCreator />} />
+              <Route path="characters/:characterId/level-up" element={<LevelUp />} />
               <Route path="campaigns" element={<Campaigns />} />
               <Route path="notes" element={<NotesPage />} />
               <Route path="dice" element={<DicePage />} />
@@ -80,6 +82,7 @@ export default function App() {
               <Route path="characters/new" element={<CharacterCreator />} />
               <Route path="characters/:characterId" element={<CharacterSheet />} />
               <Route path="characters/:characterId/edit" element={<CharacterCreator />} />
+              <Route path="characters/:characterId/level-up" element={<LevelUp />} />
               <Route path="combat" element={<EncountersPage />} />
               <Route path="bestiary" element={<BestiaryPage />} />
               <Route path="notes" element={<NotesPage />} />

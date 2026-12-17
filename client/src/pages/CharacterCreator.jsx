@@ -43,7 +43,7 @@ const EMPTY_BUILD = {
 };
 
 /** Turns a saved character back into a build the creator can edit. */
-function buildFromCharacter(ch) {
+export function buildFromCharacter(ch) {
   const outsidePointBuy = pointsSpent(ch.abilities) === null;
   return {
     ...EMPTY_BUILD,
@@ -78,7 +78,7 @@ function mythicForServer(b) {
 }
 
 /** Only the parts of the build the server wants. */
-const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
+export const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
   ...b,
   choices: { ...b.choices, raceSkillFocus: b.choices.raceSkillFocus || null, mythic: mythicForServer(b) },
   racialBonus: b.racialBonus || null,
