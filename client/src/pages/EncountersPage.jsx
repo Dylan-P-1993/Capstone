@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -7,6 +7,7 @@ import { usePoll } from '../hooks/usePoll.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
 import Tracker from '../combat/Tracker.jsx';
+import MonsterShelf, { MONSTER_DRAG, droppedMonster } from '../combat/MonsterShelf.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
 
 export const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
@@ -110,6 +111,7 @@ function EncounterManager({ campaignId }) {
   const runningId = live.data?.encounter?.id ?? null;
   const encounters = list.data?.encounters || [];
   const firstId = encounters[0]?.id ?? null;
+  const builder = useBuilder(encounters, selectedId);
 
   // Open the running fight first, or else the newest one.
   useEffect(() => {
@@ -132,6 +134,7 @@ function EncounterManager({ campaignId }) {
             createPath={`/campaigns/${campaignId}/encounters`}
             empty="Plan an encounter ahead of time, then start it when the fight begins."
           />
+          <MonsterShelf {...builder.shelf} bestiaryPath={`/campaigns/${campaignId}/bestiary`} />
         </>
       }
       right={
@@ -141,6 +144,7 @@ function EncounterManager({ campaignId }) {
             id={selectedId}
             me={user}
             live={selectedId === runningId ? live : null}
+            {...builder.detail}
             onListChange={() => {
               list.reload();
               live.refresh();
@@ -157,6 +161,24 @@ function EncounterManager({ campaignId }) {
       }
     />
   );
+}
+
+/**
+ * Joins the monster list on the left page to the open fight on the right page:
+ * Add buttons go through the fight, and the fight lights up while a monster is dragged.
+ */
+export function useBuilder(encounters, selectedId) {
+  const adder = useRef(null);
+  const [dragging, setDragging] = useState(false);
+  const open = encounters.find((e) => e.id === selectedId);
+  return {
+    shelf: {
+      onAdd: (monster) => adder.current?.(monster),
+      onDragChange: setDragging,
+      disabled: !open || open.status === 'ended',
+    },
+    detail: { adder, dragging },
+  };
 }
 
 /** A form to make a new encounter, and the list of encounters to choose from. */
@@ -228,11 +250,13 @@ export function EncounterList({ list, encounters, selectedId, onSelect, createPa
  * One encounter: its controls, a form to add combatants, and the initiative order.
  * A prepared encounter (not in a campaign yet) can be moved into one of the GM's campaigns to run it.
  */
-export function EncounterDetail({ id, me, live, onListChange, onDeleted }) {
+export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, dragging }) {
   // The running fight comes from the 3-second check; any other encounter is loaded once.
   const own = useApi(live ? null : `/encounters/${id}`);
   const encounter = live ? live.data?.encounter : own.data?.encounter;
   const [error, setError] = useState(null);
+  const [note, setNote] = useState(null);
+  const [over, setOver] = useState(0);
 
   const show = (res) => {
     if (live && res.encounter.status === 'active') live.accept(res);
@@ -242,18 +266,54 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted }) {
 
   const run = async (action, { listChanged = false } = {}) => {
     setError(null);
+    setNote(null);
     try {
       const res = await action();
       if (res?.encounter) show(res);
       if (listChanged) onListChange();
+      return true;
     } catch (err) {
       setError(err);
+      return false;
     }
   };
+
+  const addMonster = async ({ id: monsterId, name, count }) => {
+    const added = await run(() => api(`/encounters/${id}/combatants`, { method: 'POST', body: { monsterId, count } }),
+      { listChanged: true });
+    if (added) setNote(`Added ${count > 1 ? `${count} × ` : ''}${name}.`);
+  };
+  // The monster list's Add buttons add to whichever fight is open.
+  useEffect(() => {
+    if (!adder) return undefined;
+    adder.current = addMonster;
+    return () => {
+      adder.current = null;
+    };
+  });
 
   if (!encounter) return own.error ? <ErrorNote error={own.error} /> : <Loading />;
 
   const prepared = encounter.campaignId === null;
+  const canDrop = encounter.status !== 'ended';
+  // Only monsters from the list can be dropped here.
+  const dropProps = canDrop && {
+    onDragOver: (e) => {
+      if (!e.dataTransfer.types.includes(MONSTER_DRAG)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    },
+    // Counts enters and leaves, since moving over a row inside the fight fires both.
+    onDragEnter: (e) => e.dataTransfer.types.includes(MONSTER_DRAG) && setOver((n) => n + 1),
+    onDragLeave: (e) => e.dataTransfer.types.includes(MONSTER_DRAG) && setOver((n) => Math.max(0, n - 1)),
+    onDrop: (e) => {
+      setOver(0);
+      const monster = droppedMonster(e);
+      if (!monster) return;
+      e.preventDefault();
+      addMonster(monster);
+    },
+  };
   const setStatus = (status) =>
     run(() => api(`/encounters/${id}`, { method: 'PATCH', body: { status } }), { listChanged: true });
   const remove = () => {
@@ -288,7 +348,11 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted }) {
       <ErrorNote error={error} />
       {prepared && <RunInCampaign encounter={encounter} run={run} />}
       {encounter.status !== 'ended' && <AddCombatants encounter={encounter} run={run} />}
-      <Tracker encounter={encounter} isGM me={me} onChange={show} onRefresh={refresh} />
+      <div className={`fight-drop ${dragging && canDrop ? 'dragging' : ''} ${over ? 'over' : ''}`} {...dropProps}>
+        {dragging && canDrop && <p className="drop-hint" aria-hidden="true">Drop here to add to {encounter.name}</p>}
+        {note && <p className="small added-note" role="status">{note}</p>}
+        <Tracker encounter={encounter} isGM me={me} onChange={show} onRefresh={refresh} />
+      </div>
     </div>
   );
 }
@@ -334,31 +398,17 @@ function RunInCampaign({ encounter, run }) {
   );
 }
 
-/** Adds the party, one character, or monsters found by searching the bestiary. Characters need a campaign. */
+/** Adds the party or one character. Characters need a campaign; monsters come from the list on the left page. */
 function AddCombatants({ encounter, run }) {
   const campaignId = encounter.campaignId;
-  const [search, setSearch] = useState('');
-  const [term, setTerm] = useState('');
-  const [count, setCount] = useState(1);
   const [characterId, setCharacterId] = useState('');
   const party = useApi(campaignId ? `/campaigns/${campaignId}/characters` : null);
-  const results = useApi(term ? `/rules/search?${new URLSearchParams({ kind: 'creature', q: term, limit: 8 })}` : null);
-
-  // Wait until typing pauses before searching.
-  useEffect(() => {
-    const t = setTimeout(() => setTerm(search.trim()), 250);
-    return () => clearTimeout(t);
-  }, [search]);
 
   const inFight = new Set(encounter.combatants.map((c) => c.characterId).filter(Boolean));
   const available = (party.data?.characters || []).filter((c) => !inFight.has(c.id));
   const add = (body) =>
     run(() => api(`/encounters/${encounter.id}/combatants`, { method: 'POST', body }), { listChanged: true });
 
-  const addMonster = (monsterId) => {
-    add({ monsterId, count: Math.min(20, Math.max(1, Number.parseInt(count, 10) || 1)) });
-    setSearch('');
-  };
 
   return (
     <div className="add-combatants">
@@ -399,47 +449,8 @@ function AddCombatants({ encounter, run }) {
         <p className="muted small">The party joins once you move this fight into a campaign.</p>
       )}
 
-      <div className="edit-row">
-        <label className="inline-label grow">
-          Add monsters
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="e.g. goblin, owlbear"
-          />
-        </label>
-        <label className="inline-label">
-          How many
-          <input
-            type="number"
-            min="1"
-            max="20"
-            className="score-input"
-            value={count}
-            onChange={(e) => setCount(e.target.value)}
-          />
-        </label>
-      </div>
-      {term && search.trim() && (
-        <ul className="monster-results" aria-label="Bestiary results">
-          {results.loading && <li><Loading label="Searching…" /></li>}
-          {results.data?.results.map((r) => (
-            <li key={r.id}>
-              <span>
-                <strong>{r.name}</strong> <span className="muted small">{r.source_book}</span>
-              </span>
-              <button type="button" className="button small" onClick={() => addMonster(r.id)}>
-                Add {Number(count) > 1 ? count : ''}
-              </button>
-            </li>
-          ))}
-          {results.data && !results.data.results.length && <li className="muted small">No creatures match.</li>}
-        </ul>
-      )}
       <p className="muted small">
-        Initiative is rolled for everyone you add. Type over any initiative to change it.{' '}
-        <Link to={campaignId ? `/campaigns/${campaignId}/bestiary` : '/gm/bestiary'}>Browse the bestiary</Link>
+        Initiative is rolled for everyone you add. Type over any initiative to change it.
       </p>
     </div>
   );

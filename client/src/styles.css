@@ -448,8 +448,37 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .push-right { margin-left: auto; }
 .add-combatants { padding: 0.75rem 1rem; margin-bottom: 1rem; border: 1px dashed var(--rule-dark); border-radius: var(--radius); }
 .add-combatants p { margin: 0.5rem 0 0; }
-.monster-results { list-style: none; margin: 0.25rem 0; padding: 0; max-height: 320px; overflow-y: auto; }
-.monster-results li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
+
+/* The monster list on the left page, and the fight it drops into */
+.monster-shelf { margin-top: 1.5rem; padding-top: 0.75rem; border-top: 1px solid var(--rule-dark); }
+.monster-shelf h2 { margin: 0; }
+.monster-shelf > p { margin: 0.2rem 0 0.5rem; }
+.shelf-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
+.shelf-filters input[type="search"] { flex: 1 1 100%; }
+.shelf-filters select { width: auto; }
+.shelf-count { display: flex; justify-content: space-between; align-items: center; min-height: 1.6rem; margin-top: 0.4rem; }
+.shelf-list { list-style: none; margin: 0.25rem 0 0.5rem; padding: 0; max-height: 30rem; overflow-y: auto; border-top: 1px solid var(--rule); }
+.shelf-monster {
+  display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--rule);
+  background: var(--parchment-light);
+}
+.shelf-monster[draggable="true"] { cursor: grab; }
+.shelf-monster[draggable="true"]:hover { background: rgba(201, 163, 90, 0.18); }
+.shelf-monster:active { cursor: grabbing; }
+.shelf-grip { color: var(--ink-faint); font-size: 1.1rem; line-height: 1; }
+.shelf-monster:not([draggable="true"]) .shelf-grip { visibility: hidden; }
+.shelf-cr { flex: 0 0 3.6rem; font-family: var(--caps); font-size: 0.85rem; color: var(--rubric); }
+.shelf-main { flex: 1; display: grid; min-width: 0; }
+.shelf-name { font-family: var(--display); font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+.shelf-name:hover { text-decoration: underline; }
+.fight-drop { position: relative; border: 2px dashed transparent; border-radius: var(--radius); transition: border-color 0.15s, background 0.15s; }
+.fight-drop.dragging { border-color: var(--rule-dark); background: rgba(201, 163, 90, 0.08); padding: 0.5rem; min-height: 8rem; }
+.fight-drop.dragging.over { border-color: var(--green); background: rgba(86, 104, 74, 0.14); }
+.drop-hint { margin: 0 0 0.5rem; text-align: center; font-family: var(--caps); color: var(--ink-soft); }
+.fight-drop.over .drop-hint { color: var(--green); }
+.added-note { margin: 0 0 0.5rem; color: var(--green); }
+@media (prefers-reduced-motion: reduce) { .fight-drop { transition: none; } }
+@media print { .monster-shelf { display: none; } }
 
 .round-banner {
   display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.6rem 1rem; margin-bottom: 0.75rem;

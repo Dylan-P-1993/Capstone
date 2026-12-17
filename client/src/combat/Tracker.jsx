@@ -66,7 +66,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
           ))}
         </ol>
       ) : (
-        <p className="muted">Nobody in this fight yet.{isGM && encounter.status !== 'ended' && ' Add the party or some monsters above.'}</p>
+        <p className="muted">Nobody in this fight yet.{isGM && encounter.status !== 'ended' && ' Add the party above, or drag monsters here from the list.'}</p>
       )}
     </div>
   );
