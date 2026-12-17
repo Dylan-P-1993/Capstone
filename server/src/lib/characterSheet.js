@@ -73,6 +73,8 @@ export async function loadCharacter(db, id) {
     raceId: ch.race_id,
     racialBonus: ch.racial_bonus,
     statsLocked: ch.stats_locked,
+    xp: ch.xp,
+    levelsReady: ch.levels_ready,
     gestalt: ch.gestalt,
     choices: ch.choices,
     classes: input.classes.map(({ id: classId, name, levels, track }) => ({ id: classId, name, levels, track })),

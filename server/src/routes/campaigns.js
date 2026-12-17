@@ -3,6 +3,7 @@ import { query, transaction } from '../db/index.js';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { inviteCode } from '../lib/inviteCode.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
+import { MAX_LEVEL, XP_SPEEDS, xpForLevel } from '../../../shared/pf1e/advancement.js';
 
 const router = Router();
 router.use(requireUser);
@@ -88,7 +89,9 @@ router.get('/:id', requireMember, wrap(async (req, res) => {
   const { rows } = await query('SELECT * FROM campaigns WHERE id = $1', [req.campaignId]);
   const members = await query(
     `SELECT u.id, u.username, m.role, m.joined_at,
-            coalesce((SELECT json_agg(json_build_object('id', ch.id, 'name', ch.name) ORDER BY ch.id)
+            coalesce((SELECT json_agg(json_build_object('id', ch.id, 'name', ch.name, 'xp', ch.xp, 'levelsReady', ch.levels_ready,
+                        'level', (SELECT coalesce(sum(cc.levels), 0) FROM character_classes cc WHERE cc.character_id = ch.id AND cc.track = 1))
+                        ORDER BY ch.id)
                       FROM characters ch
                       WHERE ch.campaign_id = m.campaign_id AND ch.user_id = u.id), '[]') AS characters
      FROM campaign_members m
@@ -102,6 +105,63 @@ router.get('/:id', requireMember, wrap(async (req, res) => {
     campaign: { ...campaign, role: req.role, ...(req.role === 'gm' && { invite_code: code }) },
     members: members.rows,
   });
+}));
+
+// PATCH /api/campaigns/:id/leveling  { advancement?, xpSpeed?, playersLevelUp? }  ->  the campaign's leveling settings (GM only)
+// advancement is 'milestone' or 'xp'; xpSpeed is 'slow', 'medium' or 'fast' (the Core Rulebook's XP tables).
+router.patch('/:id/leveling', requireMember, requireGM, wrap(async (req, res) => {
+  const { advancement, xpSpeed, playersLevelUp } = req.body;
+  if (advancement !== undefined && !['milestone', 'xp'].includes(advancement)) throw new HttpError(400, 'Choose milestone or experience leveling');
+  if (xpSpeed !== undefined && !(xpSpeed in XP_SPEEDS)) throw new HttpError(400, 'XP speed is slow, medium or fast');
+  if (playersLevelUp !== undefined && typeof playersLevelUp !== 'boolean') throw new HttpError(400, 'playersLevelUp is true or false');
+  const { rows } = await query(
+    `UPDATE campaigns SET advancement = coalesce($1, advancement), xp_speed = coalesce($2, xp_speed),
+       players_level_up = coalesce($3, players_level_up)
+     WHERE id = $4 RETURNING advancement, xp_speed, players_level_up`,
+    [advancement ?? null, xpSpeed ?? null, playersLevelUp ?? null, req.campaignId]);
+  res.json({ leveling: rows[0] });
+}));
+
+/** The campaign's characters with their level, for handing out XP and levels. */
+async function partyOf(db, campaignId) {
+  const { rows } = await db.query(
+    `SELECT ch.id, ch.name, ch.xp, ch.levels_ready,
+            (SELECT coalesce(sum(cc.levels), 0)::int FROM character_classes cc WHERE cc.character_id = ch.id AND cc.track = 1) AS level
+     FROM characters ch WHERE ch.campaign_id = $1 ORDER BY ch.id`, [campaignId]);
+  return rows;
+}
+const partyJson = (rows) => rows.map((r) => ({ id: r.id, name: r.name, xp: r.xp, level: r.level, levelsReady: r.levels_ready }));
+
+// POST /api/campaigns/:id/xp  { amount, characterId?, split? }  ->  { characters } with their new XP (GM only)
+// With characterId, that one character gets the XP. Otherwise every character gets it, or with split: true it's divided
+// evenly between them, the way the Core Rulebook shares out an encounter's XP. A negative amount takes XP away.
+router.post('/:id/xp', requireMember, requireGM, wrap(async (req, res) => {
+  const amount = Number(req.body.amount);
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 10000000) throw new HttpError(400, 'XP must be a whole number, and not 0');
+  const party = await partyOf({ query }, req.campaignId);
+  let targets = party;
+  if (req.body.characterId !== undefined && req.body.characterId !== null) {
+    const id = idParam(req.body.characterId);
+    targets = party.filter((c) => c.id === id);
+    if (!targets.length) throw new HttpError(404, 'That character isn’t in this campaign');
+  }
+  if (!targets.length) throw new HttpError(400, 'Nobody in the party has a character yet');
+  const each = req.body.split === true && targets.length > 1 ? Math.trunc(amount / targets.length) : amount;
+  await query('UPDATE characters SET xp = greatest(xp + $1, 0) WHERE id = ANY($2)', [each, targets.map((c) => c.id)]);
+  res.json({ each, characters: partyJson(await partyOf({ query }, req.campaignId)) });
+}));
+
+// POST /api/campaigns/:id/level-up  ->  { leveled, characters } (GM only)
+// Hands every character a level to take. Each player then picks what the level gives from the Level up button.
+// In an XP game, only characters with enough XP for their next level get one.
+router.post('/:id/level-up', requireMember, requireGM, wrap(async (req, res) => {
+  const { rows } = await query('SELECT advancement, xp_speed FROM campaigns WHERE id = $1', [req.campaignId]);
+  const party = await partyOf({ query }, req.campaignId);
+  // Characters who still have a level waiting are skipped, so pressing the button twice doesn't hand out two.
+  const ready = party.filter((c) => c.levels_ready === 0 && c.level < MAX_LEVEL
+    && (rows[0].advancement !== 'xp' || c.xp >= xpForLevel(c.level + 1, rows[0].xp_speed)));
+  if (ready.length) await query('UPDATE characters SET levels_ready = levels_ready + 1 WHERE id = ANY($1)', [ready.map((c) => c.id)]);
+  res.json({ leveled: ready.map((c) => c.name), characters: partyJson(await partyOf({ query }, req.campaignId)) });
 }));
 
 // PATCH /api/campaigns/:id  { name }  ->  the renamed campaign (GM only)

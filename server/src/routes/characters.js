@@ -5,6 +5,12 @@ import { requireUser, requireMember, requireAccount } from '../middleware/auth.j
 import { loadCharacter } from '../lib/characterSheet.js';
 import { validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 import { touchEncounter } from './encounters.js';
+import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement.js';
+
+/** A campaign's leveling settings, in the shape levelUpStatus wants. */
+const levelingOf = (row) => row && ({
+  advancement: row.advancement, xpSpeed: row.xp_speed, playersLevelUp: row.players_level_up,
+});
 
 const ABILITY_COLUMNS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -79,17 +85,20 @@ characters.post('/', requireAccount('player'), wrap(async (req, res) => {
 async function loadForUser(req, { write = false } = {}) {
   const c = await loadCharacter({ query }, idParam(req.params.id));
   if (!c) throw new HttpError(404, 'Character not found');
+  const progressFor = (campaign, isGM) =>
+    levelUpStatus({ level: c.sheet.level, xp: c.xp, levelsReady: c.levelsReady, campaign, isGM });
   if (c.campaignId === null) {
     if (c.userId !== req.user.id) throw new HttpError(404, 'Character not found');
-    return { ...c, canEdit: true, viewerRole: null };
+    return { ...c, canEdit: true, viewerRole: null, progress: progressFor(null, false) };
   }
   const { rows } = await query(
-    'SELECT role FROM campaign_members WHERE campaign_id = $1 AND user_id = $2', [c.campaignId, req.user.id]);
+    `SELECT m.role, c.advancement, c.xp_speed, c.players_level_up FROM campaign_members m
+     JOIN campaigns c ON c.id = m.campaign_id WHERE m.campaign_id = $1 AND m.user_id = $2`, [c.campaignId, req.user.id]);
   const role = rows[0]?.role;
   if (!role) throw new HttpError(404, 'Character not found');
   const canEdit = c.userId === req.user.id || role === 'gm';
   if (write && !canEdit) throw new HttpError(403, 'You can only change your own characters');
-  return { ...c, canEdit, viewerRole: role };
+  return { ...c, canEdit, viewerRole: role, progress: progressFor(levelingOf(rows[0]), role === 'gm') };
 }
 
 // GET /api/characters/:id -> the full sheet
@@ -174,12 +183,27 @@ characters.patch('/:id/lock', wrap(async (req, res) => {
   res.json({ statsLocked: req.body.locked });
 }));
 
-// PUT /api/characters/:id { a whole build }  ->  saves a new build, for leveling up or retraining
-// Only while unlocked. Damage already taken carries over, so leveling up doesn't heal anyone.
-characters.put('/:id', wrap(async (req, res) => {
-  const c = await loadForUser(req, { write: true });
-  if (c.statsLocked) throw new HttpError(409, 'Unlock the sheet before changing the build');
-  const { sheet, input } = await validateBuild({ query }, req.body);
+// GET /api/characters/:id/progress  ->  { progress, version }: level, XP and whether the Level up button shows.
+// Sheets check this every few seconds, so XP the GM hands out shows up straight away.
+characters.get('/:id/progress', wrap(async (req, res) => {
+  const { rows } = await query(
+    `SELECT ch.user_id, ch.campaign_id, ch.xp, ch.levels_ready, m.role, c.advancement, c.xp_speed, c.players_level_up,
+            (SELECT coalesce(sum(levels), 0)::int FROM character_classes cc WHERE cc.character_id = ch.id AND cc.track = 1) AS level
+     FROM characters ch
+     LEFT JOIN campaigns c ON c.id = ch.campaign_id
+     LEFT JOIN campaign_members m ON m.campaign_id = ch.campaign_id AND m.user_id = $2
+     WHERE ch.id = $1`, [idParam(req.params.id), req.user.id]);
+  const r = rows[0];
+  // Same rule as loadForUser: no campaign means only the owner; otherwise any member.
+  if (!r || (r.campaign_id === null ? r.user_id !== req.user.id : !r.role)) throw new HttpError(404, 'Character not found');
+  const progress = levelUpStatus({
+    level: r.level, xp: r.xp, levelsReady: r.levels_ready, campaign: r.campaign_id === null ? null : levelingOf(r), isGM: r.role === 'gm',
+  });
+  res.json({ progress, version: JSON.stringify(progress) });
+}));
+
+/** Saves a whole build over a character. Damage already taken carries over, so a new level doesn't heal anyone. */
+async function writeBuild(c, name, alignment, sheet, input, { levelUp = false } = {}) {
   const damage = c.sheet.hp.max - c.sheet.hp.current;
   await transaction(async (client) => {
     await client.query(
@@ -187,9 +211,11 @@ characters.put('/:id', wrap(async (req, res) => {
          str = $5, dex = $6, con = $7, int = $8, wis = $9, cha = $10, hp_current = $11, gestalt = $12,
          choices = $13
        WHERE id = $14`,
-      [req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
+      [name.trim(), input.raceId, input.racialBonus, alignment || null,
         ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max - damage, input.gestalt, input.choices, c.id],
     );
+    // A level the GM handed out is used up once it's taken.
+    if (levelUp) await client.query('UPDATE characters SET levels_ready = greatest(levels_ready - 1, 0) WHERE id = $1', [c.id]);
     await saveBuildParts(client, c.id, input);
     // Keep the character's HP and AC in any fight up to date with the new build.
     const { rows } = await client.query(
@@ -198,6 +224,35 @@ characters.put('/:id', wrap(async (req, res) => {
       [sheet.hp.max - damage, sheet.hp.max, sheet.ac.total, c.id]);
     for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
   });
+}
+
+// PUT /api/characters/:id { a whole build }  ->  saves a new build, for retraining or fixing mistakes
+// Only while unlocked. In a campaign, players gain levels with the Level up button instead, so the GM's leveling rules hold.
+characters.put('/:id', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  if (c.statsLocked) throw new HttpError(409, 'Unlock the sheet before changing the build');
+  const { sheet, input } = await validateBuild({ query }, req.body);
+  if (c.viewerRole === 'player' && sheet.level > c.sheet.level) {
+    throw new HttpError(403, 'Use the Level up button on the sheet to gain levels in a campaign');
+  }
+  await writeBuild(c, req.body.name, req.body.alignment, sheet, input);
+  res.json({ character: await loadForUser(req) });
+}));
+
+// POST /api/characters/:id/level-up { a whole build, one level higher }  ->  the leveled-up character
+// No need to unlock the sheet. The build must be the old one plus one level (see shared/pf1e/advancement.js),
+// and the character must be allowed to level up now (the GM's settings, XP, or a level the GM handed out).
+characters.post('/:id/level-up', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  if (!c.progress.canLevelUp) throw new HttpError(403, c.progress.reason);
+  const { sheet, input } = await validateBuild({ query }, req.body);
+  const before = {
+    classes: c.classes, abilities: c.abilities, feats: c.feats.map(({ id, choice }) => ({ id, choice })),
+    skills: c.skills, gestalt: c.gestalt, raceId: c.raceId, choices: c.choices,
+  };
+  const problems = levelUpProblems(before, input);
+  if (problems.length) throw new HttpError(400, problems.join(' '));
+  await writeBuild(c, c.name, c.alignment, sheet, input, { levelUp: true });
   res.json({ character: await loadForUser(req) });
 }));
 
