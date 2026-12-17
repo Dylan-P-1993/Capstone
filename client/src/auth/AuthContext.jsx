@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, getToken, setToken, setUnauthorizedHandler, TOKEN_KEY } from '../api.js';
+import { api, getToken, setToken, setUnauthorizedHandler } from '../api.js';
 import { clearAccountCopies } from '../offline/savedCopies.js';
 
 const AuthContext = createContext(null);
@@ -26,16 +26,6 @@ export function AuthProvider({ children }) {
       .catch(() => {}) // A 401 already logs out. If the server is down and nothing is saved, keep the login for next time.
       .finally(() => setLoading(false));
   }, [logout]);
-
-  // A browser keeps one login for all its tabs. When another tab logs in or out, this tab reloads as that account,
-  // so it never shows one account's name while acting as another.
-  useEffect(() => {
-    const onStorage = (e) => {
-      if (e.key === TOKEN_KEY && e.newValue !== e.oldValue) window.location.reload();
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
-  }, []);
 
   // Clears any copies saved for another account before this one starts saving its own.
   const saveLogin = useCallback(async (data) => {

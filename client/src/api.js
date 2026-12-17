@@ -8,9 +8,11 @@ const API_BASE = `${import.meta.env.VITE_API ?? ''}/api`;
 // On a bad connection, how long to wait for the server before showing the saved copy instead.
 const SLOW_MS = 4000;
 
+// Each tab keeps its own login, so a GM and a player can sit side by side in one browser.
+// The last login is also saved for the whole browser, so a new tab or a reopened browser starts logged in.
 export const getToken = () => {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    return sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
@@ -18,8 +20,13 @@ export const getToken = () => {
 
 export const setToken = (token) => {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
+    if (token) {
+      sessionStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(TOKEN_KEY);
+    }
   } catch {
     // Some private browsing modes block storage. The user just stays logged in for this tab.
   }
