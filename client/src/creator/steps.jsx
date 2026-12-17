@@ -9,6 +9,7 @@ import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.
 import { featChoice } from '../../../shared/pf1e/feats.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, WeaponTraining } from './choices.jsx';
+import { MythicLevels } from './mythic.jsx';
 
 const ALIGNMENT_NAMES = {
   LG: 'Lawful good', NG: 'Neutral good', CG: 'Chaotic good',
@@ -246,6 +247,7 @@ export function ClassesStep({ build, update, options, classesById }) {
           onChange={setClasses}
         />
       ))}
+      <MythicLevels build={build} update={update} />
       <FavoredClasses race={race} build={build} update={update} classesById={classesById} />
       <WeaponTraining build={build} update={update} />
     </div>
@@ -421,11 +423,13 @@ export function SkillsStep({ build, update, sheet }) {
 const FEAT_BOOKS = [
   'Core Rulebook', "Advanced Player's Guide", 'Ultimate Combat', 'Ultimate Magic', 'Advanced Race Guide',
   'Advanced Class Guide', 'Ultimate Campaign', 'Occult Adventures', 'Ultimate Wilderness', 'Ultimate Intrigue',
+  'Mythic Adventures',
 ];
 // Feat types, as tagged in the rules library.
 const FEAT_TYPES = [
   ['combat', 'Combat'], ['general', 'General'], ['metamagic', 'Metamagic'], ['teamwork', 'Teamwork'],
   ['item-creation', 'Item creation'], ['critical', 'Critical'], ['style', 'Style'], ['story', 'Story'],
+  ['mythic', 'Mythic'],
 ];
 const FEATS_PER_PAGE = 40;
 
@@ -468,6 +472,14 @@ export function FeatsStep({ build, update, sheet }) {
       {sheet && (
         <p className={sheet.featSlots.chosen > sheet.featSlots.available ? 'over-budget' : 'muted'} aria-live="polite">
           {sheet.featSlots.chosen} of {sheet.featSlots.available} feats chosen.
+          {sheet.mythic && ` That includes ${sheet.mythic.featSlots} from mythic tiers, for mythic feats or regular ones.`}
+        </p>
+      )}
+      {sheet?.mythic && (
+        <p className="small">
+          <button type="button" className="link-button" onClick={() => { setBook('Mythic Adventures'); setType(''); setText(''); setPage(0); }}>
+            Show mythic feats
+          </button>
         </p>
       )}
       <ul className="chosen-list">

@@ -266,6 +266,38 @@ input:focus, select:focus, textarea:focus {
 .hp-fill.mid { background: var(--hp-mid); }
 .hp-fill.low { background: var(--rubric); }
 .dying { color: var(--rubric); font-family: var(--caps); margin: 0; }
+
+/* Mythic: the tier toggles in the creator, and the mythic block on the sheet. */
+.mythic-levels { display: grid; gap: 0.4rem; }
+.tier-toggles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 0.4rem; }
+.form .tier-toggle {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 0.4rem; padding: 0.35rem 0.5rem; cursor: pointer;
+  border: 1px solid var(--rule-dark); border-radius: var(--radius); background: rgba(255, 252, 240, 0.5);
+  font-family: var(--body); color: var(--ink);
+}
+.tier-toggle input { width: auto; grid-row: span 2; }
+.tier-toggle small { color: var(--ink-faint); }
+.tier-toggle.on { border-color: var(--gold); background: rgba(201, 163, 90, 0.22); box-shadow: inset 3px 0 0 var(--gold); }
+.tier-toggle.on small { color: var(--ink-soft); font-weight: 600; }
+.tier-toggle:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+.mythic-options { display: grid; gap: 0.5rem; }
+.boost-picks { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.boost-picks select { width: auto; }
+.path-picks { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 0.6rem; }
+.path-pick select { flex: 1; min-width: 0; }
+.path-pick .inline-label { display: flex; width: 100%; }
+.path-pick p { margin: 0.25rem 0 0; }
+.mythic-block { margin-top: 1.25rem; padding: 0.9rem 1rem; border: 1px solid var(--gold); border-radius: var(--radius); background: rgba(201, 163, 90, 0.1); }
+.mythic-block h2 { margin-top: 0; display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+.mythic-block h3 { margin: 1rem 0 0.25rem; font-size: 1.15rem; }
+.mythic-tier { font-family: var(--caps); font-size: 1rem; color: var(--ink-soft); }
+.mythic-power { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; margin-bottom: 0.75rem; }
+.power-left { font-family: var(--display); font-size: 1.8rem; color: var(--rubric); }
+.power-pips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 0.25rem; }
+.pip { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--gold); }
+.pip.full { background: var(--gold); }
+.mythic-list { margin: 0.25rem 0; padding-left: 1.2rem; }
+.mythic-list li { margin: 0.2rem 0; }
 .hp-controls { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .hp-controls input { width: 6.5rem; flex: none; }
 .stat-row { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; margin: 0; }

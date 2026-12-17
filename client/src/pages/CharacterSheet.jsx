@@ -32,6 +32,8 @@ function quickRollsFor(s) {
         { label: 'Ref save', dice: d20(s.saves.reflex) },
         { label: 'Will save', dice: d20(s.saves.will) },
         { label: 'CMB', dice: d20(s.cmb) },
+        // Surge is rolled after a d20 roll and added to it; it costs one use of mythic power.
+        ...(s.mythic ? [{ label: 'Surge', dice: parseDice(s.mythic.surge) }] : []),
       ],
     },
     {
@@ -123,6 +125,11 @@ export default function CharacterSheet() {
       navigate(back.to);
     });
   };
+  const setMythicPower = (used) =>
+    run(async () => {
+      const { mythic } = await api(`/characters/${ch.id}/mythic-power`, { method: 'PATCH', body: { used } });
+      update({ sheet: { ...s, mythic: { ...s.mythic, powerUsed: mythic.powerUsed } } });
+    });
   const changeHp = (body) =>
     run(async () => {
       const { hp } = await api(`/characters/${ch.id}/hp`, { method: 'PATCH', body });
@@ -139,7 +146,8 @@ export default function CharacterSheet() {
           <h1 className="sheet-name" id="sheet-name">{ch.name}</h1>
           <p className="muted">
             {s.race} {ch.classes.map((c) => `${c.name} ${c.levels}`).join(' / ')}
-            {ch.alignment && ` · ${ch.alignment}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
+            {ch.alignment && ` · ${ch.alignment}`}
+            {s.mythic && ` · ${s.mythic.pathName} tier ${s.mythic.tier}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
           </p>
         </div>
         {ch.canEdit && (
@@ -198,7 +206,7 @@ export default function CharacterSheet() {
       </section>
 
       <section className="vitals" aria-label="Health and defenses">
-        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} />
+        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
         <dl className="stat-row">
           <Stat label="AC" value={s.ac.total} sub={`touch ${s.ac.touch} · flat ${s.ac.flatFooted}`} />
           <Stat label="Init" value={signed(s.initiative)} />
@@ -267,6 +275,9 @@ export default function CharacterSheet() {
       <div id="quick-rolls">
         <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
       </div>
+      {s.mythic && (
+        <Mythic mythic={s.mythic} names={ch.mythicNames || {}} canEdit={ch.canEdit} onPower={setMythicPower} rulesBase={rulesBase} />
+      )}
       <section>
         <h2>Attacks</h2>
         <table className="table">
@@ -409,6 +420,71 @@ function CampaignPlace({ character, onMoved }) {
 }
 
 
+/** The mythic block: path and tier, a mythic power tracker, and what each tier gives. */
+function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {
+  const left = m.powerMax - m.powerUsed;
+  const link = (id) => <Link to={`${rulesBase}/entry/${id}`}>{names[id] || id.split('/').pop().replace(/-/g, ' ')}</Link>;
+  return (
+    <section className="mythic-block" aria-labelledby="mythic-heading">
+      <h2 id="mythic-heading">
+        Mythic <span className="mythic-tier">{m.pathName} · tier {m.tier}</span>
+      </h2>
+
+      <div className="mythic-power">
+        <div>
+          <span className="power-left">{left}</span> <span className="muted">/ {m.powerMax} mythic power left today</span>
+          <span className="power-pips" aria-hidden="true">
+            {Array.from({ length: m.powerMax }, (_, i) => <span key={i} className={i < left ? 'pip full' : 'pip'} />)}
+          </span>
+        </div>
+        {canEdit && (
+          <div className="add-row">
+            <button type="button" className="button small" disabled={left === 0} onClick={() => onPower(m.powerUsed + 1)}>
+              Spend one
+            </button>
+            <button type="button" className="button ghost small" disabled={m.powerUsed === 0} onClick={() => onPower(m.powerUsed - 1)}>
+              Undo
+            </button>
+            <button type="button" className="button ghost small" disabled={m.powerUsed === 0} onClick={() => onPower(0)}>
+              New day
+            </button>
+          </div>
+        )}
+      </div>
+
+      <dl className="stat-row">
+        <Stat label="Surge" value={m.surge} />
+        <Stat label="Path HP" value={`+${m.hpFromTiers}`} />
+        {m.initiativeBonus > 0 && <Stat label="Init bonus" value={`+${m.initiativeBonus}`} />}
+        <Stat label="Dies at" value={signed(m.deadAt)} sub="Hard to Kill" />
+      </dl>
+      <p className="small muted">
+        Tiers gained at level {m.tierLevels.join(', ')}.
+        {m.boosts.length > 0 && ` Ability increases: ${m.boosts.map((ab) => `+2 ${ab.toUpperCase()}`).join(', ')}.`}
+        {' '}Mythic feats: {m.featSlots} extra feat slot{m.featSlots === 1 ? '' : 's'}.
+      </p>
+
+      <h3>{m.pathName} path</h3>
+      <ul className="mythic-list">
+        <li>{link(m.feature)} <span className="muted small">(1st-tier feature)</span></li>
+        {m.abilities.map((id, i) => (
+          <li key={`${id}|${i}`}>{link(id)} <span className="muted small">(tier {i + 1})</span></li>
+        ))}
+        {m.capstone && <li>{link(m.capstone.id)} <span className="muted small">(10th-tier capstone)</span></li>}
+      </ul>
+
+      <h3>Every mythic hero</h3>
+      <ul className="mythic-list">
+        {m.base.map((b) => (
+          <li key={b.id}>
+            {link(b.id)}: <span className="small">{b.text}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** One labeled number, like AC or Init. */
 function Stat({ label, value, sub }) {
   return (
@@ -423,7 +499,7 @@ function Stat({ label, value, sub }) {
 }
 
 /** Current HP with a health bar, and damage, heal and temporary HP buttons for whoever can edit. */
-function HpBox({ hp, canEdit, onChange }) {
+function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
   const [amount, setAmount] = useState('');
   const pct = Math.max(0, Math.min(100, (hp.current / hp.max) * 100));
   const apply = (kind, min = 1) => {
@@ -449,7 +525,12 @@ function HpBox({ hp, canEdit, onChange }) {
       >
         <div className={`hp-fill ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}`} style={{ width: `${pct}%` }} />
       </div>
-      {hp.current <= 0 && <p className="dying">{hp.current === 0 ? 'Disabled' : 'Dying'}</p>}
+      {hp.current <= 0 && (
+        <p className="dying">
+          {hp.current <= deadAt ? 'Dead' : hp.current === 0 ? 'Disabled' : hardToKill ? 'Dying, but stable (Hard to Kill)' : 'Dying'}
+          {hp.current > deadAt && <span className="small"> · dies at {signed(deadAt)} HP</span>}
+        </p>
+      )}
       {canEdit && (
         <div className="hp-controls">
           <input

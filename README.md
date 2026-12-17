@@ -13,7 +13,8 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **A GM's book:** Campaigns, Encounters, Bestiary, Notes, Rules and Dice. GMs can prepare fights before session night and move one into a campaign when it's time to run it.
 - **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
 - **Campaign books:** players get Character, Party, Initiative, Rules and Notes ribbons; the GM gets Party, Encounters, Bestiary, Rules and Notes.
-- **Character creator:** six steps (concept, abilities, classes, skills, feats, gear) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
+- **Character creator:** six steps (concept, abilities, classes, skills, feats, gear, plus a Mythic step for mythic characters) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
+- **Mythic:** tick Mythic in the Classes step, then tick each level where the character gained a mythic tier (up to 10). A Mythic step appears for the path (Archmage, Champion, Guardian, Hierophant, Marshal or Trickster), its 1st-tier feature, a path ability per tier and +2 to an ability at even tiers. The sheet adds path HP, Amazing Initiative and mythic feat slots, and shows mythic power with a Spend button, the surge die, Hard to Kill's death point and every tier ability.
 - **Character sheets:** every number is worked out from the rules data: ability modifiers, HP, AC (touch and flat-footed), BAB, saves, initiative, CMB and CMD, attacks, skills and spells per day. Damage comes off temporary HP first. Ability scores are locked until the owner unlocks the sheet, and the server enforces that too.
 - **Encounters:** the GM adds monsters from the bestiary or the party, initiative is rolled, and HP and conditions are tracked. Players see the fight refresh every 3 seconds and can end their own turn. Hidden monster HP shows as words like "Bloodied".
 - **Rules library:** search names and rule text, filter by kind, book, spell list and spell level, follow links between entries, and bookmark favorites. **Anyone can use it without an account.**
@@ -115,7 +116,7 @@ A bad connection at the table shouldn't stop anyone from looking up a rule or th
 
 ```
 shared/pf1e/            Pathfinder math shared by the server and the client: races, classes, feats,
-                        conditions, equipment, point buy, dice, monsters, and the character sheet itself
+                        conditions, equipment, point buy, dice, monsters, mythic tiers, and the character sheet itself
 server/
   data/                 the rules library (gzipped NDJSON) and its OGL Section 15 notices
   src/
@@ -186,12 +187,13 @@ Every route starts with `/api`. Requests and responses are JSON.
 | POST | `/campaigns/:id/characters` | Member | a build: `{ name, alignment, raceId, racialBonus, abilities, gestalt, classes, skills, feats, items }` | `201 { character }` at full HP |
 | GET | `/characters/:id` | Member | | `{ character }` with its full computed `sheet` |
 | PATCH | `/characters/:id` | Owner/GM | any of `{ name, alignment, str, dex, con, int, wis, cha }` | `{ character }`; ability scores give 409 while locked |
+| PATCH | `/characters/:id/mythic-power` | Owner/GM | `{ used }`: uses of mythic power spent today, 0 for a new day | `{ mythic: { powerUsed, powerMax } }` |
 | PATCH | `/characters/:id/hp` | Owner/GM | `{ damage }`, `{ heal }`, `{ hpCurrent }` or `{ hpTemp }` | `{ hp: { max, current, temp } }`; a fight's tracker updates too |
 | PATCH | `/characters/:id/lock` | Owner/GM | `{ locked: true \| false }` | `{ statsLocked }` |
 | PUT | `/characters/:id` | Owner/GM | a whole build, as for POST | `{ character }`; for leveling up. 409 while locked. Damage taken carries over |
 | DELETE | `/characters/:id` | Owner/GM | | `204` |
 
-The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build.js`.
+The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build.js`. A build's `choices.mythic` is `null`, or `{ path, tierLevels, feature, abilities, boosts }` (see `shared/pf1e/mythic.js`).
 
 ### Encounters
 
@@ -232,7 +234,7 @@ No login needed. Rule ids contain slashes and colons (like `pf1e:crb:spells/fire
 | GET | `/rules/search?q=&kind=&book=&tag=&limit=&offset=` | Anyone | `{ results, total, limit, offset }`. With no `q`, lists everything that fits the filters A to Z. Feats include their `prerequisites`. Exact name matches first, then names that start with the search, then the best text matches. `tag` can repeat, like `tag=list:wizard&tag=level:1`. `limit` 1–100, default 25 |
 | GET | `/rules/filters` | Anyone | `{ kinds, books, spellLists }`, each with counts |
 | GET | `/rules/entries/:id` | Anyone | `{ entry }` with its text, stats, parent, children, attribution, and `bookmarked` (false for visitors) |
-| GET | `/rules/character-options` | Anyone | the races, classes and equipment the character creator offers |
+| GET | `/rules/character-options` | Anyone | the races, classes, equipment and mythic paths (with their features and path abilities) the character creator offers |
 | GET | `/bookmarks` | 🔒 | `{ bookmarks }`, newest first |
 | PUT | `/bookmarks/:entryId` | 🔒 | `{ bookmarked: true }`; doing it twice is fine |
 | DELETE | `/bookmarks/:entryId` | 🔒 | `204` |

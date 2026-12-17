@@ -8,16 +8,20 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { checkBuild } from '../../../shared/pf1e/build.js';
 import { pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { ConceptStep, AbilitiesStep, ClassesStep, SkillsStep, FeatsStep, GearStep } from '../creator/steps.jsx';
+import { MythicStep, buildLevel } from '../creator/mythic.jsx';
 import { signed } from '../creator/format.js';
 
 const STEPS = [
   ['Concept', ConceptStep],
   ['Abilities', AbilitiesStep],
   ['Classes', ClassesStep],
+  ['Mythic', MythicStep],
   ['Skills', SkillsStep],
   ['Feats', FeatsStep],
   ['Gear', GearStep],
 ];
+// The Mythic step only shows for mythic characters.
+const stepsFor = (build) => STEPS.filter(([name]) => name !== 'Mythic' || build.choices.mythic);
 
 const EMPTY_BUILD = {
   name: '',
@@ -33,7 +37,8 @@ const EMPTY_BUILD = {
   // Feats are { id, choice }; the choice is for feats like Skill Focus.
   feats: [],
   featNames: {},
-  choices: { favored: [], raceSkills: [], raceSkillFocus: '', weaponTraining: [] },
+  // mythic is null until the Mythic box is ticked (see creator/mythic.jsx).
+  choices: { favored: [], raceSkills: [], raceSkillFocus: '', weaponTraining: [], mythic: null },
   items: [],
 };
 
@@ -55,15 +60,27 @@ function buildFromCharacter(ch) {
     skills: ch.skills,
     feats: ch.feats.map((f) => ({ id: f.id, choice: f.choice || '' })),
     featNames: Object.fromEntries(ch.feats.map((f) => [f.id, f.name])),
-    choices: { ...EMPTY_BUILD.choices, ...ch.choices, raceSkillFocus: ch.choices?.raceSkillFocus || '' },
+    choices: { ...EMPTY_BUILD.choices, ...ch.choices, raceSkillFocus: ch.choices?.raceSkillFocus || '', mythic: ch.choices?.mythic || null },
     items: ch.items.map(({ id, ...item }) => item),
+  };
+}
+
+/** The mythic picks without tiers above the character's level, and with path abilities up to the first one not picked. */
+function mythicForServer(b) {
+  const m = b.choices.mythic;
+  if (!m) return null;
+  const firstGap = m.abilities.indexOf('');
+  return {
+    ...m,
+    tierLevels: m.tierLevels.filter((l) => l <= buildLevel(b)),
+    abilities: firstGap === -1 ? m.abilities : m.abilities.slice(0, firstGap),
   };
 }
 
 /** Only the parts of the build the server wants. */
 const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
   ...b,
-  choices: { ...b.choices, raceSkillFocus: b.choices.raceSkillFocus || null },
+  choices: { ...b.choices, raceSkillFocus: b.choices.raceSkillFocus || null, mythic: mythicForServer(b) },
   racialBonus: b.racialBonus || null,
   alignment: b.alignment || null,
 });
@@ -154,7 +171,10 @@ function Creator({ options, character, campaignId }) {
     }
   };
 
-  const [label, StepView] = STEPS[step];
+  // The step list changes when Mythic is ticked or unticked, so the step number stays inside it.
+  const steps = stepsFor(build);
+  const at = Math.min(step, steps.length - 1);
+  const [label, StepView] = steps[at];
   const back = character
     ? <Link to={characterPath(character)}>Back to {character.name}</Link>
     : campaignId ? <Link to={`/campaigns/${campaignId}`}>Back to the campaign</Link> : <Link to="/play">Back to your characters</Link>;
@@ -165,12 +185,12 @@ function Creator({ options, character, campaignId }) {
 
       <nav aria-label="Creator steps">
         <ol className="creator-steps">
-          {STEPS.map(([name], i) => (
+          {steps.map(([name], i) => (
             <li key={name}>
               <button
                 type="button"
-                className={i === step ? 'current' : ''}
-                aria-current={i === step ? 'step' : undefined}
+                className={i === at ? 'current' : ''}
+                aria-current={i === at ? 'step' : undefined}
                 onClick={() => setStep(i)}
               >
                 <span className="step-number">{i + 1}</span> {name}
@@ -182,16 +202,16 @@ function Creator({ options, character, campaignId }) {
 
       <section className="creator-step" aria-labelledby="step-heading">
         <h2 id="step-heading">
-          {step + 1}. {label}
+          {at + 1}. {label}
         </h2>
         <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} />
         <div className="step-buttons">
-          <button type="button" className="button ghost" disabled={step === 0} onClick={() => setStep(step - 1)}>
+          <button type="button" className="button ghost" disabled={at === 0} onClick={() => setStep(at - 1)}>
             Back
           </button>
-          {step < STEPS.length - 1 && (
-            <button type="button" className="button" onClick={() => setStep(step + 1)}>
-              Next: {STEPS[step + 1][0]}
+          {at < steps.length - 1 && (
+            <button type="button" className="button" onClick={() => setStep(at + 1)}>
+              Next: {steps[at + 1][0]}
             </button>
           )}
         </div>
@@ -226,6 +246,7 @@ function Preview({ build, sheet, problems, onSave, saving, saveError, isNew }) {
         <>
           <p className="muted">
             {sheet.race} · level {sheet.level}
+            {sheet.mythic && ` · ${sheet.mythic.pathName} tier ${sheet.mythic.tier}`}
           </p>
           <dl className="preview-stats">
             <div>
