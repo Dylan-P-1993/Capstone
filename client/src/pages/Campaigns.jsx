@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
@@ -106,7 +106,9 @@ function CreateForm() {
 function JoinForm() {
   const navigate = useNavigate();
   const mine = useApi('/characters');
-  const [code, setCode] = useState('');
+  // An invite link from the GM fills in the code.
+  const [params] = useSearchParams();
+  const [code, setCode] = useState(params.get('code') || '');
   const [characterId, setCharacterId] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);

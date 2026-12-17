@@ -43,7 +43,11 @@ export default function CampaignPage() {
           ) : (
             <h1 className="title small">{campaign.name}</h1>
           )}
-          {isGM && <InviteCode campaign={campaign} onNewCode={updateCampaign} />}
+          {isGM ? (
+            <InviteCode campaign={campaign} onNewCode={updateCampaign} />
+          ) : (
+            <MyPlace campaign={campaign} members={members} />
+          )}
           <DangerZone campaign={campaign} />
         </>
       }
@@ -109,17 +113,48 @@ function CampaignName({ campaign, onRenamed }) {
   );
 }
 
+/** For players: which of their characters are in this campaign, and how to add one. */
+function MyPlace({ campaign, members }) {
+  const { user } = useAuth();
+  const me = members.find((m) => m.id === user.id);
+  const gm = members.find((m) => m.role === 'gm');
+  const mine = me?.characters || [];
+  return (
+    <section className="my-place">
+      <p>
+        Run by <strong>{gm?.username}</strong>. Ask them for the invite code if a friend wants to join.
+      </p>
+      <h2>Your characters here</h2>
+      {mine.length ? (
+        <ul className="plain-list">
+          {mine.map((ch) => (
+            <li key={ch.id}>
+              <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">
+          None yet. <Link to={`/campaigns/${campaign.id}/sheet`}>Make one or bring one</Link> from the Character ribbon.
+        </p>
+      )}
+    </section>
+  );
+}
+
 /** The code players use to join. Only the GM sees it. */
 function InviteCode({ campaign, onNewCode }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  // A link that opens the join form with the code already filled in.
+  const link = `${window.location.origin}/play/campaigns?code=${campaign.invite_code}`;
 
-  const copy = async () => {
+  const copy = async (what) => {
     try {
-      await navigator.clipboard.writeText(campaign.invite_code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      await navigator.clipboard.writeText(what === 'link' ? link : campaign.invite_code);
+      setCopied(what);
+      setTimeout(() => setCopied(null), 2000);
     } catch {
       setError(new Error('Couldn’t copy it. Select the code and copy it yourself.'));
     }
@@ -144,13 +179,19 @@ function InviteCode({ campaign, onNewCode }) {
       <p className="muted">Share this with your players so they can join.</p>
       <div className="invite-row">
         <code className="invite-code">{campaign.invite_code}</code>
-        <button type="button" className="button small" onClick={copy}>
-          {copied ? 'Copied!' : 'Copy'}
+        <button type="button" className="button small" onClick={() => copy('code')}>
+          {copied === 'code' ? 'Copied!' : 'Copy'}
         </button>
         <button type="button" className="button ghost small" onClick={newCode} disabled={busy}>
           New code
         </button>
       </div>
+      <p className="small">
+        <button type="button" className="link-button" onClick={() => copy('link')}>
+          {copied === 'link' ? 'Link copied!' : 'Copy an invite link'}
+        </button>{' '}
+        <span className="muted">that fills in the code for them.</span>
+      </p>
       <ErrorNote error={error} />
     </section>
   );
@@ -158,6 +199,7 @@ function InviteCode({ campaign, onNewCode }) {
 
 /** Everyone in the campaign and their characters. The GM can remove players. */
 function MemberList({ campaign, members, onRemoved }) {
+  const { user } = useAuth();
   const [error, setError] = useState(null);
 
   const remove = async (member) => {
@@ -176,8 +218,8 @@ function MemberList({ campaign, members, onRemoved }) {
       <div className="title-row">
         <h2 id="members-heading">Members</h2>
         {campaign.role === 'player' && (
-          <Link to={`/campaigns/${campaign.id}/characters/new`} className="button small">
-            Create a character
+          <Link to={`/campaigns/${campaign.id}/characters/new`} className="button ghost small">
+            Add a character
           </Link>
         )}
       </div>
@@ -186,7 +228,8 @@ function MemberList({ campaign, members, onRemoved }) {
         {members.map((m) => (
           <li key={m.id}>
             <div>
-              <strong>{m.username}</strong>{' '}
+              <strong>{m.username}</strong>
+              {m.id === user.id && <span className="muted"> (you)</span>}{' '}
               <span className={`role-badge ${m.role}`}>{m.role === 'gm' ? 'GM' : 'Player'}</span>
               {m.role === 'player' && (
                 <div className="muted">
