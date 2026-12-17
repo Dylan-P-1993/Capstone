@@ -1,0 +1,60 @@
+import { describeBonuses } from '../../../shared/pf1e/magic.js';
+import { ActionNote } from './parts.jsx';
+import { useSheetAction } from './useSheetAction.js';
+
+/**
+ * Spells and potions working on the character right now, already added into the numbers above,
+ * with an End button for each, and the Rest for the night button.
+ */
+export default function ActiveEffects({ ch, onCharacter }) {
+  const { act, note, busy } = useSheetAction(ch.id, onCharacter);
+  const effects = ch.sheet.effects;
+  const rest = () => {
+    const what = [
+      'HP heals by 1 per level',
+      ch.sheet.spells.length && 'spells come back',
+      ch.sheet.mythic && 'mythic power comes back',
+      effects.length && 'every spell and potion on them ends',
+    ].filter(Boolean).join(', ');
+    if (window.confirm(`Rest ${ch.name} for the night? ${what[0].toUpperCase()}${what.slice(1)}.`)) act('/rest');
+  };
+  return (
+    <section className="active-effects" aria-labelledby="effects-heading">
+      {effects.length > 0 && (
+        <>
+          <h2 id="effects-heading">
+            Active effects <span className="muted small">(already added into the numbers above)</span>
+          </h2>
+          <ul className="effect-list">
+            {effects.map((e) => (
+              <li key={e.id}>
+                <strong>{e.name}</strong>{' '}
+                <span className="small">
+                  {[describeBonuses(e.bonuses), e.note].filter(Boolean).join('; ')}
+                </span>
+                <span className="muted small">
+                  {e.duration && ` · ${e.duration}`}
+                  {e.source && e.source !== e.name && ` · from ${e.source}`}
+                </span>
+                {ch.canEdit && (
+                  <button type="button" className="link-button small" disabled={busy} onClick={() => act(`/effects/${e.id}`, { method: 'DELETE' })}>
+                    End
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {effects.length === 0 && <h2 id="effects-heading" className="visually-hidden">Rest</h2>}
+      {ch.canEdit && (
+        <div className="add-row">
+          <button type="button" className="button ghost small" disabled={busy} onClick={rest}>
+            Rest for the night
+          </button>
+        </div>
+      )}
+      <ActionNote note={note} />
+    </section>
+  );
+}

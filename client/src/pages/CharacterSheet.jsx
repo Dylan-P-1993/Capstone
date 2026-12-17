@@ -10,6 +10,9 @@ import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import DiceTray from '../components/DiceTray.jsx';
 import { parseDice, threatRange } from '../../../shared/pf1e/dice.js';
+import Spellbook from '../sheet/Spellbook.jsx';
+import Inventory from '../sheet/Inventory.jsx';
+import ActiveEffects from '../sheet/ActiveEffects.jsx';
 
 const ABILITY_NAMES = {
   str: 'Strength',
@@ -69,6 +72,8 @@ export default function CharacterSheet() {
   const rulesBase = useRulesBase();
   const { user } = useAuth();
   const character = data?.character;
+  // The party, so healing and buffs can go on someone else.
+  const partyList = useApi(character?.campaignId ? `/campaigns/${character.campaignId}/characters` : null);
 
   // Save the rules this character uses, so their class, race and feats open even without a connection.
   useEffect(() => {
@@ -103,6 +108,8 @@ export default function CharacterSheet() {
   const s = ch.sheet;
   const back = ch.campaignId ? { to: `/campaigns/${ch.campaignId}/party`, label: 'Back to the party' } : { to: '/play', label: 'All your characters' };
   const update = (changes) => setData((d) => ({ character: { ...d.character, ...changes } }));
+  const replace = (changed) => setData(() => ({ character: changed }));
+  const party = partyList.data?.characters || [];
   const run = async (fn) => {
     setActionError(null);
     try {
@@ -186,6 +193,7 @@ export default function CharacterSheet() {
       <ErrorNote error={actionError} />
       {/* On a phone the dice come after the long skill list, so this jumps straight to them. */}
       <a href="#quick-rolls" className="jump-link small">Jump to quick rolls ↓</a>
+      {s.spells.length > 0 && <a href="#spells" className="jump-link small">Jump to spells ↓</a>}
       {s.warnings.length > 0 && (
         <ul className="warnings">
           {s.warnings.map((w) => (
@@ -241,6 +249,7 @@ export default function CharacterSheet() {
           </p>
         )}
       </section>
+      <ActiveEffects ch={ch} onCharacter={replace} />
       <Defenses defenses={s.defenses} />
 
       <section>
@@ -280,8 +289,6 @@ export default function CharacterSheet() {
     </article>
   );
 
-  // Weapons are listed under Attacks, so Gear shows everything else.
-  const gear = ch.items.filter((i) => i.category !== 'weapon').sort(byName);
   const feats = [...ch.feats].sort(byName);
   const right = (
     <div className="sheet">
@@ -322,6 +329,8 @@ export default function CharacterSheet() {
           </tbody>
         </table>
       </section>
+      <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
+      <Inventory ch={ch} party={party} onCharacter={replace} />
       <section>
         <h2>Feats</h2>
         <ul className="feat-list">
@@ -333,19 +342,8 @@ export default function CharacterSheet() {
           ))}
         </ul>
         {!ch.feats.length && <p className="muted">No feats chosen.</p>}
-        <h2 className="space-above-small">Gear</h2>
-        {gear.length ? (
-          <ul className="feat-list">
-            {gear.map((i) => (
-              <li key={i.id}>{i.name}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="muted">No armor or other gear yet.</p>
-        )}
       </section>
       <Situational notes={s.situational} />
-      <Spells spells={s.spells} classes={ch.classes} rulesBase={rulesBase} />
       {ch.viewerRole !== 'gm' && ch.canEdit && <CampaignPlace character={ch} onMoved={(moved) => setData(() => ({ character: moved }))} />}
     </div>
   );
@@ -656,60 +654,6 @@ function Situational({ notes }) {
           </ul>
         </div>
       ))}
-    </section>
-  );
-}
-
-const ordinal = (n) => (n === 0 ? '0 (cantrips)' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
-
-/** Spells per day, save DCs and concentration for each spellcasting class. */
-function Spells({ spells, classes, rulesBase }) {
-  if (!spells.length) return null;
-  return (
-    <section className="spells">
-      <h2>Spells</h2>
-      {spells.map((sp) => {
-        const classId = classes.find((c) => c.name === sp.className)?.id;
-        return (
-          <div key={sp.className}>
-            <h3>
-              {sp.className} <span className="muted small">caster level {sp.casterLevel} · concentration {signed(sp.concentration)} · {sp.ability.toUpperCase()}</span>
-            </h3>
-            {sp.noTable ? (
-              <p className="muted">
-                Save DC is {sp.dcBase} + the spell’s level. Spells per day are in the{' '}
-                {classId ? <Link to={`${rulesBase}/entry/${classId}`}>{sp.className} class table</Link> : 'class table'}.
-              </p>
-            ) : sp.levels.length === 0 ? (
-              <p className="muted">No spells at this level yet.</p>
-            ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Spell level</th>
-                    <th>Per day</th>
-                    <th>Save DC</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sp.levels.map((l) => (
-                    <tr key={l.level} className={l.castable ? '' : 'unusable'}>
-                      <td>{ordinal(l.level)}</td>
-                      <td>
-                        {l.level === 0 ? (l.perDay || 'at will') : l.perDay}
-                        {l.bonus > 0 && <span className="muted small"> (+{l.bonus} bonus)</span>}
-                        {l.domain > 0 && <span className="muted small"> + {l.domain} domain</span>}
-                        {!l.castable && <span className="muted small" title="Your score is too low to cast spells of this level"> (score too low)</span>}
-                      </td>
-                      <td>{l.dc}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        );
-      })}
     </section>
   );
 }

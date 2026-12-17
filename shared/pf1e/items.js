@@ -1,3 +1,5 @@
+import { SPELL_EFFECTS, describeBonuses } from './magic.js';
+
 // Potions, wands and alchemical items the inventory knows how to use, with Core Rulebook prices in gold.
 // spell: using it casts that spell at caster level cl (see magic.js). thrown: a splash weapon that rolls damage.
 // charges: uses in a full wand or kit. note: what using it does when there's no number to change.
@@ -39,3 +41,27 @@ export const USABLE_GROUPS = ['Potions', 'Wands', 'Alchemical', 'Kits'].map((gro
   group,
   items: Object.entries(USABLE_ITEMS).filter(([, i]) => i.group === group).map(([id, i]) => ({ id, ...i })),
 }));
+
+/** What a usable item does, in a few words, like "Heals 1d8+1" or "+4 enhancement STR for 3 minutes". */
+export function whatItDoes(useId) {
+  const item = USABLE_ITEMS[useId];
+  if (!item) return '';
+  if (item.spell) {
+    const e = SPELL_EFFECTS[item.spell];
+    const amount = ({ dice, cap = 0, perLevel = 1, flat }) => {
+      if (flat) return String(flat);
+      const bonus = Math.min(cap, item.cl * perLevel);
+      return dice ? `${dice}${bonus ? `+${bonus}` : ''}` : String(bonus);
+    };
+    const parts = [];
+    if (e.heal) parts.push(`Heals ${amount(e.heal)}`);
+    if (e.temp) parts.push(`${amount(e.temp)} temporary HP`);
+    if (e.bonuses) parts.push(describeBonuses(e.bonuses(item.cl)));
+    if (e.note) parts.push(typeof e.note === 'function' ? e.note(item.cl) : e.note);
+    const lasts = e.duration && (e.bonuses || e.note) ? ` for ${e.duration(item.cl)}` : '';
+    return `${parts.join('; ')}${lasts}`;
+  }
+  if (item.thrown) return [item.thrown.dice && `${item.thrown.dice} ${item.thrown.kind} damage`, item.note].filter(Boolean).join('. ');
+  if (item.lasting) return `${item.lasting.note} for ${item.lasting.duration}`;
+  return item.note || '';
+}
