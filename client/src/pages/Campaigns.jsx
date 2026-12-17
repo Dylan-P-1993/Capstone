@@ -75,7 +75,7 @@ function CreateForm() {
     setBusy(true);
     setError(null);
     try {
-      const { campaign } = await api('/campaigns', { method: 'POST', body: { name } });
+      const { campaign } = await api('/campaigns', { method: 'POST', body: { name: name.trim() } });
       navigate(`/campaigns/${campaign.id}`);
     } catch (err) {
       setError(err);
@@ -92,7 +92,7 @@ function CreateForm() {
         <small>You’ll get an invite code to share with your players.</small>
       </label>
       <ErrorNote error={error} />
-      <button className="button" disabled={busy}>
+      <button className="button" disabled={busy || !name.trim()}>
         {busy ? 'Creating…' : 'Create campaign'}
       </button>
       <p className="muted small">
@@ -108,7 +108,8 @@ function JoinForm() {
   const mine = useApi('/characters');
   // An invite link from the GM fills in the code.
   const [params] = useSearchParams();
-  const [code, setCode] = useState(params.get('code') || '');
+  const linkCode = params.get('code');
+  const [code, setCode] = useState((linkCode || '').toUpperCase());
   const [characterId, setCharacterId] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -120,7 +121,7 @@ function JoinForm() {
     setBusy(true);
     setError(null);
     try {
-      const body = { inviteCode: code, ...(characterId && { characterId: Number(characterId) }) };
+      const body = { inviteCode: code.trim(), ...(characterId && { characterId: Number(characterId) }) };
       const { campaign } = await api('/campaigns/join', { method: 'POST', body });
       navigate(`/campaigns/${campaign.id}`);
     } catch (err) {
@@ -136,14 +137,14 @@ function JoinForm() {
         Invite code
         <input
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
           placeholder="e.g. OWL-4F9T"
           autoCapitalize="characters"
           autoComplete="off"
           spellCheck={false}
           required
         />
-        <small>Ask your GM for this.</small>
+        <small>{linkCode ? 'Filled in from your GM’s invite link.' : 'Ask your GM for this.'}</small>
       </label>
       {free.length > 0 && (
         <label>

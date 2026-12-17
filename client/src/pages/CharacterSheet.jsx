@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import { Spread } from '../components/Book.jsx';
-import { characterPath } from '../paths.js';
+import { characterPath, homeFor } from '../paths.js';
 import { api, saveCharacterRulesAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
@@ -21,6 +21,7 @@ const ABILITY_NAMES = {
 };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const d20 = (modifier) => ({ count: 1, sides: 20, modifier });
+const byName = (a, b) => a.name.localeCompare(b.name);
 
 /** The one-tap rolls for this character, with its own bonuses already added. */
 function quickRollsFor(s) {
@@ -73,6 +74,11 @@ export default function CharacterSheet() {
   useEffect(() => {
     if (character) saveCharacterRulesAhead(character);
   }, [character]);
+  // The browser tab shows whose sheet this is.
+  const sheetName = character?.name;
+  useEffect(() => {
+    if (sheetName) document.title = `${sheetName} · Grimoire`;
+  }, [sheetName]);
 
   if (loading) return <Loading />;
   if (error) {
@@ -82,7 +88,7 @@ export default function CharacterSheet() {
           <>
             <ErrorNote error={error} onRetry={error.status === 404 ? undefined : reload} />
             <p>
-              <Link to="/">Back to your book</Link>
+              <Link to={homeFor(user)}>Back to your book</Link>
             </p>
           </>
         }
@@ -123,7 +129,7 @@ export default function CharacterSheet() {
     if (!window.confirm(`Delete ${ch.name}? This can’t be undone.`)) return;
     run(async () => {
       await api(`/characters/${ch.id}`, { method: 'DELETE' });
-      navigate(back.to);
+      navigate(back.to, { state: { notice: `${ch.name} was deleted.` } });
     });
   };
   const setMythicPower = (used) =>
@@ -200,6 +206,7 @@ export default function CharacterSheet() {
                 defaultValue={a.base}
                 aria-label={`${ABILITY_NAMES[ab]} (before racial bonus)`}
                 onBlur={(e) => Number(e.target.value) !== a.base && setScore(ab, e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
               />
             ) : (
               <span className="score">{a.score}</span>
@@ -268,12 +275,14 @@ export default function CharacterSheet() {
             ))}
           </tbody>
         </table>
+        <p className="small muted skills-key"><span className="class-skill" aria-hidden="true">●</span> class skill · — needs at least one rank</p>
       </section>
     </article>
   );
 
   // Weapons are listed under Attacks, so Gear shows everything else.
-  const gear = ch.items.filter((i) => i.category !== 'weapon');
+  const gear = ch.items.filter((i) => i.category !== 'weapon').sort(byName);
+  const feats = [...ch.feats].sort(byName);
   const right = (
     <div className="sheet">
       <div id="quick-rolls">
@@ -316,7 +325,7 @@ export default function CharacterSheet() {
       <section>
         <h2>Feats</h2>
         <ul className="feat-list">
-          {ch.feats.map((f) => (
+          {feats.map((f) => (
             <li key={`${f.id}|${f.choice}`}>
               <Link to={`${rulesBase}/entry/${f.id}`}>{f.name}</Link>
               {f.choice && ` (${f.choice})`}
@@ -440,6 +449,7 @@ function LevelCorner({ ch }) {
         <div className="xp" aria-live="polite">
           <span className="xp-total">{p.xp.toLocaleString('en-US')} XP</span>
           {p.nextXp && <span className="muted small"> / {p.nextXp.toLocaleString('en-US')} for level {p.level + 1}</span>}
+          {p.nextXp > p.xp && <span className="muted small xp-to-go">{(p.nextXp - p.xp).toLocaleString('en-US')} XP to go</span>}
           <span className="xp-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
         </div>
       )}
@@ -535,7 +545,9 @@ function Stat({ label, value, sub }) {
 /** Current HP with a health bar, and damage, heal and temporary HP buttons for whoever can edit. */
 function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
   const [amount, setAmount] = useState('');
-  const pct = Math.max(0, Math.min(100, (hp.current / hp.max) * 100));
+  // A max of 0 would divide by zero, so the bar just shows empty.
+  const pct = hp.max > 0 ? Math.max(0, Math.min(100, (hp.current / hp.max) * 100)) : 0;
+  const typed = Number.parseInt(amount, 10) >= 0;
   const apply = (kind, min = 1) => {
     const n = Number.parseInt(amount, 10);
     if (Number.isNaN(n) || n < min) return;
@@ -576,13 +588,13 @@ function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
             placeholder="Amount"
             aria-label="Amount of damage or healing"
           />
-          <button type="button" className="button small" onClick={() => apply('damage')}>
+          <button type="button" className="button small" onClick={() => apply('damage')} disabled={!typed}>
             Damage
           </button>
-          <button type="button" className="button small" onClick={() => apply('heal')}>
+          <button type="button" className="button small" onClick={() => apply('heal')} disabled={!typed}>
             Heal
           </button>
-          <button type="button" className="button small ghost" onClick={() => apply('hpTemp', 0)}>
+          <button type="button" className="button small ghost" onClick={() => apply('hpTemp', 0)} disabled={!typed}>
             Set temp
           </button>
         </div>
@@ -648,7 +660,7 @@ function Situational({ notes }) {
   );
 }
 
-const ordinal = (n) => (n === 0 ? '0' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+const ordinal = (n) => (n === 0 ? '0 (cantrips)' : n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
 /** Spells per day, save DCs and concentration for each spellcasting class. */
 function Spells({ spells, classes, rulesBase }) {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
@@ -23,6 +23,14 @@ export default function NotesPage() {
   const list = useApi(apiBase);
   const [selectedId, setSelectedId] = useState(null);
   const notes = list.data?.notes || [];
+  // True while the open note has changes that aren't saved yet.
+  const unsaved = useRef(false);
+  const open = (noteId) => {
+    if (noteId === selectedId) return;
+    if (unsaved.current && !window.confirm('This note has unsaved changes. Leave it without saving?')) return;
+    unsaved.current = false;
+    setSelectedId(noteId);
+  };
 
   // Open the newest note, or a blank one if there are none yet.
   useEffect(() => {
@@ -50,7 +58,7 @@ export default function NotesPage() {
           <p className="eyebrow">{id ? 'This campaign · only you can see these' : 'Your own notes · only you can see these'}</p>
           <div className="title-row">
             <h1 className="title small">Notes</h1>
-            <button type="button" className="button small" onClick={() => setSelectedId(NEW)}>
+            <button type="button" className="button small" onClick={() => open(NEW)}>
               New note
             </button>
           </div>
@@ -63,9 +71,10 @@ export default function NotesPage() {
                   type="button"
                   className={`encounter-link ${n.id === selectedId ? 'chosen' : ''}`}
                   aria-current={n.id === selectedId ? 'true' : undefined}
-                  onClick={() => setSelectedId(n.id)}
+                  onClick={() => open(n.id)}
                 >
                   <span className="encounter-name">{n.title}</span>
+                  {n.body && <span className="note-preview">{n.body}</span>}
                   <span className="small muted">{when(n.updatedAt)}</span>
                 </button>
               </li>
@@ -78,7 +87,8 @@ export default function NotesPage() {
       }
       right={
         list.data && (selected || selectedId === NEW) ? (
-          <NoteForm key={selected?.id ?? NEW} apiBase={apiBase} note={selected} onSaved={saved} onDeleted={removed} />
+          <NoteForm key={selected?.id ?? NEW} apiBase={apiBase} note={selected} onSaved={saved} onDeleted={removed}
+            onUnsaved={(dirty) => { unsaved.current = dirty; }} />
         ) : null
       }
     />
@@ -86,13 +96,31 @@ export default function NotesPage() {
 }
 
 /** The title and body of one note, with Save and Delete. A missing note means a new one. */
-function NoteForm({ apiBase, note, onSaved, onDeleted }) {
+function NoteForm({ apiBase, note, onSaved, onDeleted, onUnsaved }) {
   const [title, setTitle] = useState(note?.title ?? '');
   const [body, setBody] = useState(note?.body ?? '');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
   const changed = title !== (note?.title ?? '') || body !== (note?.body ?? '');
+  const form = useRef(null);
+
+  // Tells the list about unsaved changes, and warns before closing the tab with some.
+  useEffect(() => {
+    onUnsaved(changed);
+    if (!changed) return undefined;
+    const warn = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [changed, onUnsaved]);
+
+  // Ctrl+S (or Cmd+S on a Mac) saves the note instead of saving the web page.
+  const saveKey = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      if (changed && !busy) form.current.requestSubmit();
+    }
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -123,7 +151,7 @@ function NoteForm({ apiBase, note, onSaved, onDeleted }) {
   };
 
   return (
-    <form className="form note-form" onSubmit={save}>
+    <form className="form note-form" onSubmit={save} onKeyDown={saveKey} ref={form}>
       <label>
         Title
         <input
@@ -149,7 +177,7 @@ function NoteForm({ apiBase, note, onSaved, onDeleted }) {
             Delete
           </button>
         )}
-        <span className="muted small push-right" role="status">
+        <span className="muted small push-right" role="status" title="Ctrl+S saves">
           {savedAt && !changed ? 'Saved' : changed && note ? 'Unsaved changes' : ''}
         </span>
       </div>

@@ -728,3 +728,7 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   .page-turn .leaf-left, .page-turn .leaf-right { animation: none; }
   a { color: inherit; text-decoration: none; }
 }
+/* The first line of a note under its title, cut off with "…". */
+.note-preview { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.85rem; color: var(--ink-faint); }
+.skills-key { margin: 0.4rem 0 0; }
+.xp-to-go { display: block; }

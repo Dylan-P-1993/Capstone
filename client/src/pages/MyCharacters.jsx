@@ -23,6 +23,7 @@ export default function MyCharacters() {
             <div className="empty-state">
               <p className="lede">No characters yet.</p>
               <p className="muted">Make one now. You can bring it into a campaign whenever you join one.</p>
+              <Link to="/play/characters/new" className="button">Create a character</Link>
             </div>
           ) : (
             <ul className="campaign-list">
@@ -48,7 +49,7 @@ export default function MyCharacters() {
         <>
           <h2>Make a character</h2>
           <p>
-            Six steps: concept, abilities, classes, skills, feats and gear. The sheet works out AC, saves, attacks and
+            A few short steps: concept, abilities, classes, skills, feats and gear. The sheet works out AC, saves, attacks and
             skills for you as you go.
           </p>
           <Link to="/play/characters/new" className="button">

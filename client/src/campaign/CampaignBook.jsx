@@ -71,12 +71,16 @@ export default function CampaignBook() {
   if (fresh.error) {
     return (
       <div className="loose-page">
-        <ErrorNote error={fresh.error} />
+        {[403, 404].includes(fresh.error.status) ? (
+          <p className="error-note" role="alert">This campaign doesn’t exist, or you’re not in it. Ask your GM for a new invite code.</p>
+        ) : (
+          <ErrorNote error={fresh.error} />
+        )}
         <p><Link to={homeFor(user)}>Back to your book</Link></p>
       </div>
     );
   }
-  if (!fresh.data) return <Loading />;
+  if (!fresh.data) return <Loading label="Opening the campaign…" />;
 
   const { campaign, members } = fresh.data;
   const isGM = campaign.role === 'gm';
@@ -144,6 +148,7 @@ export function MySheet() {
   const navigate = useNavigate();
   const mine = useApi(myCharacters.length ? null : '/characters');
   const [error, setError] = useState(null);
+  const [bringing, setBringing] = useState(null);
   if (myCharacters.length) {
     return <Navigate to={`/campaigns/${campaign.id}/characters/${myCharacters[0].id}`} replace />;
   }
@@ -151,12 +156,14 @@ export function MySheet() {
 
   const bring = async (characterId) => {
     setError(null);
+    setBringing(characterId);
     try {
       await api(`/characters/${characterId}/campaign`, { method: 'PATCH', body: { campaignId: campaign.id } });
       reloadCampaign();
       navigate(`/campaigns/${campaign.id}/characters/${characterId}`);
     } catch (err) {
       setError(err);
+      setBringing(null);
     }
   };
 
@@ -165,7 +172,7 @@ export function MySheet() {
       left={
         <div className="empty-state">
           <h1 className="title small">No character yet</h1>
-          <p className="muted">Build one in six steps. The sheet works out the numbers for you.</p>
+          <p className="muted">Build one in a few short steps. The sheet works out the numbers for you.</p>
           <Link to={`/campaigns/${campaign.id}/characters/new`} className="button">
             Create a character
           </Link>
@@ -186,8 +193,8 @@ export function MySheet() {
                   <strong>{c.name}</strong>{' '}
                   <span className="muted">{c.race} {c.classes.map((k) => `${k.name} ${k.levels}`).join(' / ')}</span>
                 </span>
-                <button type="button" className="button small" onClick={() => bring(c.id)}>
-                  Bring in
+                <button type="button" className="button small" onClick={() => bring(c.id)} disabled={bringing !== null}>
+                  {bringing === c.id ? 'Bringing…' : 'Bring in'}
                 </button>
               </li>
             ))}
