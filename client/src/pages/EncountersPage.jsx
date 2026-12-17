@@ -9,6 +9,7 @@ import { Spread } from '../components/Book.jsx';
 import Tracker from '../combat/Tracker.jsx';
 import MonsterShelf, { MONSTER_DRAG, droppedMonster } from '../combat/MonsterShelf.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
+import { encounterDifficulty } from '../../../shared/pf1e/encounter.js';
 
 export const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
 
@@ -360,6 +361,7 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
         </div>
       </div>
       <ErrorNote error={error} />
+      <Difficulty encounter={encounter} />
       {prepared && <RunInCampaign encounter={encounter} run={run} />}
       {encounter.status !== 'ended' && <AddCombatants encounter={encounter} run={run} />}
       <div className={`fight-drop ${dragging && canDrop ? 'dragging' : ''} ${over ? 'over' : ''}`} {...dropProps}>
@@ -368,6 +370,27 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
         <Tracker encounter={encounter} isGM me={me} onChange={show} onRefresh={refresh} />
       </div>
     </div>
+  );
+}
+
+/** The fight's total XP, its CR, and how hard it is for the characters in it. */
+function Difficulty({ encounter }) {
+  const monsters = encounter.combatants.filter((c) => c.monsterId);
+  if (!monsters.length) return null;
+  const levels = encounter.combatants.filter((c) => c.characterId && c.level).map((c) => c.level);
+  const d = encounterDifficulty(monsters.map((c) => c.xp), levels);
+  return (
+    <p className="difficulty">
+      <span className="stat-chip"><span className="muted">XP</span> {d.xp.toLocaleString()}</span>
+      {d.cr && <span className="stat-chip"><span className="muted">CR</span> {d.cr}</span>}
+      {d.difficulty ? (
+        <span className={`difficulty-word difficulty-${d.difficulty.replace(' ', '-').toLowerCase()}`}>
+          {d.difficulty} <span className="muted small">for party level {d.apl}</span>
+        </span>
+      ) : (
+        <span className="muted small">Add the party to see how hard this is.</span>
+      )}
+    </p>
   );
 }
 

@@ -477,6 +477,14 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .drop-hint { margin: 0 0 0.5rem; text-align: center; font-family: var(--caps); color: var(--ink-soft); }
 .fight-drop.over .drop-hint { color: var(--green); }
 .added-note { margin: 0 0 0.5rem; color: var(--green); }
+.effect-chip { border-color: var(--blue); color: var(--blue); }
+.difficulty { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; margin: 0 0 0.75rem; }
+.stat-chip { font-family: var(--display); font-size: 1.05rem; }
+.difficulty-word { font-family: var(--caps); padding: 0 0.5em; border-radius: 999px; border: 1px solid var(--rule-dark); }
+.difficulty-very-easy, .difficulty-easy { color: var(--green); border-color: var(--green); }
+.difficulty-challenging { color: var(--hp-mid); border-color: var(--hp-mid); }
+.difficulty-hard, .difficulty-epic { color: var(--parchment-light); background: var(--rubric); border-color: var(--rubric); }
+.difficulty-hard .muted, .difficulty-epic .muted { color: var(--parchment); }
 @media (prefers-reduced-motion: reduce) { .fight-drop { transition: none; } }
 @media print { .monster-shelf { display: none; } }
 
