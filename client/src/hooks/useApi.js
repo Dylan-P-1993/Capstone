@@ -14,7 +14,8 @@ export function useApi(path) {
       return undefined;
     }
     const controller = new AbortController();
-    setResult((r) => ({ ...r, path: undefined }));
+    // A reload keeps showing the last copy until the new one arrives, so the page doesn't flicker.
+    setResult((r) => (r.path === path && !r.error ? r : { ...r, path: undefined }));
     api(path, { signal: controller.signal })
       .then((data) => setResult({ path, data, error: null }))
       .catch((err) => {
