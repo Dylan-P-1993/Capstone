@@ -172,8 +172,15 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
         )}
       </div>
 
-      {c.conditions.length > 0 && (
+      {c.conditions.length + (c.effects?.length || 0) > 0 && (
         <div className="combatant-conditions">
+          {/* Spells and potions on a character, counting down at the end of their turn. */}
+          {(c.effects || []).map((f) => (
+            <span className="chip effect-chip" key={`fx${f.id}`} title="A spell or potion working on them">
+              {f.name}
+              {f.roundsLeft ? ` (${f.roundsLeft} ${f.roundsLeft === 1 ? 'round' : 'rounds'})` : ''}
+            </span>
+          ))}
           {c.conditions.map((k) => (
             <span className="chip" key={k.id}>
               {k.name}

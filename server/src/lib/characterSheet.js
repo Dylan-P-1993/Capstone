@@ -32,7 +32,7 @@ export async function loadCharacter(db, id) {
     db.query(
       `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary
        FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),
-    db.query('SELECT id, name, source, bonuses, note, duration FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
+    db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft" FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
   ]);
   const tables = await borrowedTables(db);
 

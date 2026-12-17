@@ -34,6 +34,7 @@ export default function ActiveEffects({ ch, onCharacter }) {
                 </span>
                 <span className="muted small">
                   {e.duration && ` · ${e.duration}`}
+                  {e.roundsLeft && ` · ${e.roundsLeft} ${e.roundsLeft === 1 ? 'round' : 'rounds'} left`}
                   {e.source && e.source !== e.name && ` · from ${e.source}`}
                 </span>
                 {ch.canEdit && (

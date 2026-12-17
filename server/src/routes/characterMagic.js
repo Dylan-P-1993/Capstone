@@ -3,8 +3,8 @@
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { query, transaction } from '../db/index.js';
 import { loadCharacter } from '../lib/characterSheet.js';
-import { touchEncounter } from './encounters.js';
-import { effectOfSpell, resolveEffect, describeBonuses } from '../../../shared/pf1e/magic.js';
+import { syncCombat, changingEffects } from '../lib/combat.js';
+import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
 
@@ -12,26 +12,6 @@ const ORDINALS = ['cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8
 const levelName = (n) => (n === 0 ? 'cantrips' : `${ORDINALS[n]}-level spells`);
 const MAX_SPELLS = 300;
 const MAX_ITEMS = 100;
-
-/** Shows a character's new HP and AC in any fight they're in. */
-async function syncCombat(client, id) {
-  const c = await loadCharacter(client, id);
-  const { rows } = await client.query(
-    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3 WHERE character_id = $4 RETURNING encounter_id',
-    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id]);
-  for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
-}
-
-/**
- * Runs a change to a character's effects. If their max HP moves (Bear's Endurance raises Con),
- * their current HP moves by the same amount, as the rules say.
- */
-async function changingEffects(client, id, change) {
-  const before = (await loadCharacter(client, id)).sheet.hp.max;
-  await change();
-  const after = (await loadCharacter(client, id)).sheet.hp.max;
-  if (after !== before) await client.query('UPDATE characters SET hp_current = hp_current + $1 WHERE id = $2', [after - before, id]);
-}
 
 /**
  * Applies a spell's effect to a character: rolls and heals, gives temporary HP, or puts on a lasting effect.
@@ -59,8 +39,9 @@ async function applyEffect(client, target, effect, cl, name, source) {
       // Casting it again starts it over instead of adding a second copy.
       await client.query('DELETE FROM character_effects WHERE character_id = $1 AND name = $2', [target.id, name]);
       await client.query(
-        'INSERT INTO character_effects (character_id, name, source, bonuses, note, duration) VALUES ($1, $2, $3, $4, $5, $6)',
-        [target.id, name, source, JSON.stringify(bonuses), note, duration]);
+        `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [target.id, name, source, JSON.stringify(bonuses), note, duration, roundsIn(duration)]);
     });
     const what = [describeBonuses(bonuses), note].filter(Boolean).join('; ');
     if (what) parts.push(`${what}${duration ? ` for ${duration}` : ''}`);
@@ -299,8 +280,8 @@ export function addMagicRoutes(router, loadForUser) {
       if (known?.lasting) {
         await client.query('DELETE FROM character_effects WHERE character_id = $1 AND name = $2', [target.id, item.name]);
         await client.query(
-          'INSERT INTO character_effects (character_id, name, source, note, duration) VALUES ($1, $2, $3, $4, $5)',
-          [target.id, item.name, item.name, known.lasting.note, known.lasting.duration]);
+          'INSERT INTO character_effects (character_id, name, source, note, duration, rounds_left) VALUES ($1, $2, $3, $4, $5, $6)',
+          [target.id, item.name, item.name, known.lasting.note, known.lasting.duration, roundsIn(known.lasting.duration)]);
         return `${lead(known, item, target, c)}: ${known.lasting.note} for ${known.lasting.duration}. ${remaining}.`;
       }
       return `Used ${item.name}.${known?.note ? ` ${known.note}` : ''} ${remaining}.`;

@@ -5,14 +5,14 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
+import { touchEncounter, tickEffects } from '../lib/combat.js';
+
+export { touchEncounter };
 
 const d20 = () => randomInt(1, 21);
 // Turn order: highest initiative first, and whoever was added first wins a tie. Anyone not rolled yet goes last.
 const ORDER = 'ORDER BY c.initiative DESC NULLS LAST, c.id';
 
-/** Marks the fight as changed, so players polling for it know to load it again. */
-export const touchEncounter = (db, encounterId) =>
-  db.query('UPDATE encounters SET updated_at = clock_timestamp() WHERE id = $1', [encounterId]);
 
 /** Loads an encounter with its combatants in turn order, each with their conditions. */
 async function loadEncounter(db, id) {
@@ -21,8 +21,14 @@ async function loadEncounter(db, id) {
   const combatants = await db.query(
     `SELECT c.*, ch.user_id AS owner_id, u.username AS owner,
             coalesce((SELECT json_agg(json_build_object('id', k.id, 'name', k.name, 'roundsRemaining', k.rounds_remaining) ORDER BY k.id)
-                      FROM combatant_conditions k WHERE k.combatant_id = c.id), '[]') AS conditions
+                      FROM combatant_conditions k WHERE k.combatant_id = c.id), '[]') AS conditions,
+            coalesce((SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'roundsLeft', f.rounds_left) ORDER BY f.id)
+                      FROM character_effects f WHERE f.character_id = c.character_id), '[]') AS effects,
+            (SELECT greatest(sum(levels) FILTER (WHERE track = 1), coalesce(sum(levels) FILTER (WHERE track = 2), 0))
+             FROM character_classes WHERE character_id = c.character_id)::int AS level,
+            r.data->'stats'->>'xp' AS monster_xp
      FROM combatants c
+     LEFT JOIN rule_entries r ON r.id = c.monster_id
      LEFT JOIN characters ch ON ch.id = c.character_id
      LEFT JOIN users u ON u.id = ch.user_id
      WHERE c.encounter_id = $1 ${ORDER}`, [id]);
@@ -49,6 +55,9 @@ async function loadEncounter(db, id) {
       armorClass: c.armor_class,
       hpHidden: c.hp_hidden,
       conditions: c.conditions,
+      effects: c.effects,
+      level: c.level,
+      xp: c.monster_xp ? parseMonster({ stats: { xp: c.monster_xp } }).xp : null,
     })),
   };
 }
@@ -62,7 +71,7 @@ function forPlayers(enc) {
       const hidden = c.hpHidden
         ? { hpCurrent: null, hpMax: null, health: healthWord(c.hpCurrent, c.hpMax) }
         : {};
-      return { ...c, ...hidden, armorClass: null };
+      return { ...c, ...hidden, armorClass: null, xp: null };
     }),
   };
 }
@@ -380,6 +389,8 @@ encounters.post('/:id/next-turn', wrap(async (req, res) => {
 
   await transaction(async (client) => {
     if (current) {
+      // Spells and potions on a character count down at the end of their turn, like conditions.
+      if (current.characterId) await tickEffects(client, current.characterId);
       await client.query('DELETE FROM combatant_conditions WHERE combatant_id = $1 AND rounds_remaining = 1', [current.id]);
       await client.query(
         'UPDATE combatant_conditions SET rounds_remaining = rounds_remaining - 1 WHERE combatant_id = $1 AND rounds_remaining > 1',
