@@ -53,6 +53,9 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
       <ErrorNote error={error} />
       {encounter.combatants.length ? (
         <ol className="init-list">
+          <li className="init-head" aria-hidden="true">
+            <span className="init">Init</span>
+          </li>
           {encounter.combatants.map((c) => (
             <CombatantRow
               key={c.id}
@@ -66,7 +69,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
           ))}
         </ol>
       ) : (
-        <p className="muted">Nobody in this fight yet.{isGM && encounter.status !== 'ended' && ' Add the party above, or drag monsters here from the list.'}</p>
+        <p className="muted">Nobody in this fight yet.{isGM && encounter.status !== 'ended' && ' Drag monsters here from the list.'}</p>
       )}
     </div>
   );
@@ -102,6 +105,9 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
     setCondition({ ...condition, rounds: '' });
   };
 
+  const remove = () =>
+    window.confirm(`Remove ${c.name} from the fight?`) && run(() => api(`/combatants/${c.id}`, { method: 'DELETE' }));
+
   const setInitiative = (e) => {
     const n = Number(e.target.value);
     if (e.target.value !== '' && n !== c.initiative) {
@@ -118,13 +124,15 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
             key={c.initiative}
             className="init-input"
             type="number"
-            defaultValue={c.initiative}
+            defaultValue={c.initiative ?? ''}
+            placeholder="—"
+            title="Initiative. Type over it to change it."
             aria-label={`Initiative for ${c.name}`}
             onBlur={setInitiative}
             onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
           />
         ) : (
-          <span className="init" title="Initiative">{c.initiative}</span>
+          <span className="init" title="Initiative">{c.initiative ?? '—'}</span>
         )}
         <span className="combatant-name">
           {acting && <span className="turn-marker" aria-hidden="true">▶ </span>}
@@ -155,6 +163,12 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
         ) : (
           // Keeps the HP bars lined up with the rows that do have a Change button.
           <span className="change-button" aria-hidden="true" />
+        )}
+        {isGM && (
+          <button type="button" className="remove-combatant" onClick={remove} title="Remove from the fight"
+            aria-label={`Remove ${c.name} from the fight`}>
+            ×
+          </button>
         )}
       </div>
 
@@ -230,14 +244,6 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
                   Hide HP from players
                 </label>
               )}
-              <button
-                type="button"
-                className="link-button push-right"
-                onClick={() => window.confirm(`Remove ${c.name} from the fight?`)
-                  && run(() => api(`/combatants/${c.id}`, { method: 'DELETE' }))}
-              >
-                Remove from fight
-              </button>
             </div>
           )}
         </div>

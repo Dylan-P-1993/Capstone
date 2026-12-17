@@ -500,6 +500,14 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .turn-marker { color: var(--rubric); }
 .combatant-hp { display: grid; min-width: 150px; }
 .change-button { flex: none; width: 3rem; text-align: right; }
+.init-head { padding: 0 0.6rem 0.15rem calc(0.6rem + 4px); border-bottom: 1px solid var(--rule); }
+.init-head .init { display: inline-block; font-family: var(--caps); font-size: 0.8rem; color: var(--ink-faint); }
+.remove-combatant {
+  flex: none; width: 1.6rem; height: 1.6rem; padding: 0; border: none; background: none; cursor: pointer;
+  color: var(--ink-faint); font-size: 1.2rem; line-height: 1; border-radius: var(--radius);
+}
+.remove-combatant:hover, .remove-combatant:focus-visible { color: var(--rubric); background: rgba(142, 43, 30, 0.1); }
+@media print { .remove-combatant { display: none; } }
 .combatant-hp .hp-bar { margin: 0.1rem 0; height: 6px; }
 .health { font-family: var(--caps); }
 .health-wounded { color: var(--hp-mid); }

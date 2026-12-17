@@ -295,6 +295,11 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
   if (!encounter) return own.error ? <ErrorNote error={own.error} /> : <Loading />;
 
   const prepared = encounter.campaignId === null;
+  const unrolled = encounter.combatants.filter((c) => c.initiative === null).length;
+  const rollInitiative = async () => {
+    const rolled = await run(() => api(`/encounters/${id}/roll-initiative`, { method: 'POST' }));
+    if (rolled) setNote('Rolled initiative for everyone.');
+  };
   const canDrop = encounter.status !== 'ended';
   // Only monsters from the list can be dropped here.
   const dropProps = canDrop && {
@@ -332,9 +337,18 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
           <span className={`status status-${encounter.status}`}>{prepared ? 'prepared' : STATUS_WORDS[encounter.status]}</span>
         </h2>
         <div className="button-row">
+          {encounter.status === 'draft' && encounter.combatants.length > 0 && (
+            <button type="button" className={`button ${unrolled ? '' : 'ghost'}`} onClick={rollInitiative}>
+              Roll initiative
+            </button>
+          )}
           {!prepared && encounter.status === 'draft' && (
-            <button type="button" className="button" onClick={() => setStatus('active')} disabled={!encounter.combatants.length}
-              title={encounter.combatants.length ? undefined : 'Add the party or some monsters first'}>Start fight</button>
+            <button type="button" className={`button ${unrolled ? 'ghost' : ''}`} onClick={() => setStatus('active')}
+              disabled={!encounter.combatants.length || unrolled > 0}
+              title={!encounter.combatants.length ? 'Add the party or some monsters first'
+                : unrolled ? 'Roll initiative first' : undefined}>
+              Start fight
+            </button>
           )}
           {encounter.status === 'active' && (
             <button type="button" className="button ghost" onClick={() => setStatus('ended')}>End fight</button>
@@ -415,7 +429,7 @@ function AddCombatants({ encounter, run }) {
       {campaignId ? (
         <div className="edit-row">
           <button type="button" className="button small" onClick={() => add({ party: true })} disabled={!available.length}>
-            Add the whole party
+            {encounter.combatants.some((c) => c.characterId) ? 'Add the rest of the party' : 'Add the whole party'}
           </button>
           {available.length > 0 && (
             <>
@@ -450,7 +464,12 @@ function AddCombatants({ encounter, run }) {
       )}
 
       <p className="muted small">
-        Initiative is rolled for everyone you add. Type over any initiative to change it.
+        {campaignId
+          ? 'The party joins every new fight. Press × to take out anyone who isn’t playing tonight. '
+          : ''}
+        {encounter.status === 'active'
+          ? 'Anyone added now rolls initiative as they join.'
+          : 'When everyone’s in, press Roll initiative. You can type over any number after.'}
       </p>
     </div>
   );
