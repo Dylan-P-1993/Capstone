@@ -732,3 +732,5 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .note-preview { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.85rem; color: var(--ink-faint); }
 .skills-key { margin: 0.4rem 0 0; }
 .xp-to-go { display: block; }
+/* The quick "+500 XP" that shows after the GM gives one character XP. */
+.given { color: var(--green, #3d5a3a); font-family: var(--caps); }

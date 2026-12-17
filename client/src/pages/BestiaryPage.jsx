@@ -44,6 +44,8 @@ export default function BestiaryPage() {
     if (value === null) next.delete(key);
     else next.set(key, value);
     setParams(next);
+    // A new page of results starts at the top.
+    if (key === 'page') window.scrollTo(0, 0);
   };
 
   if (!isGM) {
@@ -148,7 +150,7 @@ function Monster({ entryId, campaignId, onClose }) {
     try {
       await api(`/encounters/${chosen}/combatants`, { method: 'POST', body: { monsterId: entry.id, count: Number(count) || 1 } });
       const name = open.find((x) => String(x.id) === chosen)?.name;
-      setDone(`Added ${Number(count) || 1} to ${name}.`);
+      setDone(`Added ${Number(count) || 1} × ${entry.name} to ${name}.`);
       list.reload();
     } catch (err) {
       setAddError(err);
@@ -163,7 +165,7 @@ function Monster({ entryId, campaignId, onClose }) {
         <dl className="stat-row">
           <div className="stat"><dt>HP</dt><dd>{m.hp}</dd></div>
           <div className="stat"><dt>AC</dt><dd>{m.ac}</dd></div>
-          <div className="stat"><dt>Init</dt><dd>{m.init >= 0 ? `+${m.init}` : m.init}</dd></div>
+          <div className="stat"><dt>Init</dt><dd>{m.init >= 0 ? `+${m.init}` : `−${Math.abs(m.init)}`}</dd></div>
           {m.cr && <div className="stat"><dt>CR</dt><dd>{m.cr}</dd></div>}
           {m.xp !== null && <div className="stat"><dt>XP</dt><dd>{m.xp.toLocaleString()}</dd></div>}
         </dl>

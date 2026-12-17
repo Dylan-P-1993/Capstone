@@ -163,18 +163,21 @@ function EncounterManager({ campaignId }) {
 export function EncounterList({ list, encounters, selectedId, onSelect, createPath, empty }) {
   const [name, setName] = useState('');
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   const create = async (e) => {
     e.preventDefault();
     setError(null);
+    setBusy(true);
     try {
-      const { encounter } = await api(createPath, { method: 'POST', body: { name } });
+      const { encounter } = await api(createPath, { method: 'POST', body: { name: name.trim() } });
       setName('');
       list.reload();
       onSelect(encounter.id);
     } catch (err) {
       setError(err);
     }
+    setBusy(false);
   };
 
   return (
@@ -190,7 +193,7 @@ export function EncounterList({ list, encounters, selectedId, onSelect, createPa
             maxLength={100}
             required
           />
-          <button className="button small">Create</button>
+          <button className="button small" disabled={busy || !name.trim()}>{busy ? 'Creating…' : 'Create'}</button>
         </div>
       </form>
       <ErrorNote error={error} />
@@ -270,7 +273,8 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted }) {
         </h2>
         <div className="button-row">
           {!prepared && encounter.status === 'draft' && (
-            <button type="button" className="button" onClick={() => setStatus('active')}>Start fight</button>
+            <button type="button" className="button" onClick={() => setStatus('active')} disabled={!encounter.combatants.length}
+              title={encounter.combatants.length ? undefined : 'Add the party or some monsters first'}>Start fight</button>
           )}
           {encounter.status === 'active' && (
             <button type="button" className="button ghost" onClick={() => setStatus('ended')}>End fight</button>
@@ -352,7 +356,7 @@ function AddCombatants({ encounter, run }) {
     run(() => api(`/encounters/${encounter.id}/combatants`, { method: 'POST', body }), { listChanged: true });
 
   const addMonster = (monsterId) => {
-    add({ monsterId, count: Number(count) || 1 });
+    add({ monsterId, count: Math.min(20, Math.max(1, Number.parseInt(count, 10) || 1)) });
     setSearch('');
   };
 

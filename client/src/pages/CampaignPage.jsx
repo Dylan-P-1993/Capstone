@@ -94,7 +94,7 @@ function CampaignName({ campaign, onRenamed }) {
     setBusy(true);
     setError(null);
     try {
-      const data = await api(`/campaigns/${campaign.id}`, { method: 'PATCH', body: { name } });
+      const data = await api(`/campaigns/${campaign.id}`, { method: 'PATCH', body: { name: name.trim() } });
       onRenamed({ name: data.campaign.name });
       setEditing(false);
     } catch (err) {
@@ -104,14 +104,14 @@ function CampaignName({ campaign, onRenamed }) {
   };
 
   return (
-    <form className="form rename-form" onSubmit={save}>
+    <form className="form rename-form" onSubmit={save} onKeyDown={(e) => e.key === 'Escape' && cancel()}>
       <label>
         Campaign name
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required autoFocus />
       </label>
       <ErrorNote error={error} />
       <div className="button-row">
-        <button className="button small" disabled={busy}>
+        <button className="button small" disabled={busy || !name.trim() || name.trim() === campaign.name}>
           Save
         </button>
         <button type="button" className="button ghost small" onClick={cancel}>
@@ -134,6 +134,9 @@ function Leveling({ campaign, members, onSettings, onParty }) {
   const [message, setMessage] = useState('');
   const xpGame = campaign.advancement === 'xp';
   const count = members.reduce((n, m) => n + m.characters.length, 0);
+  // Matches the server, which drops any remainder when it splits XP.
+  const typed = Number.parseInt(amount, 10);
+  const share = split === 'split' && count > 1 && typed > 0 ? Math.trunc(typed / count) : null;
 
   const run = async (fn) => {
     setBusy(true);
@@ -233,6 +236,9 @@ function Leveling({ campaign, members, onSettings, onParty }) {
           <button className="button small" disabled={busy || !count}>Award XP</button>
         </form>
       )}
+      {xpGame && share !== null && (
+        <p className="muted small note">That’s {share.toLocaleString('en-US')} XP for each of the {count} characters.</p>
+      )}
       {!count && <p className="muted small note">Once players bring characters, you can hand out XP and levels here.</p>}
       {message && <p className="small note" role="status">{message}</p>}
       <ErrorNote error={error} />
@@ -257,6 +263,7 @@ function MyPlace({ campaign, members }) {
           {mine.map((ch) => (
             <li key={ch.id}>
               <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
+              <span className="muted"> · level {ch.level}</span>
             </li>
           ))}
         </ul>
@@ -319,6 +326,7 @@ function InviteCode({ campaign, onNewCode }) {
         </button>{' '}
         <span className="muted">that fills in the code for them.</span>
       </p>
+      <span className="visually-hidden" role="status">{copied ? 'Copied to the clipboard' : ''}</span>
       <ErrorNote error={error} />
     </section>
   );
@@ -343,7 +351,7 @@ function MemberList({ campaign, members, onRemoved, onParty }) {
   return (
     <section aria-labelledby="members-heading">
       <div className="title-row">
-        <h2 id="members-heading">Members</h2>
+        <h2 id="members-heading">Members <span className="muted small">({members.length})</span></h2>
         {campaign.role === 'player' && (
           <Link to={`/campaigns/${campaign.id}/characters/new`} className="button ghost small">
             Add a character
@@ -387,14 +395,18 @@ function MemberList({ campaign, members, onRemoved, onParty }) {
 function CharacterLine({ campaign, ch, onParty }) {
   const [amount, setAmount] = useState('');
   const [error, setError] = useState(null);
+  const [given, setGiven] = useState(null);
   const xpGame = campaign.advancement === 'xp';
   const give = async (e) => {
     e.preventDefault();
     setError(null);
+    setGiven(null);
     try {
       const { characters } = await api(`/campaigns/${campaign.id}/xp`, { method: 'POST', body: { amount: Number(amount), characterId: ch.id } });
       onParty(characters);
+      setGiven(Number(amount));
       setAmount('');
+      setTimeout(() => setGiven(null), 3000);
     } catch (err) {
       setError(err);
     }
@@ -407,8 +419,11 @@ function CharacterLine({ campaign, ch, onParty }) {
       {campaign.role === 'gm' && xpGame && (
         <form className="award-row" onSubmit={give}>
           <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="XP"
-            aria-label={`Experience points for ${ch.name}`} required />
+            aria-label={`Experience points for ${ch.name}`} title="Use a minus sign to take XP away" required />
           <button className="button ghost small">Give XP</button>
+          {given !== null && (
+            <span className="small given" role="status">{given > 0 ? '+' : '−'}{Math.abs(given).toLocaleString('en-US')} XP</span>
+          )}
         </form>
       )}
       <ErrorNote error={error} />
@@ -421,6 +436,7 @@ function DangerZone({ campaign }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
   const isGM = campaign.role === 'gm';
 
   const act = async () => {
@@ -429,19 +445,21 @@ function DangerZone({ campaign }) {
       : `Leave “${campaign.name}”? Your characters in it come back to your own book.`;
     if (!window.confirm(question)) return;
     setError(null);
+    setBusy(true);
     try {
       const path = isGM ? `/campaigns/${campaign.id}` : `/campaigns/${campaign.id}/members/${user.id}`;
       await api(path, { method: 'DELETE' });
       navigate(isGM ? homeFor(user) : '/play/campaigns');
     } catch (err) {
       setError(err);
+      setBusy(false);
     }
   };
 
   return (
     <section className="danger-zone" aria-label={isGM ? 'Delete campaign' : 'Leave campaign'}>
       <ErrorNote error={error} />
-      <button type="button" className="button ghost small" onClick={act}>
+      <button type="button" className="button ghost small" onClick={act} disabled={busy}>
         {isGM ? 'Delete campaign' : 'Leave campaign'}
       </button>
     </section>

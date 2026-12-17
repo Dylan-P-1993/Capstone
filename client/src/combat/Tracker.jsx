@@ -66,7 +66,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
           ))}
         </ol>
       ) : (
-        <p className="muted">Nobody in this fight yet.</p>
+        <p className="muted">Nobody in this fight yet.{isGM && encounter.status !== 'ended' && ' Add the party or some monsters above.'}</p>
       )}
     </div>
   );
@@ -77,6 +77,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
   const [condition, setCondition] = useState({ name: 'shaken', rounds: '' });
   const [open, setOpen] = useState(false);
   const canEdit = isGM || mine;
+  const typed = Number.parseInt(amount, 10) > 0;
   const numbers = c.hpCurrent !== null && c.hpCurrent !== undefined;
   const pct = numbers ? Math.max(0, Math.min(100, (c.hpCurrent / c.hpMax) * 100)) : 0;
   const down = numbers ? c.hpCurrent <= 0 : c.health === 'Down';
@@ -192,14 +193,14 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
                 onChange={(e) => setAmount(e.target.value)}
               />
             </label>
-            <button type="button" className="button small" onClick={() => changeHp('damage')}>Damage</button>
-            <button type="button" className="button small ghost" onClick={() => changeHp('heal')}>Heal</button>
+            <button type="button" className="button small" onClick={() => changeHp('damage')} disabled={!typed}>Damage</button>
+            <button type="button" className="button small ghost" onClick={() => changeHp('heal')} disabled={!typed}>Heal</button>
           </div>
           <form className="edit-row" onSubmit={addCondition}>
             <label className="inline-label">
               Condition
               <select value={condition.name} onChange={(e) => setCondition({ ...condition, name: e.target.value })}>
-                {CONDITION_NAMES.map((n) => <option key={n} value={n}>{n}</option>)}
+                {CONDITION_NAMES.map((n) => <option key={n} value={n}>{n[0].toUpperCase() + n.slice(1)}</option>)}
               </select>
             </label>
             <label className="inline-label">
