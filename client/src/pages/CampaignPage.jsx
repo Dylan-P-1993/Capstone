@@ -7,6 +7,7 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
 import { Spread } from '../components/Book.jsx';
 import { homeFor } from '../paths.js';
+import { XP_SPEEDS, xpForLevel } from '../../../shared/pf1e/advancement.js';
 
 /** One campaign: its name and settings on the left page, its members and their characters on the right. */
 export default function CampaignPage() {
@@ -26,6 +27,11 @@ export default function CampaignPage() {
   // Lets the smaller parts below update the page without loading it again.
   const updateCampaign = (changes) => setData((d) => ({ ...d, campaign: { ...d.campaign, ...changes } }));
   const removeMember = (userId) => setData((d) => ({ ...d, members: d.members.filter((m) => m.id !== userId) }));
+  // New XP and levels for the party's characters, straight from the server's answer.
+  const applyParty = (chars) => setData((d) => ({
+    ...d,
+    members: d.members.map((m) => ({ ...m, characters: m.characters.map((c) => ({ ...c, ...chars.find((x) => x.id === c.id) })) })),
+  }));
   // The new name also goes up to the book's title above the tabs.
   const renamed = (changes) => {
     updateCampaign(changes);
@@ -44,14 +50,17 @@ export default function CampaignPage() {
             <h1 className="title small">{campaign.name}</h1>
           )}
           {isGM ? (
-            <InviteCode campaign={campaign} onNewCode={updateCampaign} />
+            <>
+              <InviteCode campaign={campaign} onNewCode={updateCampaign} />
+              <Leveling campaign={campaign} members={members} onSettings={updateCampaign} onParty={applyParty} />
+            </>
           ) : (
             <MyPlace campaign={campaign} members={members} />
           )}
           <DangerZone campaign={campaign} />
         </>
       }
-      right={<MemberList campaign={campaign} members={members} onRemoved={removeMember} />}
+      right={<MemberList campaign={campaign} members={members} onRemoved={removeMember} onParty={applyParty} />}
     />
   );
 }
@@ -110,6 +119,124 @@ function CampaignName({ campaign, onRenamed }) {
         </button>
       </div>
     </form>
+  );
+}
+
+/**
+ * The GM's leveling controls: milestones or experience (at the Core Rulebook's speeds), whether players level up on
+ * their own, a button that hands every character their next level, and XP for the whole party.
+ */
+function Leveling({ campaign, members, onSettings, onParty }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [split, setSplit] = useState('split');
+  const [message, setMessage] = useState('');
+  const xpGame = campaign.advancement === 'xp';
+  const count = members.reduce((n, m) => n + m.characters.length, 0);
+
+  const run = async (fn) => {
+    setBusy(true);
+    setError(null);
+    setMessage('');
+    try {
+      await fn();
+    } catch (err) {
+      setError(err);
+    }
+    setBusy(false);
+  };
+  // Settings change on screen at once, then save. If saving fails, they go back.
+  const set = (changes) => {
+    const was = { advancement: campaign.advancement, xp_speed: campaign.xp_speed, players_level_up: campaign.players_level_up };
+    onSettings({
+      ...(changes.advancement && { advancement: changes.advancement }),
+      ...(changes.xpSpeed && { xp_speed: changes.xpSpeed }),
+      ...(changes.playersLevelUp !== undefined && { players_level_up: changes.playersLevelUp }),
+    });
+    run(async () => {
+      try {
+        const { leveling } = await api(`/campaigns/${campaign.id}/leveling`, { method: 'PATCH', body: changes });
+        onSettings(leveling);
+      } catch (err) {
+        onSettings(was);
+        throw err;
+      }
+    });
+  };
+  const levelAll = () => run(async () => {
+    const { leveled, characters } = await api(`/campaigns/${campaign.id}/level-up`, { method: 'POST' });
+    onParty(characters);
+    setMessage(leveled.length
+      ? `${leveled.join(', ')} can level up now. Each player picks what the new level gives from the Level up button on their sheet.`
+      : xpGame ? 'Nobody has enough XP for their next level yet, or they already have a level waiting.' : 'Everyone already has a level waiting to be taken.');
+  });
+  const award = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const { each, characters } = await api(`/campaigns/${campaign.id}/xp`, {
+        method: 'POST', body: { amount: Number(amount), split: split === 'split' },
+      });
+      onParty(characters);
+      setAmount('');
+      setMessage(`Each character got ${each.toLocaleString('en-US')} XP.`);
+    });
+  };
+
+  return (
+    <section className="leveling-box form" aria-labelledby="leveling-heading">
+      <h2 id="leveling-heading">Leveling</h2>
+      <div className="method-toggle" role="radiogroup" aria-label="How characters gain levels">
+        <label>
+          <input type="radio" name="advancement" checked={!xpGame} onChange={() => set({ advancement: 'milestone' })} />
+          Milestones
+        </label>
+        <label>
+          <input type="radio" name="advancement" checked={xpGame} onChange={() => set({ advancement: 'xp' })} />
+          Experience points
+        </label>
+      </div>
+      {xpGame && (
+        <label className="inline-label">
+          XP speed
+          <select value={campaign.xp_speed} onChange={(e) => set({ xpSpeed: e.target.value })}>
+            {Object.entries(XP_SPEEDS).map(([key, name]) => (
+              <option key={key} value={key}>{name} ({xpForLevel(2, key).toLocaleString('en-US')} XP for level 2)</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label className="checkbox">
+        <input type="checkbox" checked={campaign.players_level_up} onChange={(e) => set({ playersLevelUp: e.target.checked })} />
+        Players can level up on their own
+      </label>
+      <p className="muted small note">
+        {!campaign.players_level_up
+          ? 'Players wait for you. Level up the party gives every character their next level to take.'
+          : xpGame
+            ? 'Each player’s Level up button appears once they have enough XP.'
+            : 'Each player’s Level up button is always there, so they level up when you say a milestone is reached.'}
+      </p>
+      <div>
+        <button type="button" className="button small" disabled={busy || !count} onClick={levelAll}>
+          Level up the party
+        </button>
+      </div>
+      {xpGame && (
+        <form className="add-row" onSubmit={award}>
+          <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 1200"
+            aria-label="Experience points to award" required />
+          <select value={split} onChange={(e) => setSplit(e.target.value)} aria-label="How to share the XP">
+            <option value="split">split between the party</option>
+            <option value="each">to each character</option>
+          </select>
+          <button className="button small" disabled={busy || !count}>Award XP</button>
+        </form>
+      )}
+      {!count && <p className="muted small note">Once players bring characters, you can hand out XP and levels here.</p>}
+      {message && <p className="small note" role="status">{message}</p>}
+      <ErrorNote error={error} />
+    </section>
   );
 }
 
@@ -198,7 +325,7 @@ function InviteCode({ campaign, onNewCode }) {
 }
 
 /** Everyone in the campaign and their characters. The GM can remove players. */
-function MemberList({ campaign, members, onRemoved }) {
+function MemberList({ campaign, members, onRemoved, onParty }) {
   const { user } = useAuth();
   const [error, setError] = useState(null);
 
@@ -234,11 +361,8 @@ function MemberList({ campaign, members, onRemoved }) {
               {m.role === 'player' && (
                 <div className="muted">
                   {m.characters.length
-                    ? m.characters.map((ch, i) => (
-                        <span key={ch.id}>
-                          {i > 0 && ', '}
-                          <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
-                        </span>
+                    ? m.characters.map((ch) => (
+                        <CharacterLine key={ch.id} campaign={campaign} ch={ch} onParty={onParty} />
                       ))
                     : 'No character yet'}
                 </div>
@@ -256,6 +380,39 @@ function MemberList({ campaign, members, onRemoved }) {
         <p className="muted">No players yet. Send them the invite code above.</p>
       )}
     </section>
+  );
+}
+
+/** One character in the member list: level, XP in an XP game, a level waiting, and for the GM, XP for just them. */
+function CharacterLine({ campaign, ch, onParty }) {
+  const [amount, setAmount] = useState('');
+  const [error, setError] = useState(null);
+  const xpGame = campaign.advancement === 'xp';
+  const give = async (e) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      const { characters } = await api(`/campaigns/${campaign.id}/xp`, { method: 'POST', body: { amount: Number(amount), characterId: ch.id } });
+      onParty(characters);
+      setAmount('');
+    } catch (err) {
+      setError(err);
+    }
+  };
+  return (
+    <div className="char-line">
+      <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
+      <span className="char-xp"> · level {ch.level}{xpGame && ` · ${ch.xp.toLocaleString('en-US')} XP`}</span>
+      {ch.levelsReady > 0 && <> <span className="ready-badge">level waiting</span></>}
+      {campaign.role === 'gm' && xpGame && (
+        <form className="award-row" onSubmit={give}>
+          <input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="XP"
+            aria-label={`Experience points for ${ch.name}`} required />
+          <button className="button ghost small">Give XP</button>
+        </form>
+      )}
+      <ErrorNote error={error} />
+    </div>
   );
 }
 

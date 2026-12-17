@@ -14,6 +14,8 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
 - **Campaign books:** players get Character, Party, Initiative, Rules and Notes ribbons; the GM gets Party, Encounters, Bestiary, Rules and Notes.
 - **Character creator:** six steps (concept, abilities, classes, skills, feats, gear, plus a Mythic step for mythic characters) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
+- **Leveling up:** a Level up button in the corner of the sheet. The player picks which class gains the level (or a new class, to multiclass), sees everything the level gives (class features from the class table, HP, attack, saves, skill ranks, feats, spells and mythic powers) and makes only that level's choices, including the +1 ability score every 4th level and a mythic tier.
+- **The GM's leveling rules:** each campaign uses milestones or experience points (the Core Rulebook's slow, medium or fast table). The GM decides whether players level up on their own; if not, **Level up the party** hands every character their next level to take. In an XP game the GM awards XP to the party (split or to each) or to one character, and players see it on their sheet within seconds.
 - **Mythic:** tick Mythic in the Classes step, then tick each level where the character gained a mythic tier (up to 10). A Mythic step appears for the path (Archmage, Champion, Guardian, Hierophant, Marshal or Trickster), its 1st-tier feature, a path ability per tier and +2 to an ability at even tiers. The sheet adds path HP, Amazing Initiative and mythic feat slots, and shows mythic power with a Spend button, the surge die, Hard to Kill's death point and every tier ability.
 - **Character sheets:** every number is worked out from the rules data: ability modifiers, HP, AC (touch and flat-footed), BAB, saves, initiative, CMB and CMD, attacks, skills and spells per day. Damage comes off temporary HP first. Ability scores are locked until the owner unlocks the sheet, and the server enforces that too.
 - **Encounters:** the GM adds monsters from the bestiary or the party, initiative is rolled, and HP and conditions are tracked. Players see the fight refresh every 3 seconds and can end their own turn. Hidden monster HP shows as words like "Bloodied".
@@ -116,7 +118,8 @@ A bad connection at the table shouldn't stop anyone from looking up a rule or th
 
 ```
 shared/pf1e/            Pathfinder math shared by the server and the client: races, classes, feats,
-                        conditions, equipment, point buy, dice, monsters, mythic tiers, and the character sheet itself
+                        conditions, equipment, point buy, dice, monsters, mythic tiers, XP and leveling up,
+                        and the character sheet itself
 server/
   data/                 the rules library (gzipped NDJSON) and its OGL Section 15 notices
   src/
@@ -173,6 +176,9 @@ Every route starts with `/api`. Requests and responses are JSON.
 | GET | `/campaigns/:id` | Member | | `{ campaign, members }`; only the GM gets `invite_code` |
 | PATCH | `/campaigns/:id` | GM | `{ name }` | `{ campaign }` |
 | POST | `/campaigns/:id/invite-code` | GM | | `{ inviteCode }`; the old code stops working |
+| PATCH | `/campaigns/:id/leveling` | GM | `{ advancement?, xpSpeed?, playersLevelUp? }`: `milestone` or `xp`; `slow`, `medium` or `fast` | `{ leveling }` |
+| POST | `/campaigns/:id/xp` | GM | `{ amount, characterId?, split? }` | `{ each, characters }`; one character, or the whole party (each gets `amount`, or with `split` it's divided). Negative takes XP away |
+| POST | `/campaigns/:id/level-up` | GM | | `{ leveled, characters }`; gives each character a level to take. In an XP game, only those with enough XP. Skips anyone who already has one waiting |
 | DELETE | `/campaigns/:id` | GM | | `204`; deletes its encounters and notes. Characters go back to their players |
 | DELETE | `/campaigns/:id/members/:userId` | Member | | `204`; the GM removes a player, or a player leaves. Their characters go back to them and leave any fights |
 
@@ -190,7 +196,9 @@ Every route starts with `/api`. Requests and responses are JSON.
 | PATCH | `/characters/:id/mythic-power` | Owner/GM | `{ used }`: uses of mythic power spent today, 0 for a new day | `{ mythic: { powerUsed, powerMax } }` |
 | PATCH | `/characters/:id/hp` | Owner/GM | `{ damage }`, `{ heal }`, `{ hpCurrent }` or `{ hpTemp }` | `{ hp: { max, current, temp } }`; a fight's tracker updates too |
 | PATCH | `/characters/:id/lock` | Owner/GM | `{ locked: true \| false }` | `{ statsLocked }` |
-| PUT | `/characters/:id` | Owner/GM | a whole build, as for POST | `{ character }`; for leveling up. 409 while locked. Damage taken carries over |
+| PUT | `/characters/:id` | Owner/GM | a whole build, as for POST | `{ character }`; for retraining. 409 while locked. In a campaign a player can't raise the level this way (403) |
+| GET | `/characters/:id/progress` | Member | | `{ progress, version }`: `level`, `xp`, `nextXp`, `levelsReady`, `canLevelUp` and the `reason` if not. Sheets check it every 5 seconds |
+| POST | `/characters/:id/level-up` | Owner/GM | a whole build, one level higher | `{ character }`. No unlocking needed. 403 if the GM's rules don't allow it yet; 400 unless it's exactly one more level (+1 to an ability at every 4th level, nothing taken away). Damage taken carries over |
 | DELETE | `/characters/:id` | Owner/GM | | `204` |
 
 The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build.js`. A build's `choices.mythic` is `null`, or `{ path, tierLevels, feature, abilities, boosts }` (see `shared/pf1e/mythic.js`).
