@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { api } from '../api.js';
@@ -43,6 +43,10 @@ function EntryView({ entry, onBookmarked }) {
   const rows = useMemo(() => statRows(entry), [entry]);
   const levels = useMemo(() => featuresByLevel(entry), [entry]);
   const body = useMemo(() => prepareBody(entry.body_html), [entry.body_html]);
+  // The browser tab shows the rule's name.
+  useEffect(() => {
+    document.title = `${entry.name} · Rules · Grimoire`;
+  }, [entry.name]);
 
   // Links inside the rule text open in the app instead of reloading the whole page.
   const followLink = (e) => {

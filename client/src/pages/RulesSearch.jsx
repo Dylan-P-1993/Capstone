@@ -61,6 +61,9 @@ export default function RulesSearch() {
 
   const kind = params.get('kind') || '';
   const choices = filters.data;
+  const anyFilter = ['kind', 'book', 'list', 'level'].some((key) => params.get(key));
+  // Keeps the words typed in the search box and drops every filter.
+  const clearFilters = () => change({ kind: '', book: '', list: '', level: '' });
 
   const left = (
     <>
@@ -132,6 +135,11 @@ export default function RulesSearch() {
                 </select>
               </label>
             </>
+          )}
+          {anyFilter && (
+            <button type="button" className="link-button clear-filters" onClick={clearFilters}>
+              Clear filters
+            </button>
           )}
         </div>
       )}

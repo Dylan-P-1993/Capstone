@@ -734,3 +734,8 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .xp-to-go { display: block; }
 /* The quick "+500 XP" that shows after the GM gives one character XP. */
 .given { color: var(--green, #3d5a3a); font-family: var(--caps); }
+.clear-filters { justify-self: start; align-self: end; padding-bottom: 0.45rem; }
+/* Each new roll's total pops in, so it's clear the dice landed even when the number repeats. */
+.roll-total { display: inline-block; animation: roll-pop 0.35s ease-out; }
+@keyframes roll-pop { from { opacity: 0; transform: scale(1.45) rotate(-6deg); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .roll-total { animation: none; } }

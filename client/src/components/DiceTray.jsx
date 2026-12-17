@@ -118,7 +118,8 @@ export default function DiceTray({ quickRolls = [], pickRolls = [], title = 'Dic
         {latest ? (
           <>
             <span className="roll-label">{latest.label}</span>
-            <span className="roll-total">{latest.total}</span>
+            {/* A new key replays the little pop for every roll. */}
+            <span className="roll-total" key={latest.id}>{latest.total}</span>
             <span className="roll-math">{breakdown(latest)}</span>
             {latest.note && <span className="roll-note">{latest.note}</span>}
           </>
