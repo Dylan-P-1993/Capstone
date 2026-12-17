@@ -1,7 +1,8 @@
 // Loads a character from the database and works out their sheet.
 import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
-import { racesById } from './characterBuild.js';
+import { racesById, borrowedTables, withSpellTable } from './characterBuild.js';
+import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
@@ -12,7 +13,7 @@ export async function loadCharacter(db, id) {
      WHERE ch.id = $1`, [id]);
   if (!rows[0]) return null;
   const ch = rows[0];
-  const [classes, skills, feats, items, conds] = await Promise.all([
+  const [classes, skills, feats, items, conds, spells, effects] = await Promise.all([
     db.query(
       `SELECT cc.class_id, cc.levels, cc.track, r.name, r.data
        FROM character_classes cc JOIN rule_entries r ON r.id = cc.class_id
@@ -28,7 +29,12 @@ export async function loadCharacter(db, id) {
        JOIN combatants c ON c.id = cc.combatant_id
        JOIN encounters e ON e.id = c.encounter_id AND e.status = 'active'
        WHERE c.character_id = $1`, [id]),
+    db.query(
+      `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary
+       FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),
+    db.query('SELECT id, name, source, bonuses, note, duration FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
   ]);
+  const tables = await borrowedTables(db);
 
   const input = {
     raceId: ch.race_id,
@@ -38,7 +44,7 @@ export async function loadCharacter(db, id) {
     gestalt: ch.gestalt,
     choices: ch.choices,
     classes: classes.rows.map((c) => ({
-      ...classFromEntry({ id: c.class_id, name: c.name, data: c.data }),
+      ...withSpellTable(classFromEntry({ id: c.class_id, name: c.name, data: c.data }), tables),
       levels: c.levels,
       track: c.track,
     })),
@@ -48,7 +54,16 @@ export async function loadCharacter(db, id) {
       id: i.id, entryId: i.entry_id, name: i.name, category: i.category, armorBonus: i.armor_bonus, maxDex: i.max_dex,
       armorCheck: i.armor_check, enhancement: i.enhancement, damageDice: i.damage_dice, crit: i.crit,
       attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
+      quantity: i.quantity, charges: i.charges, useId: i.use_id,
     })),
+    spellbook: spells.rows.map((sp) => ({
+      id: sp.id, classId: sp.class_id, spellId: sp.spell_id, name: sp.name, summary: sp.summary,
+      level: sp.level, prepared: sp.prepared, cast: sp.cast,
+      // Whether casting it does something the sheet can apply, and whether it only works on yourself.
+      effect: effectOfSpell(sp.spell_id) ? { self: Boolean(effectOfSpell(sp.spell_id).self) } : null,
+    })),
+    spellSlotsUsed: ch.spell_slots_used || {},
+    effects: effects.rows,
     conditions: conds.rows.map((c) => c.name),
     hpCurrent: ch.hp_current,
     hpTemp: ch.hp_temp,

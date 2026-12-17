@@ -3,10 +3,27 @@ import { checkBuild, classFromEntry } from '../../../shared/pf1e/build.js';
 import { RACES } from '../../../shared/pf1e/races.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
+import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
 import { HttpError } from './http.js';
 
 // The classes never change while the server runs, so they're loaded once.
 let classCache = null;
+let tableCache = null;
+
+/** Spells-per-day tables for classes the library has none for, copied from the class with the same table. */
+export async function borrowedTables(db) {
+  if (!tableCache) {
+    const { rows } = await db.query(
+      "SELECT id, data->'progression'->'spellsPerDay' AS table FROM rule_entries WHERE id = ANY($1)",
+      [Object.values(BORROWED_TABLES)]);
+    const byId = Object.fromEntries(rows.map((r) => [r.id, r.table]));
+    tableCache = Object.fromEntries(Object.entries(BORROWED_TABLES).map(([id, from]) => [id, byId[from] || null]));
+  }
+  return tableCache;
+}
+
+/** Adds a borrowed spells-per-day table to a class that has a spellcasting ability but no table. */
+export const withSpellTable = (c, tables) => (c.spellStat && !c.spellsPerDay && tables[c.id] ? { ...c, spellsPerDay: tables[c.id] } : c);
 
 /** Every class in the rules library that has the numbers the character math needs. */
 export async function loadClasses(db) {
@@ -16,7 +33,8 @@ export async function loadClasses(db) {
        WHERE kind = 'class' AND data ? 'progression'
        ORDER BY name`,
     );
-    classCache = rows.map((r) => ({ ...classFromEntry(r), category: r.data.category || r.subtype || 'base' }));
+    const tables = await borrowedTables(db);
+    classCache = rows.map((r) => ({ ...withSpellTable(classFromEntry(r), tables), category: r.data.category || r.subtype || 'base' }));
   }
   return classCache;
 }
@@ -140,13 +158,14 @@ export async function saveBuildParts(client, characterId, input) {
   );
   await client.query(
     `INSERT INTO character_items (character_id, entry_id, name, category, armor_bonus, max_dex, armor_check,
-       enhancement, damage_dice, crit, attack_ability, ranged, two_handed, equipped)
+       enhancement, damage_dice, crit, attack_ability, ranged, two_handed, equipped, quantity, charges, use_id)
      SELECT $1, e.id, i.name, i.category, coalesce(i."armorBonus", 0), i."maxDex", coalesce(i."armorCheck", 0),
             coalesce(i.enhancement, 0), i."damageDice", i.crit, i."attackAbility",
-            coalesce(i.ranged, false), coalesce(i."twoHanded", false), coalesce(i.equipped, true)
+            coalesce(i.ranged, false), coalesce(i."twoHanded", false), coalesce(i.equipped, true),
+            coalesce(i.quantity, 1), i.charges, i."useId"
      FROM json_to_recordset($2) AS i("entryId" text, name text, category text, "armorBonus" int, "maxDex" int,
             "armorCheck" int, enhancement int, "damageDice" text, crit text, "attackAbility" text,
-            ranged boolean, "twoHanded" boolean, equipped boolean)
+            ranged boolean, "twoHanded" boolean, equipped boolean, quantity int, charges int, "useId" text)
      -- Links to the rules only if that entry really exists; otherwise it's custom gear.
      LEFT JOIN rule_entries e ON e.id = i."entryId"`,
     [characterId, JSON.stringify(input.items.map((i) => ({ ...i, name: i.name.trim() })))],

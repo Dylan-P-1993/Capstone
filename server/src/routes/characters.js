@@ -6,6 +6,7 @@ import { loadCharacter } from '../lib/characterSheet.js';
 import { validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 import { touchEncounter } from './encounters.js';
 import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement.js';
+import { addMagicRoutes } from './characterMagic.js';
 
 /** A campaign's leveling settings, in the shape levelUpStatus wants. */
 const levelingOf = (row) => row && ({
@@ -100,6 +101,9 @@ async function loadForUser(req, { write = false } = {}) {
   if (write && !canEdit) throw new HttpError(403, 'You can only change your own characters');
   return { ...c, canEdit, viewerRole: role, progress: progressFor(levelingOf(rows[0]), role === 'gm') };
 }
+
+// Spells, potions and gear, magic effects and resting (see characterMagic.js).
+addMagicRoutes(characters, loadForUser);
 
 // GET /api/characters/:id -> the full sheet
 characters.get('/:id', wrap(async (req, res) => {

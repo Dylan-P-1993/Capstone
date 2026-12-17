@@ -1,0 +1,368 @@
+// Spells, potions and other usable gear, magic effects, and resting, for a character sheet.
+// Every roll happens here on the server, so everyone at the table sees the same result.
+import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
+import { query, transaction } from '../db/index.js';
+import { loadCharacter } from '../lib/characterSheet.js';
+import { touchEncounter } from './encounters.js';
+import { effectOfSpell, resolveEffect, describeBonuses } from '../../../shared/pf1e/magic.js';
+import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
+import { parseDice, roll } from '../../../shared/pf1e/dice.js';
+
+const ORDINALS = ['cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
+const levelName = (n) => (n === 0 ? 'cantrips' : `${ORDINALS[n]}-level spells`);
+const MAX_SPELLS = 300;
+const MAX_ITEMS = 100;
+
+/** Shows a character's new HP and AC in any fight they're in. */
+async function syncCombat(client, id) {
+  const c = await loadCharacter(client, id);
+  const { rows } = await client.query(
+    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3 WHERE character_id = $4 RETURNING encounter_id',
+    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id]);
+  for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
+}
+
+/**
+ * Runs a change to a character's effects. If their max HP moves (Bear's Endurance raises Con),
+ * their current HP moves by the same amount, as the rules say.
+ */
+async function changingEffects(client, id, change) {
+  const before = (await loadCharacter(client, id)).sheet.hp.max;
+  await change();
+  const after = (await loadCharacter(client, id)).sheet.hp.max;
+  if (after !== before) await client.query('UPDATE characters SET hp_current = hp_current + $1 WHERE id = $2', [after - before, id]);
+}
+
+/**
+ * Applies a spell's effect to a character: rolls and heals, gives temporary HP, or puts on a lasting effect.
+ * Returns what happened, in words.
+ */
+async function applyEffect(client, target, effect, cl, name, source) {
+  const r = resolveEffect(effect, cl);
+  const parts = [];
+  const hp = target.sheet.hp;
+  if (r.heal) {
+    const healed = Math.max(0, Math.min(r.heal.amount, hp.max - hp.current));
+    await client.query('UPDATE characters SET hp_current = $1 WHERE id = $2', [hp.current + healed, target.id]);
+    parts.push(healed < r.heal.amount
+      ? `rolled ${r.heal.amount} (${r.heal.text}) and healed ${healed} HP, up to full`
+      : `healed ${healed} HP (${r.heal.text})`);
+  }
+  if (r.temp) {
+    // Temporary HP from different spells don't add up: the bigger amount counts.
+    await client.query('UPDATE characters SET hp_temp = greatest(hp_temp, $1) WHERE id = $2', [r.temp.amount, target.id]);
+    parts.push(`${r.temp.amount} temporary HP (${r.temp.text})`);
+  }
+  if (r.lasting) {
+    const { bonuses, note, duration } = r.lasting;
+    await changingEffects(client, target.id, async () => {
+      // Casting it again starts it over instead of adding a second copy.
+      await client.query('DELETE FROM character_effects WHERE character_id = $1 AND name = $2', [target.id, name]);
+      await client.query(
+        'INSERT INTO character_effects (character_id, name, source, bonuses, note, duration) VALUES ($1, $2, $3, $4, $5, $6)',
+        [target.id, name, source, JSON.stringify(bonuses), note, duration]);
+    });
+    const what = [describeBonuses(bonuses), note].filter(Boolean).join('; ');
+    if (what) parts.push(`${what}${duration ? ` for ${duration}` : ''}`);
+  }
+  await syncCombat(client, target.id);
+  return parts.join(', and ');
+}
+
+/** The character a spell or potion goes on: yourself, or someone in your party. */
+async function targetFor(req, caster, effect, name) {
+  if (req.body.targetId == null || Number(req.body.targetId) === caster.id) return caster;
+  if (effect?.self) throw new HttpError(400, `${name} only works on yourself`);
+  const target = await loadCharacter({ query }, idParam(req.body.targetId));
+  if (!target || caster.campaignId === null || target.campaignId !== caster.campaignId) {
+    throw new HttpError(404, 'That character isn’t in your party');
+  }
+  return target;
+}
+
+/** One spell on a character, with the class that casts it and that class's spell level, or 404. */
+function findSpell(c, rowId) {
+  for (const cls of c.sheet.spells) {
+    for (const lvl of cls.levels) {
+      const spell = lvl.spells.find((s) => s.id === rowId);
+      if (spell) return { cls, lvl, spell };
+    }
+  }
+  throw new HttpError(404, 'That spell isn’t on this sheet');
+}
+
+/** A casting class of the character's, or a 400. */
+function casterClass(c, classId) {
+  const cls = c.sheet.spells.find((s) => s.classId === classId);
+  if (!cls) throw new HttpError(400, `${c.name} doesn’t cast spells with that class`);
+  if (cls.noTable) throw new HttpError(400, `The sheet can’t track ${cls.className} spells yet`);
+  return cls;
+}
+
+const wholeIn = (v, lo, hi, message) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < lo || n > hi) throw new HttpError(400, message);
+  return n;
+};
+
+/** Adds the spell, potion, inventory and rest routes to the /api/characters router. */
+export function addMagicRoutes(router, loadForUser) {
+  const reply = async (req, res, message) => res.json({ message, character: await loadForUser(req) });
+
+  // GET /:id/spell-choices?classId=&level=&q=  ->  spells on that class's list at that level, for adding to the sheet
+  router.get('/:id/spell-choices', wrap(async (req, res) => {
+    const c = await loadForUser(req);
+    const cls = casterClass(c, String(req.query.classId || ''));
+    const level = wholeIn(req.query.level, 0, 9, 'Choose a spell level');
+    const q = String(req.query.q || '').trim().toLowerCase().slice(0, 60);
+    const { rows } = await query(
+      `SELECT id, name, summary FROM rule_entries
+       WHERE kind = 'spell' AND data->'levels' @> $1::jsonb AND ($2 = '' OR lower(name) LIKE '%' || $2 || '%')
+       ORDER BY name LIMIT 200`,
+      [JSON.stringify([{ list: cls.list, level }]), q.replace(/[\\%_]/g, '\\$&')]);
+    const have = new Set(c.sheet.spells.flatMap((s) => s.levels.flatMap((l) => l.spells.map((sp) => `${s.classId}|${sp.spellId}`))));
+    res.json({ spells: rows.map((r) => ({ ...r, added: have.has(`${cls.classId}|${r.id}`) })) });
+  }));
+
+  // POST /:id/spells { classId, spellId }  ->  adds a spell to the class's spells known or spellbook
+  router.post('/:id/spells', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const cls = casterClass(c, String(req.body.classId || ''));
+    const { rows } = await query(
+      `SELECT r.name, min((l->>'level')::int) AS level FROM rule_entries r, jsonb_array_elements(r.data->'levels') l
+       WHERE r.id = $1 AND r.kind = 'spell' AND l->>'list' = $2 GROUP BY r.name`,
+      [String(req.body.spellId || ''), cls.list]);
+    if (!rows[0]) throw new HttpError(400, `That spell isn’t on the ${cls.className.toLowerCase()} spell list`);
+    const { name, level } = rows[0];
+    if (!cls.levels.some((l) => l.level === level)) throw new HttpError(400, `${c.name} can’t cast ${levelName(level)} yet`);
+    const count = c.sheet.spells.reduce((s, k) => s + k.levels.reduce((t, l) => t + l.spells.length, 0), 0);
+    if (count >= MAX_SPELLS) throw new HttpError(400, `That’s the most spells one sheet can hold (${MAX_SPELLS})`);
+    await query(
+      `INSERT INTO character_spells (character_id, class_id, spell_id, level) VALUES ($1, $2, $3, $4)
+       ON CONFLICT ON CONSTRAINT character_spells_one_each DO NOTHING`,
+      [c.id, cls.classId, req.body.spellId, level]);
+    await reply(req, res, `Added ${name}.`);
+  }));
+
+  // DELETE /:id/spells/:spellId  ->  takes a spell off the sheet
+  router.delete('/:id/spells/:spellId', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const { spell } = findSpell(c, idParam(req.params.spellId));
+    await query('DELETE FROM character_spells WHERE id = $1', [spell.id]);
+    await reply(req, res, `Removed ${spell.name}.`);
+  }));
+
+  // PATCH /:id/spells/:spellId { prepared?, cast? }  ->  prepares copies of a spell, or takes back a cast by mistake
+  router.patch('/:id/spells/:spellId', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const { cls, lvl, spell } = findSpell(c, idParam(req.params.spellId));
+    if (cls.spontaneous) throw new HttpError(400, `${cls.className}s don’t prepare spells`);
+    let { prepared, cast } = spell;
+    if (req.body.prepared !== undefined) {
+      prepared = wholeIn(req.body.prepared, 0, 20, 'Prepare from 0 to 20 copies');
+      const others = lvl.prepared - spell.prepared;
+      if (others + prepared > lvl.slots) {
+        throw new HttpError(409, `${c.name} can prepare only ${lvl.slots} ${levelName(lvl.level)} a day`);
+      }
+    }
+    if (req.body.cast !== undefined) cast = wholeIn(req.body.cast, 0, 20, 'Cast must be from 0 to 20');
+    cast = Math.min(cast, prepared);
+    await query('UPDATE character_spells SET prepared = $1, times_cast = $2 WHERE id = $3', [prepared, cast, spell.id]);
+    await reply(req, res, null);
+  }));
+
+  // PATCH /:id/spell-slots { classId, level, used }  ->  a spontaneous caster's slots used today, to fix a mistake
+  router.patch('/:id/spell-slots', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const cls = casterClass(c, String(req.body.classId || ''));
+    if (!cls.spontaneous) throw new HttpError(400, `${cls.className}s use prepared spells, not slots`);
+    const lvl = cls.levels.find((l) => l.level === Number(req.body.level));
+    if (!lvl) throw new HttpError(400, 'No slots at that level');
+    const used = wholeIn(req.body.used, 0, lvl.slots, `Slots used must be from 0 to ${lvl.slots}`);
+    const all = await slotsUsed(c.id);
+    all[cls.classId] = { ...all[cls.classId], [lvl.level]: used };
+    await query('UPDATE characters SET spell_slots_used = $1 WHERE id = $2', [JSON.stringify(all), c.id]);
+    await reply(req, res, null);
+  }));
+
+  // POST /:id/spells/:spellId/cast { targetId? }  ->  uses a slot or a prepared copy, and applies what the spell does
+  router.post('/:id/spells/:spellId/cast', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const { cls, lvl, spell } = findSpell(c, idParam(req.params.spellId));
+    if (!lvl.castable) throw new HttpError(409, `${c.name}’s ${cls.ability.toUpperCase()} is too low to cast ${levelName(lvl.level)}`);
+    const effect = effectOfSpell(spell.spellId);
+    const target = await targetFor(req, c, effect, spell.name);
+    const { rows: [info] } = await query("SELECT data->>'save' AS save FROM rule_entries WHERE id = $1", [spell.spellId]);
+
+    const message = await transaction(async (client) => {
+      if (cls.spontaneous && lvl.level > 0) {
+        if (lvl.left <= 0) throw new HttpError(409, `No ${levelName(lvl.level)} left today. Rest to get them back.`);
+        const all = await slotsUsed(c.id, client);
+        all[cls.classId] = { ...all[cls.classId], [lvl.level]: lvl.used + 1 };
+        await client.query('UPDATE characters SET spell_slots_used = $1 WHERE id = $2', [JSON.stringify(all), c.id]);
+      } else if (!cls.spontaneous) {
+        if (spell.prepared === 0) throw new HttpError(409, `Prepare ${spell.name} first`);
+        // Cantrips and orisons can be cast again and again once prepared.
+        if (lvl.level > 0) {
+          if (spell.cast >= spell.prepared) throw new HttpError(409, `Every prepared copy of ${spell.name} is used up. Rest to prepare again.`);
+          await client.query('UPDATE character_spells SET times_cast = times_cast + 1 WHERE id = $1', [spell.id]);
+        }
+      }
+      // Saves only matter against enemies, so harmless ones are left out.
+      const save = info?.save && !/^none|harmless/i.test(info.save) ? ` ${info.save.replace(/\s*;.*$/, '')}, DC ${lvl.dc}.` : '';
+      const done = effect ? await applyEffect(client, target, effect, cls.casterLevel, spell.name, `${c.name}’s spell`) : '';
+      const on = target.id !== c.id ? ` on ${target.name}` : '';
+      return done ? `Cast ${spell.name}${on}: ${done}.${save}` : `Cast ${spell.name}${on}.${save}`;
+    });
+    await reply(req, res, message);
+  }));
+
+  // POST /:id/items { useId, quantity? } or { name, quantity? }  ->  adds a usable item, or any other gear
+  router.post('/:id/items', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const quantity = req.body.quantity == null ? 1 : wholeIn(req.body.quantity, 1, 999, 'Add from 1 to 999 at a time');
+    const known = req.body.useId != null ? USABLE_ITEMS[req.body.useId] : null;
+    if (req.body.useId != null && !known) throw new HttpError(400, 'Unknown item');
+    const name = known ? known.name : requireText(req.body.name, 'Item name', 100);
+    // More of something already carried just adds to the pile. Wands and kits each keep their own charges.
+    const same = !known?.charges && c.items.find((i) => i.category === 'gear' && i.name === name && (i.useId ?? null) === (req.body.useId ?? null));
+    if (same) {
+      await query('UPDATE character_items SET quantity = least(quantity + $1, 9999) WHERE id = $2', [quantity, same.id]);
+    } else {
+      if (c.items.length >= MAX_ITEMS) throw new HttpError(400, `That’s the most gear one sheet can hold (${MAX_ITEMS} items)`);
+      await query(
+        `INSERT INTO character_items (character_id, name, category, quantity, charges, use_id)
+         VALUES ($1, $2, 'gear', $3, $4, $5)`,
+        [c.id, name, known?.charges ? 1 : quantity, known?.charges ?? null, req.body.useId ?? null]);
+    }
+    await reply(req, res, `Added ${quantity > 1 && !known?.charges ? `${quantity} × ` : ''}${name}.`);
+  }));
+
+  /** One piece of gear (not a weapon, armor or shield) on the character, or 404. */
+  const gearOf = (c, itemId) => {
+    const item = c.items.find((i) => i.id === itemId);
+    if (!item) throw new HttpError(404, 'That item isn’t on this sheet');
+    if (item.category !== 'gear') throw new HttpError(400, 'Change weapons and armor with Change build');
+    return item;
+  };
+
+  // PATCH /:id/items/:itemId { quantity }  ->  how many of it the character carries
+  router.patch('/:id/items/:itemId', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const item = gearOf(c, idParam(req.params.itemId));
+    const quantity = wholeIn(req.body.quantity, 1, 9999, 'Carry from 1 to 9,999');
+    await query('UPDATE character_items SET quantity = $1 WHERE id = $2', [quantity, item.id]);
+    await reply(req, res, null);
+  }));
+
+  // DELETE /:id/items/:itemId  ->  drops a piece of gear
+  router.delete('/:id/items/:itemId', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const item = gearOf(c, idParam(req.params.itemId));
+    await query('DELETE FROM character_items WHERE id = $1', [item.id]);
+    await reply(req, res, `Removed ${item.name}.`);
+  }));
+
+  // POST /:id/items/:itemId/use { targetId? }  ->  drinks, throws or uses an item, applies what it does, and uses it up
+  router.post('/:id/items/:itemId/use', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const item = gearOf(c, idParam(req.params.itemId));
+    const known = item.useId ? USABLE_ITEMS[item.useId] : null;
+    if (item.charges != null && item.charges <= 0) throw new HttpError(409, `${item.name} has no charges left`);
+    const effect = known?.spell ? effectOfSpell(known.spell) : null;
+    const target = await targetFor(req, c, effect, item.name);
+
+    const message = await transaction(async (client) => {
+      // Use it up: a charge from a wand or kit, otherwise one of the pile.
+      let left;
+      if (item.charges != null) {
+        left = item.charges - 1;
+        await client.query('UPDATE character_items SET charges = $1 WHERE id = $2', [left, item.id]);
+      } else {
+        left = item.quantity - 1;
+        if (left > 0) await client.query('UPDATE character_items SET quantity = $1 WHERE id = $2', [left, item.id]);
+        else await client.query('DELETE FROM character_items WHERE id = $1', [item.id]);
+      }
+      const remaining = item.charges != null ? `${left} charge${left === 1 ? '' : 's'} left` : `${left} left`;
+
+      if (effect) {
+        // Named after the spell, so a potion and the spell itself don't both count at once.
+        const done = await applyEffect(client, target, effect, known.cl, await spellName(known.spell, client), item.name);
+        return `${lead(known, item, target, c)}: ${done}. ${remaining}.`;
+      }
+      if (known?.thrown) {
+        const t = known.thrown;
+        const hit = t.dice ? roll(parseDice(t.dice)) : null;
+        const dmg = hit ? ` ${hit.total} ${t.kind} damage on a hit (${t.dice}: ${hit.rolls.join(' + ')}), and 1 ${t.kind} damage to everything next to the target.` : '';
+        return `Threw ${item.name}. Roll a ranged touch attack.${dmg}${known.note ? ` ${known.note}` : ''} ${remaining}.`;
+      }
+      if (known?.lasting) {
+        await client.query('DELETE FROM character_effects WHERE character_id = $1 AND name = $2', [target.id, item.name]);
+        await client.query(
+          'INSERT INTO character_effects (character_id, name, source, note, duration) VALUES ($1, $2, $3, $4, $5)',
+          [target.id, item.name, item.name, known.lasting.note, known.lasting.duration]);
+        return `${lead(known, item, target, c)}: ${known.lasting.note} for ${known.lasting.duration}. ${remaining}.`;
+      }
+      return `Used ${item.name}.${known?.note ? ` ${known.note}` : ''} ${remaining}.`;
+    });
+    await reply(req, res, message);
+  }));
+
+  // DELETE /:id/effects/:effectId  ->  ends a spell or potion that's working on the character
+  router.delete('/:id/effects/:effectId', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const effect = c.sheet.effects.find((e) => e.id === idParam(req.params.effectId));
+    if (!effect) throw new HttpError(404, 'That effect already ended');
+    await transaction(async (client) => {
+      await changingEffects(client, c.id, () => client.query('DELETE FROM character_effects WHERE id = $1', [effect.id]));
+      await syncCombat(client, c.id);
+    });
+    await reply(req, res, `${effect.name} ended.`);
+  }));
+
+  // POST /:id/rest  ->  a night's rest: spells and mythic power come back, effects end, and 1 HP per level heals
+  router.post('/:id/rest', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const message = await transaction(async (client) => {
+      await changingEffects(client, c.id, () => client.query('DELETE FROM character_effects WHERE character_id = $1', [c.id]));
+      const { hp, level } = (await loadCharacter(client, c.id)).sheet;
+      const healed = Math.max(0, Math.min(level, hp.max - hp.current));
+      await client.query(
+        `UPDATE characters SET hp_current = hp_current + $1, hp_temp = 0, spell_slots_used = '{}', mythic_power_used = 0,
+           updated_at = now() WHERE id = $2`, [healed, c.id]);
+      await client.query('UPDATE character_spells SET times_cast = 0 WHERE character_id = $1', [c.id]);
+      await syncCombat(client, c.id);
+      const ended = c.sheet.effects.length;
+      const parts = [
+        healed ? `heals ${healed} HP` : null,
+        c.sheet.spells.length ? 'gets every spell back' : null,
+        c.sheet.mythic ? 'gets mythic power back' : null,
+        ended ? `${ended} effect${ended === 1 ? ' ends' : 's end'}` : null,
+      ].filter(Boolean);
+      return parts.length ? `${c.name} rests for the night: ${listWords(parts)}.` : `${c.name} rests for the night.`;
+    });
+    await reply(req, res, message);
+  }));
+}
+
+/** How a message about using an item starts: "Drank …", "Gave Ysolde …" or "Used … on Ysolde". */
+function lead(known, item, target, user) {
+  const other = target.id !== user.id;
+  if (known.verb === 'Drink') return other ? `Gave ${target.name} ${item.name}` : `Drank ${item.name}`;
+  return `Used ${item.name}${other ? ` on ${target.name}` : ''}`;
+}
+
+/** "a, b and c" */
+const listWords = (parts) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`);
+
+/** A spell's name in the rules library, from the last part of its id, like 'mage-armor'. */
+async function spellName(key, client) {
+  const { rows } = await client.query("SELECT name FROM rule_entries WHERE kind = 'spell' AND id LIKE 'pf1e:crb:spells/' || $1", [key]);
+  return rows[0]?.name || key;
+}
+
+/** A character's spontaneous slots used today, straight from the database. */
+async function slotsUsed(id, client = { query }) {
+  const { rows } = await client.query('SELECT spell_slots_used FROM characters WHERE id = $1', [id]);
+  return rows[0]?.spell_slots_used || {};
+}
