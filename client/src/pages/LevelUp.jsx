@@ -13,7 +13,7 @@ import { BASE_ABILITIES, MAX_TIER, MYTHIC_PATHS, boostCount, mythicTier, surgeDi
 import { buildFromCharacter, toServer } from './CharacterCreator.jsx';
 import { SkillsStep, FeatsStep } from '../creator/steps.jsx';
 import { WeaponTraining } from '../creator/choices.jsx';
-import { MythicStep, buildLevel } from '../creator/mythic.jsx';
+import { MythicStep, NewTierPicks, buildLevel } from '../creator/mythic.jsx';
 import { ABILITY_NAMES, signed } from '../creator/format.js';
 
 const ORDINAL = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -52,6 +52,22 @@ function sheetFor(b, classesById, racesById) {
   return { ...r, sheet: r.sheet || checkBuild({ ...toServer(b), name: b.name || 'Unnamed' }, classesById, racesById).sheet };
 }
 
+/**
+ * The mythic part of the build after leveling up. start is the character's mythic picks before; edited holds what the
+ * player picked on this page. Without a new tier, picks for it are dropped, so ticking and unticking leaves nothing behind.
+ */
+function mythicAfter(start, edited, tierNow, newLevel) {
+  if (!start && !tierNow) return null;
+  const m = edited || { path: '', tierLevels: [], feature: '', abilities: [], boosts: [] };
+  const tierLevels = [...(start?.tierLevels || []), ...(tierNow ? [newLevel] : [])];
+  return {
+    ...m,
+    tierLevels,
+    abilities: (m.abilities || []).slice(0, tierLevels.length),
+    boosts: (m.boosts || []).slice(0, boostCount(tierLevels.length)),
+  };
+}
+
 /** Adds one level of the picked class to each set of classes (two sets for gestalt). */
 function withPicks(classes, picks) {
   let next = classes.map((c) => ({ ...c }));
@@ -82,8 +98,10 @@ function LevelUpForm({ ch, options }) {
   const [saveError, setSaveError] = useState(null);
   const update = (changes) => setBuild((b) => ({ ...b, ...changes }));
 
+  // A mythic character can gain a tier at this level; anyone else can become mythic, with their first tier here.
   const mythic = start.choices.mythic;
-  const canGainTier = Boolean(mythic) && mythicTier(mythic) < MAX_TIER;
+  const canGainTier = !mythic || mythicTier(mythic) < MAX_TIER;
+  const newTier = mythicTier(mythic) + 1;
   const final = useMemo(() => {
     const abilities = { ...start.abilities };
     if (boost) abilities[boost] += 1;
@@ -96,7 +114,7 @@ function LevelUpForm({ ch, options }) {
       abilityMethod: 'rolled',
       choices: {
         ...build.choices,
-        mythic: m && { ...m, tierLevels: tierNow ? [...mythic.tierLevels, newLevel] : mythic.tierLevels },
+        mythic: mythicAfter(mythic, m, tierNow, newLevel),
       },
     };
   }, [build, start, picks, boost, tierNow, mythic, newLevel]);
@@ -153,7 +171,9 @@ function LevelUpForm({ ch, options }) {
       {canGainTier && (
         <label className="checkbox tier-now">
           <input type="checkbox" checked={tierNow} onChange={(e) => setTierNow(e.target.checked)} />
-          {ch.name} gained a mythic tier at this level (tier {mythicTier(mythic) + 1})
+          {mythic
+            ? `${ch.name} gained a mythic tier at this level (tier ${newTier})`
+            : `${ch.name} became mythic at this level (their first mythic tier)`}
         </label>
       )}
 
@@ -172,8 +192,10 @@ function LevelUpForm({ ch, options }) {
           <WeaponTraining build={final} update={update} />
           {tierNow && (
             <section className="level-choice">
-              <h2>Mythic tier {mythicTier(mythic) + 1}</h2>
-              <MythicStep build={final} update={update} options={options} />
+              <h2>{mythic ? `Mythic tier ${newTier}` : 'Becoming mythic'}</h2>
+              {mythic
+                ? <NewTierPicks build={final} update={update} options={options} />
+                : <MythicStep build={final} update={update} options={options} />}
             </section>
           )}
         </>

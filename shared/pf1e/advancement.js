@@ -88,6 +88,8 @@ export function levelUpProblems(before, after) {
       }
       if (!sameStart(was.abilities, now.abilities) || !sameStart(was.boosts, now.boosts)) problems.push('Leveling up can’t change earlier mythic picks.');
     }
-  } else if (now) problems.push('Leveling up can’t make a character mythic. Use Change build for that.');
+  } else if (now && (now.tierLevels.length !== 1 || now.tierLevels[0] !== level + 1)) {
+    problems.push(`A character who becomes mythic now gains their first tier at level ${level + 1}.`);
+  }
   return problems;
 }

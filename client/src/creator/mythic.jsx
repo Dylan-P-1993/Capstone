@@ -73,6 +73,47 @@ export function MythicLevels({ build, update }) {
   );
 }
 
+/**
+ * Only the picks a newly gained tier gives, for the Level up page: its path ability, and +2 to an ability at an even tier.
+ * Earlier picks and the path stay as they are.
+ */
+export function NewTierPicks({ build, update, options }) {
+  const mythic = build.choices.mythic;
+  const tier = mythicTier(mythic);
+  const path = (options.mythic || []).find((p) => p.key === mythic.path);
+  const set = (changes) => update({ choices: { ...build.choices, mythic: { ...mythic, ...changes } } });
+  if (!path) return null;
+  const boostSlot = tier % 2 === 0 ? boostCount(tier) - 1 : null;
+  return (
+    <div className="form mythic-step">
+      <p className="muted">{path.name} path. This tier gives one path ability{boostSlot !== null && ' and +2 to an ability score'}.</p>
+      {boostSlot !== null && (
+        <label className="inline-label">
+          +2 to
+          <select
+            value={mythic.boosts[boostSlot] || ''}
+            onChange={(e) => {
+              const boosts = [...mythic.boosts];
+              boosts[boostSlot] = e.target.value;
+              set({ boosts });
+            }}
+          >
+            <option value="">Choose…</option>
+            {ABILITIES.map((ab) => <option key={ab} value={ab}>{ABILITY_NAMES[ab]}</option>)}
+          </select>
+        </label>
+      )}
+      <ol className="path-picks">
+        <PathAbilityPick slot={tier - 1} path={path} mythic={mythic} onPick={(id) => {
+          const abilities = Array.from({ length: tier }, (_, j) => mythic.abilities[j] || '');
+          abilities[tier - 1] = id;
+          set({ abilities });
+        }} />
+      </ol>
+    </div>
+  );
+}
+
 /** Step: the mythic path and what each tier lets the player choose. */
 export function MythicStep({ build, update, options }) {
   const mythic = build.choices.mythic;

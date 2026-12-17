@@ -78,3 +78,22 @@ test('a mythic tier gained now must be at the new level', () => {
   const wrong = after({ choices: { mythic: { ...m, tierLevels: [1, 2] } } });
   assert.match(levelUpProblems(was, wrong).join(' '), /level 4/);
 });
+
+test('a character can become mythic at a level-up, with the first tier at the new level', () => {
+  const first = { path: 'champion', feature: 'f', tierLevels: [4], abilities: ['a'], boosts: [] };
+  assert.deepEqual(levelUpProblems(before, after({ choices: { mythic: first } })), []);
+  assert.match(levelUpProblems(before, after({ choices: { mythic: { ...first, tierLevels: [2] } } })).join(' '), /first tier at level 4/);
+  assert.match(levelUpProblems(before, after({ choices: { mythic: { ...first, tierLevels: [1, 4] } } })).join(' '), /first tier at level 4/);
+});
+
+test('gestalt: both sets of classes gain one level each', () => {
+  const g = { ...before, gestalt: true, classes: [{ id: 'fighter', levels: 3, track: 1 }, { id: 'wizard', levels: 3, track: 2 }] };
+  const both = { ...g, abilities: { ...g.abilities, str: 17 }, classes: [{ id: 'fighter', levels: 4, track: 1 }, { id: 'wizard', levels: 4, track: 2 }] };
+  assert.deepEqual(levelUpProblems(g, both), []);
+  // A new class can start on either set.
+  const multi = { ...both, classes: [{ id: 'fighter', levels: 4, track: 1 }, { id: 'wizard', levels: 3, track: 2 }, { id: 'rogue', levels: 1, track: 2 }] };
+  assert.deepEqual(levelUpProblems(g, multi), []);
+  const oneSet = { ...both, classes: [{ id: 'fighter', levels: 4, track: 1 }, { id: 'wizard', levels: 3, track: 2 }] };
+  assert.match(levelUpProblems(g, oneSet).join(' '), /Gestalt set 2 must gain exactly one level/);
+  assert.match(levelUpProblems(g, { ...both, gestalt: false }).join(' '), /gestalt on or off/);
+});
