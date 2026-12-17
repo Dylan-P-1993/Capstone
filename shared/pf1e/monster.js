@@ -24,6 +24,24 @@ export function parseMonster(data = {}) {
   };
 }
 
+/** Turns a CR like "1/2" or "5" into a number for sorting and filtering, or null if it has none. */
+export function crValue(cr) {
+  const text = String(cr ?? '');
+  const part = /^(\d+)\/(\d+)$/.exec(text);
+  if (part) return Number(part[1]) / Number(part[2]);
+  const whole = /^\d+/.exec(text);
+  return whole ? Number(whole[0]) : null;
+}
+
+// The CRs a GM can filter the monster list by.
+export const CR_CHOICES = ['1/8', '1/6', '1/4', '1/3', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))];
+
+// The creature types in the bestiary, for the monster list's filter.
+export const CREATURE_TYPES = [
+  'aberration', 'animal', 'construct', 'dragon', 'fey', 'humanoid', 'magical beast',
+  'monstrous humanoid', 'ooze', 'outsider', 'plant', 'undead', 'vermin',
+];
+
 /** The word players see instead of a monster's hidden HP. */
 export function healthWord(current, max) {
   if (current <= 0) return 'Down';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMonster, healthWord } from '../../shared/pf1e/monster.js';
+import { parseMonster, healthWord, crValue } from '../../shared/pf1e/monster.js';
 
 test('reads HP, AC, initiative and XP from a stat block', () => {
   const m = parseMonster({
@@ -28,4 +28,13 @@ test('the health words players see', () => {
   assert.equal(healthWord(2, 10), 'Near death');
   assert.equal(healthWord(0, 10), 'Down');
   assert.equal(healthWord(-4, 10), 'Down');
+});
+
+test('turns CRs into numbers for sorting, fractions included', () => {
+  assert.equal(crValue('1/2'), 0.5);
+  assert.equal(crValue('1/8'), 0.125);
+  assert.equal(crValue('12'), 12);
+  assert.equal(crValue('17/'), 17);
+  assert.equal(crValue('&mdash'), null);
+  assert.equal(crValue(undefined), null);
 });

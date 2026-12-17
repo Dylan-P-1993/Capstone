@@ -3,6 +3,7 @@ import { query } from '../db/index.js';
 import { HttpError, wrap } from '../lib/http.js';
 import { optionalUser } from '../middleware/auth.js';
 import { characterOptions } from '../lib/characterBuild.js';
+import { parseMonster, crValue, CREATURE_TYPES } from '../../../shared/pf1e/monster.js';
 
 const router = Router();
 // Anyone can read the rules, with or without an account.
@@ -61,6 +62,54 @@ router.get('/search', wrap(async (req, res) => {
     total: rows[0]?.total ?? 0,
     limit,
     offset,
+  });
+}));
+
+// A CR as a number in SQL: "1/2" is 0.5, "5" is 5, and anything else is null.
+const CR_NUMBER = `CASE WHEN data->>'cr' ~ '^\\d+/\\d+$'
+    THEN split_part(data->>'cr', '/', 1)::numeric / nullif(split_part(data->>'cr', '/', 2)::numeric, 0)
+  WHEN data->>'cr' ~ '^\\d+' THEN substring(data->>'cr' from '^\\d+')::numeric END`;
+
+/** Reads an optional CR like "1/2" from the query string. */
+function crFilter(value, field) {
+  if (value === undefined || value === '') return null;
+  const n = typeof value === 'string' && value.length < 8 ? crValue(value) : null;
+  if (n === null) throw new HttpError(400, `${field} is not a CR`);
+  return n;
+}
+
+// GET /api/rules/monsters?q=goblin&type=humanoid&crMin=1/2&crMax=3&limit=30&offset=0
+// Monsters with stat blocks for the encounter builder, lowest CR first, with the numbers the list shows.
+router.get('/monsters', wrap(async (req, res) => {
+  const q = textFilter(req.query.q, 'Search', 200) ?? '';
+  const type = textFilter(req.query.type, 'Type', 40);
+  if (type && !CREATURE_TYPES.includes(type)) throw new HttpError(400, 'Unknown creature type');
+  const crMin = crFilter(req.query.crMin, 'Lowest CR');
+  const crMax = crFilter(req.query.crMax, 'Highest CR');
+  const limit = numberFilter(req.query.limit, 30, 1, 100);
+  const offset = numberFilter(req.query.offset, 0, 0, 100000);
+
+  const { rows } = await query(
+    `SELECT id, name, source_book, data, count(*) OVER ()::int AS total
+     FROM (SELECT *, ${CR_NUMBER} AS cr FROM rule_entries WHERE kind = 'creature' AND data->>'hp' IS NOT NULL) m,
+          websearch_to_tsquery('english', $1) AS words
+     WHERE ($1 = '' OR search @@ words OR lower(name) LIKE $2)
+       AND ($3::text IS NULL OR lower(data->>'type') = $3)
+       AND ($4::numeric IS NULL OR cr >= $4)
+       AND ($5::numeric IS NULL OR cr <= $5)
+     ORDER BY lower(name) = lower($1) DESC, cr NULLS LAST, name, id
+     LIMIT $6 OFFSET $7`,
+    [q, `%${escapeLike(q.toLowerCase())}%`, type, crMin, crMax, limit, offset],
+  );
+  res.json({
+    monsters: rows.map((r) => {
+      const m = parseMonster(r.data);
+      return {
+        id: r.id, name: r.name, book: r.source_book, cr: m.cr, type: m.type?.toLowerCase() ?? null,
+        size: m.size, hp: m.hp, ac: m.ac, xp: m.xp,
+      };
+    }),
+    total: rows[0]?.total ?? 0,
   });
 }));
 
