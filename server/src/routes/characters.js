@@ -128,6 +128,18 @@ characters.patch('/:id/hp', wrap(async (req, res) => {
   res.json({ hp: { max, current, temp } });
 }));
 
+// PATCH /api/characters/:id/mythic-power { used }  ->  { mythic: { powerUsed, powerMax } }
+// Uses of mythic power spent today, from 0 up to the most the character has. 0 means fully rested.
+characters.patch('/:id/mythic-power', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const m = c.sheet.mythic;
+  if (!m) throw new HttpError(400, `${c.name} isn’t mythic`);
+  const used = Number(req.body.used);
+  if (!Number.isInteger(used) || used < 0 || used > m.powerMax) throw new HttpError(400, `Uses spent must be from 0 to ${m.powerMax}`);
+  await query('UPDATE characters SET mythic_power_used = $1, updated_at = now() WHERE id = $2', [used, c.id]);
+  res.json({ mythic: { powerUsed: used, powerMax: m.powerMax } });
+}));
+
 // PATCH /api/characters/:id { name?, alignment?, str?, dex?, con?, int?, wis?, cha? }
 // Ability scores can only change while the sheet is unlocked, so nobody changes them by accident.
 const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];

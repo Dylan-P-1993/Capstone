@@ -2,6 +2,7 @@
 import { checkBuild, classFromEntry } from '../../../shared/pf1e/build.js';
 import { RACES } from '../../../shared/pf1e/races.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
+import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { HttpError } from './http.js';
 
 // The classes never change while the server runs, so they're loaded once.
@@ -39,12 +40,56 @@ export async function loadRaces(db) {
 /** The races as a lookup by id, for checking builds and working out sheets. */
 export const racesById = async (db) => Object.fromEntries((await loadRaces(db)).map((r) => [r.id, r]));
 
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ', times: '×', ndash: '–', mdash: '—', frac12: '½' };
+
+/** Rules text as plain words: entities like &times; turned into ×, and cut after about 230 characters at a word, with "…". */
+function shortText(html) {
+  const text = html
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&([a-z0-9]+);/gi, (m, name) => ENTITIES[name.toLowerCase()] ?? m)
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (text.length <= 240) return text;
+  return `${text.slice(0, 230).replace(/\s+\S*$/, '')}…`;
+}
+
+// The mythic choices never change while the server runs either.
+let mythicCache = null;
+
+/**
+ * Every mythic path with its 1st-tier feature choices and the path abilities it can pick, each with a short description.
+ * Path abilities come from the path's own lists and the universal lists, and say which tier they need.
+ */
+export async function loadMythicOptions(db) {
+  if (!mythicCache) {
+    const { rows } = await db.query(
+      `SELECT id, name, left(regexp_replace(body_html, '<[^>]+>', ' ', 'g'), 600) AS text FROM rule_entries
+       WHERE kind = 'ability' AND id LIKE 'pf1e:ma:rules/mythic-heroes/%' ORDER BY name`,
+    );
+    const tidy = (r) => ({ id: r.id, name: r.name, text: shortText(r.text) });
+    mythicCache = Object.entries(MYTHIC_PATHS).map(([key, path]) => ({
+      key,
+      name: path.name,
+      hp: path.hp,
+      about: path.about,
+      featureName: path.feature.name,
+      features: rows.filter((r) => r.id.startsWith(path.feature.prefix)).map(tidy),
+      abilities: rows
+        .map((r) => ({ ...tidy(r), tier: pathAbilityTier(r.id, key), universal: r.id.includes('/universal-path-abilities/') }))
+        .filter((r) => r.tier !== null)
+        .sort((a, b) => a.tier - b.tier || a.universal - b.universal || a.name.localeCompare(b.name)),
+    }));
+  }
+  return mythicCache;
+}
+
 /** Everything the creator needs to offer: races, classes and equipment. */
 export async function characterOptions(db) {
   return {
     races: await loadRaces(db),
     classes: await loadClasses(db),
     equipment: EQUIPMENT,
+    mythic: await loadMythicOptions(db),
   };
 }
 
@@ -59,6 +104,12 @@ export async function validateBuild(db, build) {
     const ids = [...new Set(input.feats.map((f) => f.id))];
     const { rows } = await db.query("SELECT id FROM rule_entries WHERE kind = 'feat' AND id = ANY($1)", [ids]);
     if (rows.length !== ids.length) problems.push('One of the feats isn’t in the rules library.');
+  }
+  const mythic = input?.choices.mythic;
+  if (!problems.length && mythic) {
+    const ids = [...new Set([mythic.feature, ...mythic.abilities])];
+    const { rows } = await db.query("SELECT id FROM rule_entries WHERE kind = 'ability' AND id = ANY($1)", [ids]);
+    if (rows.length !== ids.length) problems.push('One of the mythic abilities isn’t in the rules library.');
   }
   if (problems.length) throw new HttpError(400, problems.join(' '));
   return { sheet, input };

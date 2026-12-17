@@ -52,7 +52,16 @@ export async function loadCharacter(db, id) {
     conditions: conds.rows.map((c) => c.name),
     hpCurrent: ch.hp_current,
     hpTemp: ch.hp_temp,
+    mythicPowerUsed: ch.mythic_power_used,
   };
+  const sheet = computeCharacter(input);
+
+  // Names for the mythic picks, which are stored as rules library ids.
+  const m = sheet.mythic;
+  const mythicIds = m ? [m.feature, ...m.abilities, ...m.base.map((b) => b.id), m.capstone?.id].filter(Boolean) : [];
+  const mythicNames = mythicIds.length
+    ? Object.fromEntries((await db.query('SELECT id, name FROM rule_entries WHERE id = ANY($1)', [mythicIds])).rows.map((r) => [r.id, r.name]))
+    : {};
 
   return {
     id: ch.id,
@@ -72,6 +81,7 @@ export async function loadCharacter(db, id) {
     skills: input.skills,
     abilities: input.abilities,
     activeConditions: conds.rows,
-    sheet: computeCharacter(input),
+    mythicNames,
+    sheet,
   };
 }
