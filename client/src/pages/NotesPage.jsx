@@ -6,7 +6,15 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
 
 const NEW = 'new';
-const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** When a note was saved: "Today, 6:23 PM", "Yesterday, 9:10 AM", or the date for anything older. */
+function when(iso) {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString(undefined, { timeStyle: 'short' });
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86400000);
+  if (days === 0) return `Today, ${time}`;
+  if (days === 1) return `Yesterday, ${time}`;
+  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
 
 /** My private notes: a list on the left page and the open note on the right. Inside a campaign, that campaign's notes; in my own book, personal ones. */
 export default function NotesPage() {
@@ -124,7 +132,7 @@ function NoteForm({ apiBase, note, onSaved, onDeleted }) {
           maxLength={120}
           required
           autoFocus={!note}
-          placeholder="Session 2 recap"
+          placeholder="e.g. Session 2 recap"
         />
       </label>
       <label>

@@ -66,7 +66,7 @@ export default function BestiaryPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="goblin, dragon, undead…"
+            placeholder="e.g. goblin, dragon, undead"
           />
           {results.loading && <Loading label="Searching…" />}
           <ErrorNote error={results.error} onRetry={results.reload} />
@@ -107,7 +107,12 @@ export default function BestiaryPage() {
         selected ? (
           <Monster key={selected} entryId={selected} campaignId={id ? Number(id) : null} onClose={() => change('entry', null)} />
         ) : (
-          <p className="muted bestiary-hint">Choose a monster to read its stat block and add it to an encounter.</p>
+          <div className="empty-state">
+            <h2>Pick a monster</h2>
+            <p className="muted bestiary-hint">
+              Choose one from the list to read its stat block. From there you can add it to an encounter, as many as you need.
+            </p>
+          </div>
         )
       }
     />

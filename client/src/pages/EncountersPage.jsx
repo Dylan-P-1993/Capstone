@@ -35,18 +35,37 @@ function PlayerCombat({ campaignId }) {
             <p className="muted">When your GM starts a fight, the initiative order shows up here by itself.</p>
           </div>
         }
-        right={null}
+        right={
+          <div>
+            <h2>While you wait</h2>
+            <p>
+              Your <Link to={`/campaigns/${campaignId}/sheet`}>character sheet</Link> has quick rolls for initiative,
+              attacks and saves, with your bonuses already added.
+            </p>
+            <p className="muted">
+              Once the fight starts, you’ll see whose turn it is, your HP and conditions, and an End my turn button when
+              it’s your go.
+            </p>
+          </div>
+        }
       />
     );
   }
 
   const mine = fight.combatants.filter((c) => c.ownerId === user.id);
+  const acting = fight.combatants.find((c) => c.id === fight.currentCombatantId);
+  const myTurn = fight.status === 'active' && acting?.ownerId === user.id;
   return (
     <Spread
       left={
         <div className="player-combat">
           <p className="eyebrow">Initiative</p>
           <h1 className="title small">{fight.name}</h1>
+          {myTurn && (
+            <p className="your-turn" role="status">
+              It’s your turn, {acting.name}!
+            </p>
+          )}
           {/* Errors from a check are shown, but the last good copy of the fight stays on screen. */}
           <ErrorNote error={live.error} />
           {mine.length > 0 ? (
@@ -167,7 +186,7 @@ export function EncounterList({ list, encounters, selectedId, onSelect, createPa
             id="new-encounter-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Goblin ambush"
+            placeholder="e.g. Goblin ambush"
             maxLength={100}
             required
           />
@@ -383,7 +402,7 @@ function AddCombatants({ encounter, run }) {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="goblin, owlbear…"
+            placeholder="e.g. goblin, owlbear"
           />
         </label>
         <label className="inline-label">

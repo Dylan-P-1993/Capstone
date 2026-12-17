@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import { Spread } from '../components/Book.jsx';
 import { characterPath } from '../paths.js';
 import { api, saveCharacterRulesAhead } from '../api.js';
+import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import DiceTray from '../components/DiceTray.jsx';
@@ -62,6 +63,7 @@ export default function CharacterSheet() {
   const [actionError, setActionError] = useState(null);
   const navigate = useNavigate();
   const rulesBase = useRulesBase();
+  const { user } = useAuth();
   const character = data?.character;
 
   // Save the rules this character uses, so their class, race and feats open even without a connection.
@@ -137,7 +139,7 @@ export default function CharacterSheet() {
           <h1 className="sheet-name" id="sheet-name">{ch.name}</h1>
           <p className="muted">
             {s.race} {ch.classes.map((c) => `${c.name} ${c.levels}`).join(' / ')}
-            {ch.alignment && ` · ${ch.alignment}`} · played by {ch.owner}
+            {ch.alignment && ` · ${ch.alignment}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
           </p>
         </div>
         {ch.canEdit && (
@@ -164,6 +166,8 @@ export default function CharacterSheet() {
         </div>
       )}
       <ErrorNote error={actionError} />
+      {/* On a phone the dice come after the long skill list, so this jumps straight to them. */}
+      <a href="#quick-rolls" className="jump-link small">Jump to quick rolls ↓</a>
       {s.warnings.length > 0 && (
         <ul className="warnings">
           {s.warnings.map((w) => (
@@ -256,9 +260,13 @@ export default function CharacterSheet() {
     </article>
   );
 
+  // Weapons are listed under Attacks, so Gear shows everything else.
+  const gear = ch.items.filter((i) => i.category !== 'weapon');
   const right = (
     <div className="sheet">
-      <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
+      <div id="quick-rolls">
+        <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
+      </div>
       <section>
         <h2>Attacks</h2>
         <table className="table">
@@ -283,6 +291,7 @@ export default function CharacterSheet() {
               <tr>
                 <td colSpan="4" className="muted">
                   No weapons equipped.
+                  {ch.canEdit && ' To add some, unlock the sheet and choose Change build.'}
                 </td>
               </tr>
             )}
@@ -299,14 +308,17 @@ export default function CharacterSheet() {
             </li>
           ))}
         </ul>
-        <h2>Gear</h2>
-        <ul className="feat-list">
-          {ch.items
-            .filter((i) => i.category !== 'weapon')
-            .map((i) => (
+        {!ch.feats.length && <p className="muted">No feats chosen.</p>}
+        <h2 className="space-above-small">Gear</h2>
+        {gear.length ? (
+          <ul className="feat-list">
+            {gear.map((i) => (
               <li key={i.id}>{i.name}</li>
             ))}
-        </ul>
+          </ul>
+        ) : (
+          <p className="muted">No armor or other gear yet.</p>
+        )}
       </section>
       <Situational notes={s.situational} />
       <Spells spells={s.spells} classes={ch.classes} rulesBase={rulesBase} />
@@ -329,6 +341,8 @@ export function CharacterRedirect({ edit = false }) {
 /** Which campaign the character plays in, and a way for its player to move it in or out. */
 function CampaignPlace({ character, onMoved }) {
   const navigate = useNavigate();
+  // Inside a campaign's book, the book knows the campaign's name.
+  const campaignName = useOutletContext()?.campaign?.name;
   const campaigns = useApi(character.campaignId ? null : '/campaigns');
   const [target, setTarget] = useState('');
   const [error, setError] = useState(null);
@@ -353,7 +367,9 @@ function CampaignPlace({ character, onMoved }) {
       <h2>Campaign</h2>
       {character.campaignId ? (
         <>
-          <p className="muted">This character plays in this campaign.</p>
+          <p className="muted">
+            {character.name} plays in {campaignName ? <strong>{campaignName}</strong> : 'this campaign'}.
+          </p>
           <button
             type="button"
             className="button ghost small"
