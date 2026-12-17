@@ -87,7 +87,7 @@ main:focus { outline: none; }
 }
 .button:hover { filter: brightness(1.08); }
 .button:active { transform: translateY(1px); box-shadow: 0 1px 0 #5e1b12; }
-.button:disabled { opacity: 0.5; cursor: default; }
+.button:disabled { opacity: 0.5; cursor: default; filter: saturate(0.4); }
 .button.ghost { background: transparent; color: var(--rubric); box-shadow: none; }
 .button.small { font-size: 0.9rem; padding: 0.25rem 0.75rem; }
 .link-button {
@@ -107,6 +107,8 @@ main:focus { outline: none; }
 }
 .error-note .link-button { margin-left: 0.75rem; }
 .empty-state { text-align: center; padding: 3rem 1rem; }
+/* Hints in empty boxes are lighter and slanted, so they never look like something already typed. */
+input::placeholder, textarea::placeholder { color: var(--ink-faint); opacity: 0.75; font-style: italic; }
 
 /* Shown under the top bar when there's no connection or a saved copy is on screen. */
 .offline-banner {
@@ -180,6 +182,8 @@ input:focus, select:focus, textarea:focus {
 .rule-name { font-family: var(--display); font-size: 1.2rem; }
 .rule-book { margin-left: 0.6rem; font-size: 0.9rem; }
 .rule-summary { margin: 0.2rem 0 0; color: var(--ink-soft); }
+/* In lists, long summaries stop after three lines. The whole text is on the rule's own page. */
+.rule-list .rule-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .feat-prereq { margin: 0.15rem 0 0; font-size: 0.95rem; }
 .feat-prereq strong { font-family: var(--caps); font-weight: normal; color: var(--ink-soft); }
 .feat-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; align-items: end; }
@@ -283,9 +287,9 @@ input:focus, select:focus, textarea:focus {
 
 /* Character creator */
 .small { font-size: 0.9rem; }
-.creator-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1.25rem 0; padding: 0; }
+.creator-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 1.25rem 0; padding: 0; }
 .creator-steps button {
-  cursor: pointer; padding: 0.3rem 0.8rem; border-radius: 999px; font-family: var(--caps);
+  cursor: pointer; padding: 0.25rem 0.6rem; font-size: 0.95rem; border-radius: 999px; font-family: var(--caps);
   border: 1px solid var(--rule-dark); background: rgba(255, 252, 240, 0.5); color: var(--ink-soft);
 }
 .creator-steps button.current { background: var(--rubric); border-color: #5e1b12; color: var(--parchment-light); }
@@ -371,7 +375,8 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .encounter-link.chosen { border-left-color: var(--rubric); background: rgba(201, 163, 90, 0.18); }
 .encounter-name { font-family: var(--display); font-size: 1.1rem; }
 .status { font-family: var(--caps); font-size: 0.85rem; padding: 0 0.45em; border-radius: 999px; border: 1px solid var(--rule-dark); color: var(--ink-soft); vertical-align: middle; }
-.status-active { border-color: var(--green); color: var(--green); }
+/* A running fight stands out in the list. */
+.status-active { border-color: var(--green); color: var(--parchment-light); background: var(--green); }
 .status-ended { color: var(--ink-faint); }
 .encounter-detail h2 { margin: 0; }
 .encounter-detail > .title-row { justify-content: space-between; margin-bottom: 0.75rem; }
@@ -401,9 +406,10 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .combatant-main { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .init, .init-input { width: 3.5rem; flex: none; text-align: center; font-family: var(--display); font-size: 1.2rem; }
 .init-input { padding: 0.15rem 0.25rem; }
-.combatant-name { flex: 1 1 160px; font-family: var(--display); font-size: 1.15rem; }
+.combatant-name { flex: 1 1 120px; font-family: var(--display); font-size: 1.15rem; }
 .turn-marker { color: var(--rubric); }
 .combatant-hp { display: grid; min-width: 150px; }
+.change-button { flex: none; width: 3rem; text-align: right; }
 .combatant-hp .hp-bar { margin: 0.1rem 0; height: 6px; }
 .health { font-family: var(--caps); }
 .health-wounded { color: var(--hp-mid); }
@@ -519,7 +525,25 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 }
 .leaf h2 { font-size: 1.5rem; }
 .leaf > :first-child { margin-top: 0; }
+/* Room between a page's title and the first thing under it. */
+.leaf .title { margin-bottom: 0.9rem; }
+.leaf .title-row { margin-bottom: 0.9rem; }
+.leaf .title-row .title, .leaf .empty-state .title { margin-bottom: 0; }
 .space-above { margin-top: 2rem; }
+.space-above-small { margin-top: 1.25rem; }
+.plain-list { list-style: none; margin: 0.25rem 0; padding: 0; }
+.plain-list li { padding: 0.2rem 0; }
+.my-place > p:first-child { margin-top: 0; }
+.my-place h2 { margin-top: 1.25rem; }
+/* A clear banner on the player's combat page when it's their go. */
+.your-turn {
+  margin: 0 0 1rem; padding: 0.6rem 0.9rem; border-radius: var(--radius);
+  font-family: var(--caps); font-size: 1.15rem; color: var(--parchment-light); background: var(--rubric);
+  box-shadow: 0 0 0 3px var(--gold-light);
+}
+/* Only needed on phones, where the dice sit below the skills. */
+.jump-link { display: none; }
+@media (max-width: 800px) { .jump-link { display: inline-block; margin: 0 0 0.75rem; } }
 
 /* Ribbon bookmarks hanging out of the right edge, each its own color. */
 .ribbons { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 28px; margin-left: -4px; position: relative; z-index: 0; }
@@ -598,9 +622,10 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   .book-body { flex-direction: column; align-items: stretch; }
   /* The ribbons move to the top edge, like tabs. */
   .ribbons { order: -1; flex-direction: row; gap: 4px; padding: 0 0.25rem; margin: 0 0 -4px; overflow-x: auto; scrollbar-width: none; }
+  /* Every ribbon shares the width, so none falls off the right edge. */
   .ribbon, .ribbon:hover, .ribbon.active {
-    flex: 1 1 auto; width: auto; min-width: 0; padding: 0.5rem 0.4rem 0.75rem; border-radius: 6px 6px 0 0;
-    font-size: 0.85rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex: 1 1 0; width: auto; min-width: 0; padding: 0.5rem 0.2rem 0.75rem; border-radius: 6px 6px 0 0;
+    font-size: 0.8rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .binding { padding: 6px; }
   .spread { grid-template-columns: minmax(0, 1fr); min-height: 0; }

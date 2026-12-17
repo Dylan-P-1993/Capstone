@@ -147,10 +147,13 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
             <span className={`health health-${(c.health || '').replace(' ', '-').toLowerCase()}`}>{c.health}</span>
           )}
         </span>
-        {canEdit && (
-          <button type="button" className="link-button small" onClick={() => setOpen(!open)} aria-expanded={open}>
+        {canEdit ? (
+          <button type="button" className="link-button small change-button" onClick={() => setOpen(!open)} aria-expanded={open}>
             {open ? 'Close' : 'Change'}
           </button>
+        ) : (
+          // Keeps the HP bars lined up with the rows that do have a Change button.
+          <span className="change-button" aria-hidden="true" />
         )}
       </div>
 

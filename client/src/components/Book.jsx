@@ -1,6 +1,13 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
 
-// Ribbon colors in tab order: red, blue, green, brown, purple, then slate.
+// Each section keeps its ribbon color in every book, so Rules is always brown and Notes always purple.
+const SECTION_COLORS = {
+  Characters: '#8e2b1e', Character: '#8e2b1e',
+  Campaigns: '#2f4a6b', Party: '#2f4a6b',
+  Encounters: '#3d5a3a', Initiative: '#3d5a3a',
+  Bestiary: '#28504d', Rules: '#6b4a1f', Notes: '#4a2f5a', Dice: '#3f4a52',
+};
+// For any tab without its own color, in tab order.
 const RIBBON_COLORS = ['#8e2b1e', '#2f4a6b', '#3d5a3a', '#6b4a1f', '#4a2f5a', '#3f4a52'];
 
 /**
@@ -27,7 +34,7 @@ export default function Book({ title, subtitle, back, tabs, turnKey, children })
         {tabs && (
           <nav className="ribbons" aria-label="Sections of this book">
             {tabs.map((tab, i) => {
-              const style = { '--ribbon': RIBBON_COLORS[i % RIBBON_COLORS.length] };
+              const style = { '--ribbon': SECTION_COLORS[tab.label] ?? RIBBON_COLORS[i % RIBBON_COLORS.length] };
               // A page can say which tab is open itself, for pages that sit under a tab without matching its address.
               if (tab.active !== undefined) {
                 return (
