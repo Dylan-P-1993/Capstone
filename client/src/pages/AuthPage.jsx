@@ -36,8 +36,8 @@ export default function AuthPage({ mode }) {
     setError(null);
     try {
       const account = isLogin
-        ? await login(fields.login, fields.password)
-        : await register({ username: fields.username, email: fields.email, password: fields.password, accountType: as });
+        ? await login(fields.login.trim(), fields.password)
+        : await register({ username: fields.username.trim(), email: fields.email.trim(), password: fields.password, accountType: as });
       // Someone who logs in through the other door still lands in their own book, with a note saying why.
       const notice = isLogin && as && account.accountType !== as
         ? `This is a ${SIDES[account.accountType]} account, so here’s your ${SIDES[account.accountType]} book.`
@@ -84,7 +84,8 @@ export default function AuthPage({ mode }) {
         {isLogin ? (
           <label>
             Username or email
-            <input value={fields.login} onChange={update('login')} autoComplete="username" required autoFocus />
+            <input value={fields.login} onChange={update('login')} autoComplete="username" autoCapitalize="none" autoCorrect="off"
+              spellCheck={false} required autoFocus />
           </label>
         ) : (
           <>
@@ -94,6 +95,9 @@ export default function AuthPage({ mode }) {
                 value={fields.username}
                 onChange={update('username')}
                 autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 pattern="[A-Za-z0-9_]{3,30}"
                 title="3–30 letters, numbers or underscores"
                 required
@@ -103,7 +107,7 @@ export default function AuthPage({ mode }) {
             </label>
             <label>
               Email
-              <input type="email" value={fields.email} onChange={update('email')} autoComplete="email" required />
+              <input type="email" value={fields.email} onChange={update('email')} autoComplete="email" autoCapitalize="none" required />
             </label>
           </>
         )}

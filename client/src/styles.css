@@ -707,3 +707,24 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   .topbar-home { display: none; }
   .brand { font-size: 1.3rem; }
 }
+
+/* ---------- Polish ---------- */
+/* Keeps the page from jumping when the loading message appears a moment late. */
+.loading { min-height: 4.5rem; }
+/* A small × to put away a note at the top of the book. */
+.book-notice { display: inline-flex; align-items: center; gap: 0.6rem; }
+.notice-x { padding: 0 0.3rem; border: 0; background: none; color: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.cover-notice { margin: 0 0 1.2rem; padding: 0.45rem 0.9rem; border: 1px solid var(--gold); border-radius: var(--radius); color: var(--gold-light); background: rgba(226, 194, 122, 0.12); }
+
+/* Printing a page gives just the parchment: no top bar, ribbons, buttons or dice. */
+@media print {
+  body, .desk { background: #fff !important; padding: 0; }
+  .topbar, .skip-link, .ribbons, .book-back, .offline-banner, .combat-strip, .strip-spacer, .book-notice,
+  .dice-tray, #quick-rolls, .jump-link, .sheet-corner, .unlocked-bar, .hp-controls, .campaign-place, button { display: none !important; }
+  .binding { padding: 0; background: none; box-shadow: none; }
+  .book-title, .book-subtitle { color: var(--ink); }
+  .leaf, .leaf-left, .leaf-right { background: #fff; box-shadow: none; padding: 0.5rem 1rem; }
+  .spread::after { display: none; }
+  .page-turn .leaf-left, .page-turn .leaf-right { animation: none; }
+  a { color: inherit; text-decoration: none; }
+}

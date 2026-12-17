@@ -26,7 +26,7 @@ export function ForgotPassword() {
     setBusy(true);
     setError(null);
     try {
-      await api('/auth/forgot-password', { method: 'POST', body: { email } });
+      await api('/auth/forgot-password', { method: 'POST', body: { email: email.trim() } });
       setSent(true);
     } catch (err) {
       setError(err);
@@ -41,14 +41,15 @@ export function ForgotPassword() {
         {sent ? (
           <p>
             If an account uses <strong>{email}</strong>, a link to choose a new password is on its way. It works for an
-            hour. Check your spam folder if it doesn’t show up in a few minutes.
+            hour. Check your spam folder if it doesn’t show up in a few minutes.{' '}
+            <button type="button" className="link-button" onClick={() => setSent(false)}>Send it again</button>
           </p>
         ) : (
           <>
             <p>Enter the email you signed up with and we’ll send you a link to choose a new password.</p>
             <label>
               Email
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required autoFocus />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" required autoFocus />
             </label>
             <ErrorNote error={error} />
             <button className="button" disabled={busy}>{busy ? 'One moment…' : 'Send the link'}</button>

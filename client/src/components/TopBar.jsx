@@ -9,7 +9,7 @@ export default function TopBar() {
 
   const logOut = () => {
     logout();
-    navigate('/');
+    navigate('/', { state: { notice: 'You’re logged out. See you at the next session.' } });
   };
 
   return (

@@ -116,10 +116,13 @@ const TITLES = [
   [/^\/$/, null],
   [/^\/login/, 'Log in'],
   [/^\/register/, 'Sign up'],
+  [/^\/forgot-password/, 'Forgot password'],
+  [/^\/reset-password/, 'New password'],
   [/^\/(play|gm)\/rules\/entry\/|^\/rules\/entry\//, 'Rule'],
   [/^\/(play|gm)\/rules|^\/rules/, 'Rules library'],
   [/^\/play\/characters\/new$/, 'Create a character'],
   [/^\/play\/characters\/\d+\/edit$/, 'Change build'],
+  [/^\/play\/characters\/\d+\/level-up$/, 'Level up'],
   [/^\/play\/characters/, 'Character'],
   [/^\/play$/, 'Your characters'],
   [/^\/play\/campaigns/, 'Your campaigns'],
@@ -128,6 +131,8 @@ const TITLES = [
   [/^\/gm\/bestiary/, 'Bestiary'],
   [/^\/(play|gm)\/notes/, 'Notes'],
   [/^\/(play|gm)\/dice/, 'Dice'],
+  // Anything left outside a campaign is the blank page.
+  [/^\/(?!campaigns\/\d)/, 'Page not found'],
 ];
 
 /** Moves keyboard and screen reader focus to the new page after each page change, like a normal website. */
@@ -137,7 +142,7 @@ function useMainFocus() {
   const first = useRef(true);
   useEffect(() => {
     const match = TITLES.find(([pattern]) => pattern.test(pathname));
-    if (match) document.title = match[1] ? `${match[1]} · Grimoire` : 'Grimoire';
+    if (match) document.title = match[1] ? `${match[1]} · Grimoire` : 'Grimoire · Pathfinder table companion';
     else if (!/^\/campaigns\/\d+/.test(pathname)) document.title = 'Grimoire';
   }, [pathname]);
   useEffect(() => {

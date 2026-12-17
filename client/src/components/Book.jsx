@@ -1,4 +1,4 @@
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 // Each section keeps its ribbon color in every book, so Rules is always brown and Notes always purple.
 const SECTION_COLORS = {
@@ -15,14 +15,22 @@ const RIBBON_COLORS = ['#8e2b1e', '#2f4a6b', '#3d5a3a', '#6b4a1f', '#4a2f5a', '#
  * tabs is a list of { to, label, active?, end? }. A new turnKey plays the page-turn animation.
  */
 export default function Book({ title, subtitle, back, tabs, turnKey, children }) {
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const navigate = useNavigate();
+  // Clears the note from this page's history, so it doesn't come back on refresh.
+  const dismiss = () => navigate({ pathname, search }, { replace: true, state: null });
   return (
     <div className={`open-book ${tabs ? 'has-ribbons' : ''}`}>
       <header className="book-head">
         {back && <Link to={back.to} className="book-back">‹ {back.label}</Link>}
         <p className="book-title">{title}</p>
         {subtitle && <p className="book-subtitle">{subtitle}</p>}
-        {state?.notice && <p className="book-notice" role="status">{state.notice}</p>}
+        {state?.notice && (
+          <p className="book-notice" role="status">
+            {state.notice}
+            <button type="button" className="notice-x" onClick={dismiss} aria-label="Dismiss this note">×</button>
+          </p>
+        )}
       </header>
       <div className="book-body">
         <div className="binding">

@@ -1,4 +1,4 @@
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { CoverLayout } from '../components/Book.jsx';
 import { homeFor } from '../paths.js';
@@ -6,6 +6,7 @@ import { homeFor } from '../paths.js';
 /** The front page: the book's cover, and a choice between the player's side and the GM's side. */
 export default function Landing() {
   const { user, loading } = useAuth();
+  const notice = useLocation().state?.notice;
   if (!loading && user) return <Navigate to={homeFor(user)} replace />;
 
   return (
@@ -21,6 +22,7 @@ export default function Landing() {
         </>
       }
     >
+      {notice && <p className="cover-notice" role="status">{notice}</p>}
       <h2 className="side-heading">Who’s opening the book?</h2>
       <div className="doors">
         <section className="door" aria-labelledby="door-player">

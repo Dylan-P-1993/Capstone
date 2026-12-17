@@ -1,8 +1,22 @@
+import { useEffect, useState } from 'react';
+
+// Fast pages load before this, so they never flash a loading message.
+const SHOW_AFTER_MS = 250;
+
 /** Shown while a page is waiting for data. */
 export default function Loading({ label = 'Turning pages…' }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(true), SHOW_AFTER_MS);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <div className="loading" role="status">
-      <span className="loading-quill" aria-hidden="true">✒</span> {label}
+      {shown && (
+        <>
+          <span className="loading-quill" aria-hidden="true">✒</span> {label}
+        </>
+      )}
     </div>
   );
 }
