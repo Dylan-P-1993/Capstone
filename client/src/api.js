@@ -2,7 +2,7 @@
 import { canSave, readCopy, saveCopy, searchSavedRules } from './offline/savedCopies.js';
 import { backOnline, showingSaved } from './offline/connection.js';
 
-const TOKEN_KEY = 'grimoire.token';
+export const TOKEN_KEY = 'grimoire.token';
 // Empty when the API and the app share an address. Set VITE_API when the API is hosted somewhere else.
 const API_BASE = `${import.meta.env.VITE_API ?? ''}/api`;
 // On a bad connection, how long to wait for the server before showing the saved copy instead.
