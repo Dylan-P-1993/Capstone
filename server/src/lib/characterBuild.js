@@ -4,20 +4,27 @@ import { RACES } from '../../../shared/pf1e/races.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
+import { spellTableFromHtml } from '../../../shared/pf1e/spellTable.js';
 import { HttpError } from './http.js';
 
 // The classes never change while the server runs, so they're loaded once.
 let classCache = null;
 let tableCache = null;
 
-/** Spells-per-day tables for classes the library has none for, copied from the class with the same table. */
+/**
+ * Spells-per-day tables for casters the library stores none for: read from the table in each class's rules page,
+ * or copied from the class with the same table when the page has none.
+ */
 export async function borrowedTables(db) {
   if (!tableCache) {
-    const { rows } = await db.query(
+    const { rows: pages } = await db.query(
+      `SELECT id, body_html FROM rule_entries
+       WHERE kind = 'class' AND data->'progression' ? 'spellStat' AND NOT data->'progression' ? 'spellsPerDay'`);
+    const { rows: copies } = await db.query(
       "SELECT id, data->'progression'->'spellsPerDay' AS table FROM rule_entries WHERE id = ANY($1)",
       [Object.values(BORROWED_TABLES)]);
-    const byId = Object.fromEntries(rows.map((r) => [r.id, r.table]));
-    tableCache = Object.fromEntries(Object.entries(BORROWED_TABLES).map(([id, from]) => [id, byId[from] || null]));
+    const byId = Object.fromEntries(copies.map((r) => [r.id, r.table]));
+    tableCache = Object.fromEntries(pages.map((p) => [p.id, spellTableFromHtml(p.body_html) || byId[BORROWED_TABLES[p.id]] || null]));
   }
   return tableCache;
 }

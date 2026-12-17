@@ -5,7 +5,11 @@ import { parseDice, roll } from './dice.js';
 const slug = (id) => String(id ?? '').split('/').pop();
 
 // These classes cast any spell they know from an open slot. Every other caster prepares spells each day.
-const SPONTANEOUS = new Set(['sorcerer', 'bard', 'oracle', 'inquisitor', 'summoner', 'skald', 'hunter', 'bloodrager']);
+const SPONTANEOUS = new Set([
+  'sorcerer', 'bard', 'oracle', 'inquisitor', 'summoner', 'skald', 'hunter', 'bloodrager',
+  // The arcanist prepares spells but casts them from slots, so the sheet tracks slots like a sorcerer's.
+  'arcanist', 'psychic', 'mesmerist', 'occultist', 'spiritualist', 'medium',
+]);
 export const castsSpontaneously = (classId) => SPONTANEOUS.has(slug(classId));
 
 /** The spell list a class casts from, like 'wizard'. It's the last part of the class's id. */
@@ -13,10 +17,16 @@ export const spellListOf = (classId) => slug(classId);
 
 // These classes start casting at 4th level, with a caster level 3 lower than their class level.
 const LATE_CASTERS = new Set(['paladin', 'ranger', 'bloodrager', 'antipaladin']);
+// Classes with a key ability in the library that don't cast spells (the kineticist uses Con for burn).
+const NOT_CASTERS = new Set(['kineticist']);
+export const castsSpells = (c) => Boolean(c.spellStat) && !NOT_CASTERS.has(slug(c.id));
+
 export const casterLevelOf = (classId, levels) => (LATE_CASTERS.has(slug(classId)) ? Math.max(1, levels - 3) : levels);
 
-// Advanced Class Guide classes have no spells-per-day table in the library, but each uses the same table as an older class.
+// Most classes without a stored table have one in their rules page (see spellTable.js).
+// These two don't, so they use the same table as an older class.
 export const BORROWED_TABLES = {
+  'pf1e:apg:rules/core-classes/paladin/antipaladin': 'pf1e:crb:classes/paladin',
   'pf1e:acg:classes/skald': 'pf1e:crb:classes/bard',
   'pf1e:acg:classes/hunter': 'pf1e:apg:classes/inquisitor',
   'pf1e:acg:classes/warpriest': 'pf1e:apg:classes/inquisitor',
@@ -24,6 +34,15 @@ export const BORROWED_TABLES = {
   'pf1e:acg:classes/shaman': 'pf1e:apg:classes/witch',
   'pf1e:acg:classes/bloodrager': 'pf1e:crb:classes/paladin',
 };
+
+// A round is 6 seconds, so a minute is 10 rounds and an hour is 600.
+const ROUNDS_PER = { round: 1, minute: 10, hour: 600 };
+
+/** How many rounds a duration like "3 minutes" lasts, or null if it isn't counted in rounds. */
+export function roundsIn(duration) {
+  const m = /^(\d+) (round|minute|hour)s?$/.exec(String(duration ?? '').trim());
+  return m ? Number(m[1]) * ROUNDS_PER[m[2]] : null;
+}
 
 const B = (stat, type, value) => ({ stat, type, value });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;

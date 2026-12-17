@@ -6,7 +6,7 @@ import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment
 import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
 import { mythicBoosts, mythicSheet } from './mythic.js';
-import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects } from './magic.js';
+import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -122,7 +122,7 @@ function allClassFeatures(classes) {
  * with the spells the character has at each level and how many they can still cast today.
  */
 function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}) {
-  return classes.filter((c) => c.spellStat).map((c) => {
+  return classes.filter(castsSpells).map((c) => {
     const abMod = m[c.spellStat];
     const table = c.spellsPerDay?.[c.levels];
     const cl = casterLevelOf(c.id, c.levels);
