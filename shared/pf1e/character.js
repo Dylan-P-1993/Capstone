@@ -6,6 +6,7 @@ import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment
 import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
 import { mythicBoosts, mythicSheet } from './mythic.js';
+import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects } from './magic.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -116,13 +117,21 @@ function allClassFeatures(classes) {
   return f;
 }
 
-/** Spells per day, bonus spells, save DCs and concentration for each spellcasting class. */
-function spellcasting(classes, m, scores) {
+/**
+ * Spells per day, bonus spells, save DCs and concentration for each spellcasting class,
+ * with the spells the character has at each level and how many they can still cast today.
+ */
+function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}) {
   return classes.filter((c) => c.spellStat).map((c) => {
     const abMod = m[c.spellStat];
     const table = c.spellsPerDay?.[c.levels];
-    const out = { className: c.name, ability: c.spellStat, casterLevel: c.levels, concentration: c.levels + abMod, levels: [] };
-    if (!table) return { ...out, noTable: true, dcBase: 10 + abMod };
+    const cl = casterLevelOf(c.id, c.levels);
+    const spontaneous = castsSpontaneously(c.id);
+    const out = {
+      classId: c.id, className: c.name, ability: c.spellStat, casterLevel: cl, concentration: cl + abMod,
+      spontaneous, list: spellListOf(c.id), dcBase: 10 + abMod, levels: [],
+    };
+    if (!table) return { ...out, noTable: true };
     // Tables that list cantrips start at spell level 0. You can tell because level 1 already has two columns filled in.
     const first = c.spellsPerDay[1] || [];
     const start = /^\d/.test(first[0] || '') && /^\d/.test(first[1] || '') ? 0 : 1;
@@ -132,14 +141,25 @@ function spellcasting(classes, m, scores) {
       if (!m2) return; // "—" means none yet
       // Bonus spells from a high ability score (Core Rulebook, Table 1-3). None for cantrips.
       const bonus = spellLevel > 0 && abMod >= spellLevel ? Math.floor((abMod - spellLevel) / 4) + 1 : 0;
+      const perDay = Number(m2[1]) + bonus;
+      const domain = Number(m2[2] || 0);
+      const spells = spellbook.filter((s) => s.classId === c.id && s.level === spellLevel).sort((a, b) => a.name.localeCompare(b.name));
+      // Spontaneous casters use up slots; prepared casters use up the copies they prepared.
+      const prepared = spells.reduce((s, sp) => s + sp.prepared, 0);
+      const used = spontaneous ? Number(slotsUsed[c.id]?.[spellLevel]) || 0 : spells.reduce((s, sp) => s + sp.cast, 0);
       out.levels.push({
         level: spellLevel,
-        perDay: Number(m2[1]) + bonus,
+        perDay,
         bonus,
-        domain: Number(m2[2] || 0),
+        domain,
+        slots: perDay + domain,
+        prepared,
+        used,
+        left: Math.max(0, (spontaneous ? perDay + domain : prepared) - used),
         dc: 10 + spellLevel + abMod,
         // You need a score of at least 10 + the spell's level to cast it.
         castable: scores[c.spellStat] >= 10 + spellLevel,
+        spells,
       });
     });
     return out;
@@ -165,6 +185,9 @@ function spellcasting(classes, m, scores) {
  *                                      damageDice (Medium size), crit, attackAbility, ranged, twoHanded, equipped }]
  * @param {string[]} [c.conditions]  active condition names (see conditions.js)
  * @param {number} [c.mythicPowerUsed] uses of mythic power spent today (choices.mythic holds the mythic build)
+ * @param {Array}  [c.effects]       spells and potions working on the character: [{ name, bonuses: [{ stat, type, value }] }]
+ * @param {Array}  [c.spellbook]     spells known or prepared: [{ id, classId, spellId, name, level, prepared, cast }]
+ * @param {object} [c.spellSlotsUsed] spontaneous casters' slots used today: { classId: { level: used } }
  */
 export function computeCharacter(c) {
   const race = c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 };
@@ -188,6 +211,8 @@ export function computeCharacter(c) {
   // Conditions. Uncanny dodge keeps Dex to AC when flat-footed.
   const conditions = c.conditions || [];
   const cond = sumConditions(conditions);
+  // Bonuses from spells and potions (see magic.js).
+  const fx = sumEffects(c.effects);
   if (features.uncannyDodge && conditions.includes('flat-footed')) {
     cond.loseDexToAc = sumConditions(conditions.filter((n) => n !== 'flat-footed')).loseDexToAc;
   }
@@ -200,7 +225,7 @@ export function computeCharacter(c) {
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
-    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (cond[ab] || 0));
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (cond[ab] || 0) + fx(ab));
     abilities[ab] = { base: c.abilities[ab], score, mod: mod(score) };
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
@@ -237,9 +262,10 @@ export function computeCharacter(c) {
   const armor = worn.find((i) => i.category === 'armor');
   const shield = worn.find((i) => i.category === 'shield');
   const training = features.armorTraining;
-  const armorBonus = armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0;
+  // Mage armor and the shield spell don't add to worn armor or a shield: the bigger one counts.
+  const armorBonus = Math.max(armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0, fx('ac', ['armor']));
   const shieldFocus = shield ? sum(feats.map((f) => f.info?.shieldBonus || 0)) : 0;
-  const shieldBonus = shield ? (shield.armorBonus || 0) + (shield.enhancement || 0) + shieldFocus : 0;
+  const shieldBonus = Math.max(shield ? (shield.armorBonus || 0) + (shield.enhancement || 0) + shieldFocus : 0, fx('ac', ['shield']));
   const armorMaxDex = armor?.maxDex == null ? Infinity : armor.maxDex + training;
   const maxDex = Math.min(armorMaxDex, shield?.maxDex == null ? Infinity : shield.maxDex);
   const armorCheck = (armor ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
@@ -247,36 +273,41 @@ export function computeCharacter(c) {
 
   // AC. Dodge bonuses and Dex are lost when flat-footed; natural armor and the monk's bonus are not.
   const dexToAc = cond.loseDexToAc ? Math.min(0, Math.min(m.dex, maxDex)) : Math.min(m.dex, maxDex);
-  const dodge = cond.loseDexToAc ? 0 : (race.dodge || 0) + sum(feats.map((f) => f.info?.dodge || 0));
+  const dodge = cond.loseDexToAc ? 0 : (race.dodge || 0) + sum(feats.map((f) => f.info?.dodge || 0)) + fx('ac', ['dodge']);
   const monkAc = features.monkAc !== null && !armor && !shield ? Math.max(0, m.wis) + features.monkAc : 0;
-  const natural = race.naturalArmor || 0;
+  const natural = (race.naturalArmor || 0) + fx('ac', ['natural']);
+  // Deflection, luck and the like count against touch attacks and when flat-footed too.
+  const acOther = cond.ac + fx('ac', ['!armor', '!shield', '!natural', '!dodge']);
   const keepsDexFlatFooted = features.uncannyDodge;
   const ac = {
-    total: 10 + armorBonus + shieldBonus + dexToAc + size.acAttack + natural + dodge + monkAc + cond.ac,
-    touch: 10 + dexToAc + size.acAttack + dodge + monkAc + cond.ac,
+    total: 10 + armorBonus + shieldBonus + dexToAc + size.acAttack + natural + dodge + monkAc + acOther,
+    touch: 10 + dexToAc + size.acAttack + dodge + monkAc + acOther,
     flatFooted: 10 + armorBonus + shieldBonus + (keepsDexFlatFooted ? dexToAc : Math.min(0, dexToAc))
-      + size.acAttack + natural + (keepsDexFlatFooted ? dodge : 0) + monkAc + cond.ac,
+      + size.acAttack + natural + (keepsDexFlatFooted ? dodge : 0) + monkAc + acOther,
   };
 
   // Saves: class, ability, feats, race, divine grace and conditions.
   const raceSaves = race.saves || {};
   const featSave = (s) => sum(feats.map((f) => f.info?.saves?.[s] || 0));
   const grace = features.divineGrace ? Math.max(0, m.cha) : 0;
+  const fxSave = (s) => fx('saves') + fx(s);
   const saves = {
-    fortitude: best('fortitude') + m.con + featSave('fortitude') + (raceSaves.fortitude || 0) + grace + cond.saves,
-    reflex: best('reflex') + m.dex + featSave('reflex') + (raceSaves.reflex || 0) + grace + cond.saves,
-    will: best('will') + m.wis + featSave('will') + (raceSaves.will || 0) + grace + cond.saves,
+    fortitude: best('fortitude') + m.con + featSave('fortitude') + (raceSaves.fortitude || 0) + grace + cond.saves + fxSave('fortitude'),
+    reflex: best('reflex') + m.dex + featSave('reflex') + (raceSaves.reflex || 0) + grace + cond.saves + fxSave('reflex'),
+    will: best('will') + m.wis + featSave('will') + (raceSaves.will || 0) + grace + cond.saves + fxSave('will'),
   };
-  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + (mythic?.initiativeBonus || 0);
+  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + (mythic?.initiativeBonus || 0) + fx('initiative');
 
   // Combat maneuvers. Monks use their monk level for CMB, and Agile Maneuvers uses Dex if it's better.
   const monkBab = features.monkLevels ? babFor('3/4', features.monkLevels) : 0;
   const cmbBab = features.maneuverTraining ? Math.max(bab, bab - monkBab + features.monkLevels) : bab;
   const cmbAbility = hasFeat('agile-maneuvers') ? Math.max(m.str, m.dex) : m.str;
-  const cmb = cmbBab + cmbAbility + size.cmb + cond.attack;
+  const fxAttack = fx('attack');
+  const fxDamage = fx('damage');
+  const cmb = cmbBab + cmbAbility + size.cmb + cond.attack + fxAttack;
   // Armor limits Dex to AC but not to CMD.
   const cmdDex = cond.loseDexToAc ? Math.min(0, m.dex) : m.dex;
-  const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + cond.ac;
+  const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther;
 
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
   const weight = armor ? armorWeight(armor) : 'none';
@@ -286,6 +317,7 @@ export function computeCharacter(c) {
   if (features.fastMovement && weight !== 'heavy') speed += features.fastMovement;
   if (features.monkSpeed && !armor && !shield) speed += features.monkSpeed;
   if (hasFeat('fleet') && (weight === 'none' || weight === 'light')) speed += 5;
+  speed += fx('speed');
   const otherSpeeds = ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
 
   // Weapon attacks.
@@ -300,10 +332,10 @@ export function computeCharacter(c) {
     if (!w.ranged && ability === 'dex' && !hasFeat('weapon-finesse')) warnings.push(`${w.name}: attacking with Dex needs the Weapon Finesse feat.`);
     const trained = groupBonus(w);
     const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + forWeapon(w, 'attack') + trained
-      + cond.attack + (w.ranged ? 0 : cond.meleeAttack);
+      + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack;
     // Two-handed weapons add 1½ × a Strength bonus (a penalty still counts once).
     const strDmg = w.ranged ? 0 : (w.twoHanded && m.str > 0 ? Math.floor(m.str * 1.5) : m.str);
-    const dmgMod = strDmg + (w.enhancement || 0) + forWeapon(w, 'damage') + trained + cond.damage;
+    const dmgMod = strDmg + (w.enhancement || 0) + forWeapon(w, 'damage') + trained + cond.damage + fxDamage;
     const dice = race.size === 'Small' ? smallDamage(w.damageDice) : w.damageDice;
     const crit = forWeapon(w, 'improvedCritical') ? improvedCrit(w.crit) : w.crit;
     return {
@@ -320,8 +352,8 @@ export function computeCharacter(c) {
     const dice = race.size === 'Small'
       ? { '1d6': '1d4', '1d8': '1d6', '1d10': '1d8', '2d6': '1d10', '2d8': '2d6', '2d10': '2d8' }[features.unarmed]
       : features.unarmed;
-    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack;
-    const dmg = m.str + cond.damage;
+    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack;
+    const dmg = m.str + cond.damage + fxDamage;
     attacks.push({ name: 'Unarmed strike', bonus, attacks: iteratives(bonus, bab), damage: `${dice}${dmg ? signed(dmg) : ''}`, crit: '×2' });
   }
 
@@ -330,12 +362,12 @@ export function computeCharacter(c) {
   for (const nat of race.naturalAttacks || []) {
     const dice = race.size === 'Small' ? smallDamage(nat.damage) : nat.damage;
     const strDmg = withWeapons ? Math.floor(m.str / 2) : m.str;
-    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack - (withWeapons ? 5 : 0);
+    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack - (withWeapons ? 5 : 0);
     attacks.push({
       name: `${nat.count ? `${nat.count} × ` : ''}${nat.name}${withWeapons ? ' (secondary)' : ''}`,
       bonus,
       attacks: signed(bonus),
-      damage: `${dice}${strDmg + cond.damage ? signed(strDmg + cond.damage) : ''}`,
+      damage: `${dice}${strDmg + cond.damage + fxDamage ? signed(strDmg + cond.damage + fxDamage) : ''}`,
       crit: '×2',
     });
   }
@@ -382,7 +414,7 @@ export function computeCharacter(c) {
       + (def.name === 'Knowledge' ? features.knowledgeBonus : 0)
       + featBonus
       + (def.armorCheck ? armorCheck : 0)
-      + cond.skillsAll + (cond.skillsByAbility[def.ability] || 0) + (cond.skillsNamed[name] || 0);
+      + cond.skillsAll + (cond.skillsByAbility[def.ability] || 0) + (cond.skillsNamed[name] || 0) + fx('skills');
     const untrained = features.allUntrained || (def.name === 'Knowledge' && features.knowledgeUntrained);
     return { name, ability: def.ability, ranks, classSkill, total, usable: !(def.trainedOnly && ranks === 0 && !untrained) };
   });
@@ -420,7 +452,8 @@ export function computeCharacter(c) {
     skills,
     skillRanks: { available: ranksAvailable, spent: ranksSpent },
     featSlots: { available: featSlots, chosen: feats.length },
-    spells: spellcasting(classes, m, scores),
+    spells: spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed),
+    effects: c.effects || [],
     mythic,
     defenses: { spellResistance, resist: race.resist || null },
     situational,

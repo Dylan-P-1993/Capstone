@@ -134,7 +134,9 @@ test('spells: slots, bonus spells, save DCs and concentration', () => {
   assert.deepEqual(wiz.levels.map((l) => [l.level, l.perDay, l.dc]), [[0, 4, 14], [1, 4, 15], [2, 3, 16], [3, 2, 17]]);
   // A cleric's "1+1" is one spell plus one domain spell.
   const [cleric] = make({ abilities: scores({ wis: 12 }), classes: [{ ...CLERIC, levels: 1 }] }).spells;
-  assert.deepEqual(cleric.levels[1], { level: 1, perDay: 2, bonus: 1, domain: 1, dc: 12, castable: true });
+  assert.deepEqual(cleric.levels[1], {
+    level: 1, perDay: 2, bonus: 1, domain: 1, slots: 3, prepared: 0, used: 0, left: 0, dc: 12, castable: true, spells: [],
+  });
   // Sorcerer tables start at 1st level. A low score can't cast higher spells.
   const [sorc] = make({ abilities: scores({ cha: 11 }), classes: [{ ...SORCERER, levels: 4 }] }).spells;
   assert.deepEqual(sorc.levels.map((l) => [l.level, l.castable]), [[1, true], [2, false]]);

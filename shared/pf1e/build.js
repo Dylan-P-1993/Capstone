@@ -5,6 +5,7 @@ import { RACES } from './races.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPONS, WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
+import { USABLE_ITEMS } from './items.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -58,6 +59,9 @@ function itemProblem(item, i) {
   if (item.damageDice != null && !/^\d{1,2}(d\d{1,3})?$/.test(item.damageDice)) return `${label}: damage should look like 1d8.`;
   if (item.crit != null && (typeof item.crit !== 'string' || item.crit.length > 12)) return `${label}: the critical is too long.`;
   if (item.attackAbility != null && !['str', 'dex'].includes(item.attackAbility)) return `${label}: attacks use Str or Dex.`;
+  if (item.quantity != null && (!whole(item.quantity) || item.quantity < 1 || item.quantity > 9999)) return `${label}: carry from 1 to 9,999.`;
+  if (item.charges != null && (!whole(item.charges) || item.charges < 0 || item.charges > 50)) return `${label}: charges must be from 0 to 50.`;
+  if (item.useId != null && !(item.useId in USABLE_ITEMS)) return `${label}: unknown usable item.`;
   return null;
 }
 
@@ -142,7 +146,7 @@ export function checkBuild(build, classesById, racesById = RACES) {
   if (groups.some((g) => !(g in WEAPON_GROUP_NAMES)) || new Set(groups).size !== groups.length) problems.push('Weapon training groups must be different known groups.');
 
   const items = Array.isArray(b.items) ? b.items : [];
-  if (items.length > 50) problems.push('That’s too much gear (50 items at most).');
+  if (items.length > 100) problems.push('That’s too much gear (100 items at most).');
   items.forEach((item, i) => {
     const p = itemProblem(item, i);
     if (p) problems.push(p);
