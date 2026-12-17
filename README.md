@@ -229,7 +229,7 @@ No login needed. Rule ids contain slashes and colons (like `pf1e:crb:spells/fire
 
 | Method | Path | Who | Returns |
 |---|---|---|---|
-| GET | `/rules/search?q=&kind=&book=&tag=&limit=&offset=` | Anyone | `{ results, total, limit, offset }`. Exact name matches first, then names that start with the search, then the best text matches. `tag` can repeat, like `tag=list:wizard&tag=level:1`. `limit` 1–100, default 25 |
+| GET | `/rules/search?q=&kind=&book=&tag=&limit=&offset=` | Anyone | `{ results, total, limit, offset }`. With no `q`, lists everything that fits the filters A to Z. Feats include their `prerequisites`. Exact name matches first, then names that start with the search, then the best text matches. `tag` can repeat, like `tag=list:wizard&tag=level:1`. `limit` 1–100, default 25 |
 | GET | `/rules/filters` | Anyone | `{ kinds, books, spellLists }`, each with counts |
 | GET | `/rules/entries/:id` | Anyone | `{ entry }` with its text, stats, parent, children, attribution, and `bookmarked` (false for visitors) |
 | GET | `/rules/character-options` | Anyone | the races, classes and equipment the character creator offers |

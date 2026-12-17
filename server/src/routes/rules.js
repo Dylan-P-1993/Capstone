@@ -29,6 +29,7 @@ const escapeLike = (text) => text.replace(/[\\%_]/g, '\\$&');
 // GET /api/rules/search?q=fireball&kind=spell&book=Core Rulebook&tag=list:wizard&tag=level:3&limit=25&offset=0
 // Exact name matches come first, then names that start with the search, then the best text matches.
 // With no search words it lists everything that fits the filters, A to Z.
+// Feats also come with their prerequisites, so a list of feats can show what each one needs.
 router.get('/search', wrap(async (req, res) => {
   const q = textFilter(req.query.q, 'Search', 200) ?? '';
   const kind = textFilter(req.query.kind, 'Kind', 30);
@@ -41,7 +42,8 @@ router.get('/search', wrap(async (req, res) => {
   const offset = numberFilter(req.query.offset, 0, 0, 100000);
 
   const { rows } = await query(
-    `SELECT id, kind, subtype, name, source_book, summary, count(*) OVER ()::int AS total
+    `SELECT id, kind, subtype, name, source_book, summary, data->>'prerequisites' AS prerequisites,
+            count(*) OVER ()::int AS total
      FROM rule_entries, websearch_to_tsquery('english', $1) AS words
      WHERE ($1 = '' OR search @@ words OR lower(name) LIKE $2)
        AND ($3::text IS NULL OR kind = $3)

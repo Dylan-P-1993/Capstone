@@ -180,6 +180,11 @@ input:focus, select:focus, textarea:focus {
 .rule-name { font-family: var(--display); font-size: 1.2rem; }
 .rule-book { margin-left: 0.6rem; font-size: 0.9rem; }
 .rule-summary { margin: 0.2rem 0 0; color: var(--ink-soft); }
+.feat-prereq { margin: 0.15rem 0 0; font-size: 0.95rem; }
+.feat-prereq strong { font-family: var(--caps); font-weight: normal; color: var(--ink-soft); }
+.feat-filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem; align-items: end; }
+.feat-pages { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 0.5rem; }
+@media (max-width: 800px) { .feat-filters { grid-template-columns: 1fr 1fr; } .feat-filters .feat-search { grid-column: 1 / -1; } }
 .kind-badge {
   font-family: var(--caps); font-size: 0.78rem; letter-spacing: 0.05em; padding: 0 0.45rem; white-space: nowrap;
   border: 1px solid var(--rule-dark); border-radius: 999px; color: var(--ink-soft); background: rgba(255, 252, 240, 0.6);

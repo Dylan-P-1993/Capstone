@@ -417,16 +417,44 @@ export function SkillsStep({ build, update, sheet }) {
   );
 }
 
-/** Step 5: feats, found by searching the rules library. */
+// The books with player feats, most used first. Mythic Adventures and the Bestiary are left to "All books".
+const FEAT_BOOKS = [
+  'Core Rulebook', "Advanced Player's Guide", 'Ultimate Combat', 'Ultimate Magic', 'Advanced Race Guide',
+  'Advanced Class Guide', 'Ultimate Campaign', 'Occult Adventures', 'Ultimate Wilderness', 'Ultimate Intrigue',
+];
+// Feat types, as tagged in the rules library.
+const FEAT_TYPES = [
+  ['combat', 'Combat'], ['general', 'General'], ['metamagic', 'Metamagic'], ['teamwork', 'Teamwork'],
+  ['item-creation', 'Item creation'], ['critical', 'Critical'], ['style', 'Style'], ['story', 'Story'],
+];
+const FEATS_PER_PAGE = 40;
+
+/** Step 5: feats. Browse them A to Z by book and type, or search by name and rule text. */
 export function FeatsStep({ build, update, sheet }) {
   const [text, setText] = useState('');
   const [searchFor, setSearchFor] = useState('');
+  const [book, setBook] = useState('Core Rulebook');
+  const [type, setType] = useState('');
+  const [page, setPage] = useState(0);
   // Waits until typing pauses before searching.
   useEffect(() => {
     const timer = setTimeout(() => setSearchFor(text.trim()), 300);
     return () => clearTimeout(timer);
   }, [text]);
-  const results = useApi(searchFor ? `/rules/search?kind=feat&limit=10&q=${encodeURIComponent(searchFor)}` : null);
+
+  const params = new URLSearchParams({ kind: 'feat', limit: FEATS_PER_PAGE, offset: page * FEATS_PER_PAGE });
+  if (searchFor) params.set('q', searchFor);
+  if (book) params.set('book', book);
+  if (type) params.set('tag', type);
+  const results = useApi(`/rules/search?${params}`);
+  const total = results.data?.total ?? 0;
+  const from = page * FEATS_PER_PAGE;
+
+  // Any change to the search or filters starts again from the first page.
+  const changeTo = (set) => (e) => {
+    set(e.target.value);
+    setPage(0);
+  };
 
   const add = (feat) =>
     update({ feats: [...build.feats, { id: feat.id, choice: '' }], featNames: { ...build.featNames, [feat.id]: feat.name } });
@@ -463,36 +491,75 @@ export function FeatsStep({ build, update, sheet }) {
         {!build.feats.length && <li className="muted">No feats yet.</li>}
       </ul>
 
-      <label className="form-label">
-        Search feats
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. power attack" />
-      </label>
-      {results.loading && <Loading label="Searching…" />}
+      <div className="feat-filters">
+        <label className="form-label feat-search">
+          Search feats
+          <input type="search" value={text} onChange={changeTo(setText)} placeholder="e.g. power attack" />
+        </label>
+        <label className="form-label">
+          Book
+          <select value={book} onChange={changeTo(setBook)}>
+            <option value="">All books</option>
+            {FEAT_BOOKS.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
+        </label>
+        <label className="form-label">
+          Type
+          <select value={type} onChange={changeTo(setType)}>
+            <option value="">Any type</option>
+            {FEAT_TYPES.map(([tag, label]) => <option key={tag} value={tag}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+
+      {results.loading && !results.data && <Loading label="Finding feats…" />}
       <ErrorNote error={results.error} onRetry={results.reload} />
       {results.data && (
-        <ul className="rule-list compact">
-          {results.data.results.map((f) => (
-            <li key={f.id} className="search-pick">
-              <div>
-                <Link to={`/rules/entry/${f.id}`} target="_blank" className="rule-name">
-                  {f.name}
-                </Link>
-                <span className="muted rule-book">{f.source_book}</span>
-                {f.summary && <p className="rule-summary">{f.summary}</p>}
-              </div>
-              <button
-                type="button"
-                className="button small"
-                onClick={() => add(f)}
-                disabled={taken(f.id)}
-                aria-label={`Add ${f.name}`}
-              >
-                {taken(f.id) ? 'Added' : 'Add'}
+        <>
+          <p className="muted" aria-live="polite">
+            {total
+              ? `Showing ${from + 1}–${Math.min(from + FEATS_PER_PAGE, total)} of ${total} feats${searchFor ? '' : ', A to Z'}.`
+              : 'No feats match that. Try “All books” or “Any type”.'}
+          </p>
+          <ul className="rule-list compact">
+            {results.data.results.map((f) => (
+              <li key={f.id} className="search-pick">
+                <div>
+                  <Link to={`/rules/entry/${f.id}`} target="_blank" className="rule-name">
+                    {f.name}
+                  </Link>
+                  <span className="muted rule-book">{f.source_book}</span>
+                  {f.prerequisites && (
+                    <p className="feat-prereq">
+                      <strong>Needs:</strong> {f.prerequisites}
+                    </p>
+                  )}
+                  {f.summary && <p className="rule-summary">{f.summary}</p>}
+                </div>
+                <button
+                  type="button"
+                  className="button small"
+                  onClick={() => add(f)}
+                  disabled={taken(f.id)}
+                  aria-label={`Add ${f.name}`}
+                >
+                  {taken(f.id) ? 'Added' : 'Add'}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {total > FEATS_PER_PAGE && (
+            <div className="feat-pages">
+              <button type="button" className="button ghost small" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                ← Previous
               </button>
-            </li>
-          ))}
-          {!results.data.results.length && <li className="muted">No feats match that.</li>}
-        </ul>
+              <span className="muted">Page {page + 1} of {Math.ceil(total / FEATS_PER_PAGE)}</span>
+              <button type="button" className="button ghost small" disabled={from + FEATS_PER_PAGE >= total} onClick={() => setPage(page + 1)}>
+                Next →
+              </button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
