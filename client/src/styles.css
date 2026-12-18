@@ -887,3 +887,34 @@ body.has-ad-bar { padding-bottom: 104px; }
 }
 .first-steps li.done strong { color: var(--ink-faint); text-decoration: line-through; }
 .first-steps li.done .step-mark { background: var(--green); border-color: var(--green); color: #fff; }
+
+/* Free tools */
+.tool-list { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: 0.6rem; }
+.tool-fieldset { border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.6rem 0.9rem 0.9rem; margin: 0.9rem 0; }
+.tool-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-bottom: 0.6rem; }
+.tool-row label { display: grid; gap: 0.2rem; font-family: var(--caps); color: var(--ink-soft); font-size: 0.95rem; }
+.tool-row input[type="number"] { width: 5.5rem; }
+.tool-xp { padding-bottom: 0.5rem; min-width: 6rem; }
+.tool-result { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.25rem; margin: 0.5rem 0 1rem; }
+.tool-result div { border-bottom: 1px solid var(--rule); padding-bottom: 0.3rem; }
+.tool-result dt { font-family: var(--caps); color: var(--ink-soft); font-size: 0.9rem; }
+.tool-result dd { margin: 0; font-size: 1.3rem; }
+.tool-big { color: var(--rubric); font-family: var(--display); }
+.tool-table { width: 100%; border-collapse: collapse; margin: 0.4rem 0 0.8rem; }
+.tool-table th, .tool-table td { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--rule); }
+.tool-table thead th { font-family: var(--caps); color: var(--ink-soft); font-weight: normal; }
+.tool-table tr.chosen td { background: rgba(201, 163, 90, 0.2); font-weight: 600; }
+.tool-table tfoot td { border-bottom: 0; padding-top: 1rem; }
+.point-buy td, .point-buy th { text-align: center; }
+.point-buy th[scope="row"] { text-align: left; font-weight: normal; }
+.stepper { white-space: nowrap; }
+.stepper span { display: inline-block; min-width: 2ch; }
+.stepper button {
+  width: 1.8rem; height: 1.8rem; border: 1px solid var(--rule-dark); border-radius: 50%; background: var(--parchment-light);
+  color: var(--ink); cursor: pointer; font-size: 1rem; line-height: 1;
+}
+.stepper button:disabled { opacity: 0.35; cursor: default; }
+.tool-points { font-size: 1.3rem; font-family: var(--display); margin: 0.8rem 0 0.3rem; }
+.tool-points.over { color: var(--rubric); }
+.tool-pitch { margin-top: 1rem; padding: 0.75rem 1rem; border-left: 4px solid var(--gold); background: rgba(201, 163, 90, 0.12); }
+.tool-pitch p { margin: 0 0 0.6rem; }

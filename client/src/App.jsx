@@ -24,6 +24,7 @@ import NotesPage from './pages/NotesPage.jsx';
 import DicePage from './pages/DicePage.jsx';
 import NotFound from './pages/NotFound.jsx';
 import { PrivacyPage, TermsPage } from './pages/Legal.jsx';
+import ToolsBook, { EncounterCalculator, PointBuyCalculator, ToolsHome } from './pages/Tools.jsx';
 import Footer from './components/Footer.jsx';
 
 // The rules library appears in every book, so its two pages are listed once here.
@@ -50,6 +51,12 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPassword />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
+          {/* Free calculators, open to everyone. */}
+          <Route path="/tools" element={<ToolsBook />}>
+            <Route index element={<ToolsHome />} />
+            <Route path="encounter" element={<EncounterCalculator />} />
+            <Route path="point-buy" element={<PointBuyCalculator />} />
+          </Route>
 
           {/* The rules library is open to everyone, with or without an account. */}
           <Route element={<LibraryBook />}>{rulesRoutes}</Route>
@@ -127,6 +134,9 @@ const TITLES = [
   [/^\/reset-password/, 'New password'],
   [/^\/privacy/, 'Privacy policy'],
   [/^\/terms/, 'Terms of service'],
+  [/^\/tools\/encounter/, 'Encounter calculator'],
+  [/^\/tools\/point-buy/, 'Point-buy calculator'],
+  [/^\/tools/, 'Free tools'],
   [/^\/(play|gm)\/rules\/entry\/|^\/rules\/entry\//, 'Rule'],
   [/^\/(play|gm)\/rules|^\/rules/, 'Rules library'],
   [/^\/play\/characters\/new$/, 'Create a character'],

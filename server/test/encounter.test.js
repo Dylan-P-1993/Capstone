@@ -38,3 +38,13 @@ test('reads a spells-per-day table from a class page', () => {
   assert.deepEqual(t[20], ['20', '—', '—', '—']);
   assert.equal(spellTableFromHtml('<p>No table</p>'), null);
 });
+
+test('XP for a CR, and the fights that suit a party level', async () => {
+  const { xpForCr, difficultyTable } = await import('../../shared/pf1e/encounter.js');
+  assert.equal(xpForCr('1/2'), 200);
+  assert.equal(xpForCr('30'), 9830400);
+  assert.equal(xpForCr('nonsense'), 0);
+  assert.deepEqual(difficultyTable(4).map((d) => `${d.difficulty} ${d.cr} ${d.xp}`),
+    ['Easy 3 800', 'Average 4 1200', 'Challenging 5 1600', 'Hard 6 2400', 'Epic 7 3200']);
+  assert.equal(difficultyTable(1)[0].cr, '1/2');
+});

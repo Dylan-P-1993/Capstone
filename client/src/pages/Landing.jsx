@@ -51,7 +51,8 @@ export default function Landing() {
         </section>
       </div>
       <p className="side-note">
-        Just need a rule? <Link to="/rules">Browse the rules library</Link>, no account needed.
+        Just need a rule? <Link to="/rules">Browse the rules library</Link>, or use the free{' '}
+        <Link to="/tools/encounter">encounter</Link> and <Link to="/tools/point-buy">point-buy</Link> calculators. No account needed.
       </p>
     </CoverLayout>
   );
