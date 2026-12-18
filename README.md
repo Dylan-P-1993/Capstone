@@ -72,7 +72,13 @@ Then open http://localhost:5173 and sign up as a player or a GM. There are no de
 | `VITE_API` | No | Build-time setting for the React app: the API's address when it's hosted somewhere else (no `/` at the end) |
 | `RESEND_API_KEY` | For emails | Key from [resend.com](https://resend.com), which sends password reset emails. Without it, the emails are printed in the server log instead |
 | `EMAIL_FROM` | For emails | Who the emails come from, like `Grimoire <help@yourdomain.com>`. The domain has to be verified in Resend |
-| `APP_URL` | No | The app's address, used in reset links. Render fills in its own `.onrender.com` address, so this is only needed for a custom domain |
+| `APP_URL` | No | The app's address, used in reset links and Stripe's return links. Render fills in its own `.onrender.com` address, so this is only needed for a custom domain |
+| `STRIPE_SECRET_KEY` | For GM plans | Stripe secret key (`sk_live_…`, or `sk_test_…` while trying it out) |
+| `STRIPE_PRICE_ID` | For GM plans | The id (`price_…`) of the $4.99-a-month price in Stripe |
+| `STRIPE_WEBHOOK_SECRET` | For GM plans | The signing secret (`whsec_…`) of the webhook pointing at `/api/billing/webhook`. GM plans stay off until all three Stripe settings are set |
+| `GM_PRICE_LABEL` | No | How the price reads in the app. Defaults to `$4.99 a month` |
+| `ADSENSE_CLIENT` | For ads | Google AdSense publisher id, like `ca-pub-1234567890123456`. Also fills in `/ads.txt` |
+| `ADSENSE_SLOT` | For ads | The id of the AdSense display ad unit shown along the bottom for player accounts. No ads until both are set |
 
 ## Deploy to Render
 
@@ -100,6 +106,29 @@ Good to know about the free plan:
 
 - The service goes to sleep after 15 minutes without visitors, and the next visit takes up to a minute to wake it. Pages you've opened before show their saved copy while it wakes (see below).
 - The free database expires after a set time unless you upgrade it. Render shows the date on the database's page.
+
+## GM plans and ads
+
+GM accounts pay a monthly subscription through Stripe, with a 7-day free trial the first time. Player accounts are free and show one ad along the bottom of the screen. Both stay switched off until their settings above are filled in, so the app works the same without them.
+
+- A GM without a running plan can still open their campaigns, encounters, notes, rules and dice, but can't change campaigns, encounters or characters until they subscribe. The button for that is under their book's title.
+- GM accounts made before subscriptions existed are marked free (`users.free_gm`). To give an account away free, set that column to `true`.
+- Stripe's checkout and billing pages handle the card details, so they never touch this server.
+
+### Turning on GM plans (Stripe)
+
+1. In the [Stripe dashboard](https://dashboard.stripe.com), add a product, "Grimoire GM plan", with a recurring price of $4.99 a month. Copy the price id (`price_…`).
+2. **Developers → Webhooks → Add endpoint**: `https://your-address/api/billing/webhook`, with the events `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing secret (`whsec_…`).
+3. **Settings → Billing → Customer portal**: turn it on, and allow cancelling and updating the payment method. The app's "Manage plan" link opens it.
+4. In Render, add `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` to the **grimoire** service's **Environment**.
+
+Use Stripe's test mode keys first and pay with the card `4242 4242 4242 4242`; switch to the live keys when it all works.
+
+### Turning on ads (Google AdSense)
+
+1. Apply at [adsense.google.com](https://adsense.google.com) with the site's own domain (AdSense doesn't approve `.onrender.com` addresses), and set `APP_URL` to it.
+2. Once approved, make a display ad unit and copy the publisher id (`ca-pub-…`) and the unit's slot id.
+3. Add `ADSENSE_CLIENT` and `ADSENSE_SLOT` in Render. The server then serves `/ads.txt` for you.
 
 ## Offline use
 
@@ -163,7 +192,12 @@ Every route starts with `/api`. Requests and responses are JSON.
 | POST | `/auth/login` | `{ login, password }` (login is a username or email) | `{ token, user }`, or 401 |
 | POST | `/auth/forgot-password` | `{ email }` | `202 { message }`, whether or not the email has an account. If it does, emails a reset link (at most one a minute) |
 | POST | `/auth/reset-password` | `{ token, password }` (token is the part of the link after `#`) | `{ token, user }`: logged in with the new password. 400 if the link expired (after an hour) or was already used. Logs out every older login |
-| GET | `/auth/me` 🔒 | | `{ user }`. Every `user` has `id`, `username`, `email` and `accountType` |
+| GET | `/auth/me` 🔒 | | `{ user }`. Every `user` has `id`, `username`, `email` and `accountType`. GM accounts also have `plan: { free, status, endsAt, cancels, locked, trialDays }` |
+| GET | `/billing/config` | | `{ plan, ads }`: the GM price and trial length, and the AdSense ids. Each is `null` while switched off |
+| POST | `/billing/checkout` 🔒 GM | | `{ url }` of Stripe's checkout for the GM plan. 409 if a plan is already running |
+| POST | `/billing/portal` 🔒 GM | | `{ url }` of Stripe's page for changing the card or cancelling |
+| POST | `/billing/sync` 🔒 GM | | `204`. Reads the GM's subscription from Stripe straight away, used when they come back from checkout |
+| POST | `/billing/webhook` | Stripe's signed event | `{ received: true }`. 400 if the signature doesn't match |
 | GET | `/health` | | `{ ok: true }` |
 
 ### Campaigns
