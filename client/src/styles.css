@@ -845,3 +845,15 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 }
 body.has-ad-bar { padding-bottom: 104px; }
 @media print { .ad-bar { display: none; } body.has-ad-bar { padding-bottom: 0; } }
+
+/* Privacy policy and terms */
+.legal h2 { font-size: 1.2rem; margin: 1.1rem 0 0.3rem; }
+.legal ul { padding-left: 1.2rem; margin: 0.3rem 0; }
+.legal li { margin: 0.2rem 0; }
+.legal .danger-zone { margin: 1rem 0; }
+.fine-print { font-size: 0.85rem; margin: 0; }
+.site-footer {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; padding: 1rem 0 1.5rem;
+  font-size: 0.85rem; color: #b9a37f;
+}
+.site-footer a { color: #d9c49b; }

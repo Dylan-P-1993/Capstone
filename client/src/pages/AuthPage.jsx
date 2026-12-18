@@ -85,6 +85,11 @@ export default function AuthPage({ mode }) {
             <small>This can’t be changed later.</small>
           </fieldset>
         )}
+        {!isLogin && (
+          <p className="muted fine-print">
+            By signing up you agree to the <Link to="/terms">terms</Link> and the <Link to="/privacy">privacy policy</Link>.
+          </p>
+        )}
 
         {isLogin ? (
           <label>

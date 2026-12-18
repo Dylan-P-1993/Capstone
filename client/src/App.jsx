@@ -23,6 +23,8 @@ import BestiaryPage from './pages/BestiaryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
 import DicePage from './pages/DicePage.jsx';
 import NotFound from './pages/NotFound.jsx';
+import { PrivacyPage, TermsPage } from './pages/Legal.jsx';
+import Footer from './components/Footer.jsx';
 
 // The rules library appears in every book, so its two pages are listed once here.
 const rulesRoutes = (
@@ -46,6 +48,8 @@ export default function App() {
           <Route path="/register" element={<AuthPage mode="register" />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
 
           {/* The rules library is open to everyone, with or without an account. */}
           <Route element={<LibraryBook />}>{rulesRoutes}</Route>
@@ -102,6 +106,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      <Footer />
       <AdBar />
     </>
   );
@@ -120,6 +125,8 @@ const TITLES = [
   [/^\/register/, 'Sign up'],
   [/^\/forgot-password/, 'Forgot password'],
   [/^\/reset-password/, 'New password'],
+  [/^\/privacy/, 'Privacy policy'],
+  [/^\/terms/, 'Terms of service'],
   [/^\/(play|gm)\/rules\/entry\/|^\/rules\/entry\//, 'Rule'],
   [/^\/(play|gm)\/rules|^\/rules/, 'Rules library'],
   [/^\/play\/characters\/new$/, 'Create a character'],
