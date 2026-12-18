@@ -5,6 +5,8 @@ import { query } from '../db/index.js';
 import { HttpError, wrap, appUrl } from '../lib/http.js';
 import { requireUser, signToken, publicUser } from '../middleware/auth.js';
 import { sendEmail } from '../lib/email.js';
+import { stripe } from '../lib/billing.js';
+import { billingOn, isRunning } from '../lib/plan.js';
 
 const router = Router();
 const ACCOUNT_TYPES = ['gm', 'player'];
@@ -128,5 +130,20 @@ router.post('/reset-password', wrap(async (req, res) => {
 
 // GET /api/auth/me  ->  { user }
 router.get('/me', requireUser, (req, res) => res.json({ user: req.user }));
+
+// DELETE /api/auth/me  { password }  ->  204
+// Deletes the account and everything it made. A GM's campaigns go too; their players keep their characters.
+router.delete('/me', requireUser, wrap(async (req, res) => {
+  const { rows } = await query('SELECT password_hash, stripe_customer_id FROM users WHERE id = $1', [req.user.id]);
+  // 403, not 401: a 401 would log them out of the app.
+  if (!(await bcrypt.compare(text(req.body.password), rows[0].password_hash))) throw new HttpError(403, 'That password isn’t right');
+  // Stop the GM plan first, so a deleted account is never charged again.
+  if (rows[0].stripe_customer_id && billingOn()) {
+    const { data } = await stripe().subscriptions.list({ customer: rows[0].stripe_customer_id, status: 'all', limit: 10 });
+    for (const sub of data.filter((s) => isRunning(s.status))) await stripe().subscriptions.cancel(sub.id);
+  }
+  await query('DELETE FROM users WHERE id = $1', [req.user.id]);
+  res.status(204).end();
+}));
 
 export default router;

@@ -19,7 +19,8 @@ router.get('/config', (req, res) => {
     ? { client: process.env.ADSENSE_CLIENT, slot: process.env.ADSENSE_SLOT }
     : null;
   const plan = billingOn() ? { price: process.env.GM_PRICE_LABEL || '$4.99 a month', trialDays: TRIAL_DAYS } : null;
-  res.json({ plan, ads });
+  // Where people write to about privacy or their account, shown on the privacy and terms pages.
+  res.json({ plan, ads, contact: process.env.SUPPORT_EMAIL || null });
 });
 
 router.use(requireUser, requireAccount('gm'), needsBilling);
