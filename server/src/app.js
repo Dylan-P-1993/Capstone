@@ -18,6 +18,11 @@ const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN }));
 app.use(express.json({ limit: '100kb' }));
+// The browser must never reuse an old API answer. A saved copy of the running fight made an ended fight look running again.
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRouter);

@@ -59,6 +59,8 @@ async function request(path, { method = 'GET', body, signal } = {}) {
       method,
       headers,
       signal,
+      // Always ask the server: the browser's saved answers can be out of date, like a fight that has since ended.
+      cache: 'no-store',
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
