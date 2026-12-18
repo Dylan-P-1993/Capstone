@@ -10,6 +10,7 @@ import rulesRouter from './routes/rules.js';
 import bookmarksRouter from './routes/bookmarks.js';
 import billingRouter, { stripeWebhook } from './routes/billing.js';
 import { renderPage, sitemapXml } from './lib/pages.js';
+import clientErrorsRouter from './routes/clientErrors.js';
 import { appUrl, wrap } from './lib/http.js';
 import { campaignCharacters, characters } from './routes/characters.js';
 import { campaignEncounters, encounters, combatants, conditions } from './routes/encounters.js';
@@ -43,6 +44,7 @@ app.use('/api/notes', personalNotes);
 app.use('/api/rules', rulesRouter);
 app.use('/api/bookmarks', bookmarksRouter);
 app.use('/api/billing', billingRouter);
+app.use('/api/client-errors', clientErrorsRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
 
 // Google AdSense checks this file to confirm the site's ads are really ours.

@@ -77,6 +77,7 @@ Then open http://localhost:5173 and sign up as a player or a GM. There are no de
 | `STRIPE_PRICE_ID` | For GM plans | The id (`price_…`) of the $4.99-a-month price in Stripe |
 | `STRIPE_WEBHOOK_SECRET` | For GM plans | The signing secret (`whsec_…`) of the webhook pointing at `/api/billing/webhook`. GM plans stay off until all three Stripe settings are set |
 | `SUPPORT_EMAIL` | Before launch | The address shown on the privacy policy and terms for questions and data requests |
+| `CF_ANALYTICS_TOKEN` | No | Token from Cloudflare Web Analytics (free, no cookies). Adds visit counts to every page |
 | `GM_PRICE_LABEL` | No | How the price reads in the app. Defaults to `$4.99 a month` |
 | `ADSENSE_CLIENT` | For ads | Google AdSense publisher id, like `ca-pub-1234567890123456`. Also fills in `/ads.txt` |
 | `ADSENSE_SLOT` | For ads | The id of the AdSense display ad unit shown along the bottom for player accounts. No ads until both are set |
@@ -201,6 +202,7 @@ Every route starts with `/api`. Requests and responses are JSON.
 | POST | `/billing/sync` 🔒 GM | | `204`. Reads the GM's subscription from Stripe straight away, used when they come back from checkout |
 | POST | `/billing/webhook` | Stripe's signed event | `{ received: true }`. 400 if the signature doesn't match |
 | GET | `/health` | | `{ ok: true }` |
+| POST | `/client-errors` | `{ message, stack, page }` | `204`. The built app sends browser crashes here; they're printed in the server log (at most 30 a minute) |
 
 ### Campaigns
 

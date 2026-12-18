@@ -4,6 +4,10 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
 import App from './App.jsx';
 import './styles.css';
+import { watchForErrors } from './errorReports.js';
+
+// Only the built app reports, so mistakes made while developing don't fill the log.
+if (import.meta.env.PROD) watchForErrors();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

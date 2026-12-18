@@ -49,7 +49,8 @@ export function PrivacyPage() {
               <li><strong>Your account:</strong> username, email address, account type, and your password as a one-way hash.</li>
               <li><strong>What you make:</strong> characters, notes, bookmarks, campaigns, encounters and dice rolls made in a fight.</li>
               <li><strong>GM plans:</strong> your Stripe customer id, whether your plan is running, and when it renews. Stripe handles the card itself.</li>
-              <li><strong>Server logs:</strong> our host keeps ordinary request logs, which can include your IP address, to keep the site running.</li>
+              <li><strong>Server logs:</strong> our host keeps ordinary request logs, which can include your IP address, to keep the site running. If a page crashes, your browser sends us the error and the page’s address so we can fix it.</li>
+              <li><strong>Visit counts:</strong> we may count visits with Cloudflare Web Analytics, which doesn’t use cookies or follow you to other sites.</li>
             </ul>
 
             <h2>What’s saved on your device</h2>
@@ -72,6 +73,7 @@ export function PrivacyPage() {
               <li><strong>Render</strong> hosts the site and its database.</li>
               <li><strong>Stripe</strong> takes GM payments.</li>
               <li><strong>Google</strong> serves the ads and the page fonts.</li>
+              <li><strong>Cloudflare</strong> counts visits, if we turn that on.</li>
               <li><strong>Resend</strong> sends password reset emails.</li>
             </ul>
             <p>They only get what they need to do that job. We may also share information if the law requires it.</p>

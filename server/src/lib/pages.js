@@ -83,6 +83,13 @@ export async function pageFor(pathname) {
   return {};
 }
 
+/** Cloudflare's cookie-free visit counter, once CF_ANALYTICS_TOKEN is set. */
+function analytics() {
+  const token = process.env.CF_ANALYTICS_TOKEN;
+  if (!token || !/^[\w-]+$/.test(token)) return '';
+  return `\n    <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${token}", "spa": true}'></script>`;
+}
+
 let shell;
 /** The built app page, read once. */
 const loadShell = async (file) => (shell ??= await readFile(file, 'utf8'));
@@ -91,7 +98,7 @@ const loadShell = async (file) => (shell ??= await readFile(file, 'utf8'));
 export async function renderPage(file, pathname) {
   const html = await loadShell(file);
   const page = await pageFor(pathname);
-  if (!page.title) return { html, status: page.missing ? 404 : 200 };
+  if (!page.title) return { html: html.replace('</head>', () => `${analytics()}\n  </head>`), status: page.missing ? 404 : 200 };
   const url = `${appUrl()}${pathname === '/' ? '' : pathname}`;
   const head = [
     `<title>${escapeHtml(page.title)}</title>`,
@@ -104,7 +111,7 @@ export async function renderPage(file, pathname) {
     '<meta property="og:type" content="website" />',
   ].join('\n    ');
   let out = html
-    .replace(/<title>[^<]*<\/title>/, () => head)
+    .replace(/<title>[^<]*<\/title>/, () => head + analytics())
     .replace(/<meta name="description"[^>]*>\s*/, '');
   if (page.body) out = out.replace('<div id="root"></div>', () => `<div id="root">${page.body}</div>`);
   return { html: out, status: 200, prerendered: Boolean(page.body) };
