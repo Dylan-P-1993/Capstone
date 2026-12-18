@@ -918,3 +918,5 @@ body.has-ad-bar { padding-bottom: 104px; }
 .tool-points.over { color: var(--rubric); }
 .tool-pitch { margin-top: 1rem; padding: 0.75rem 1rem; border-left: 4px solid var(--gold); background: rgba(201, 163, 90, 0.12); }
 .tool-pitch p { margin: 0 0 0.6rem; }
+
+.run-your-own { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--rule); }

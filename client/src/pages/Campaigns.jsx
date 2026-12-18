@@ -31,7 +31,12 @@ export default function Campaigns() {
           )}
         </>
       }
-      right={isGM ? <CreateForm /> : <JoinForm />}
+      right={isGM ? <CreateForm /> : (
+        <>
+          <JoinForm />
+          <RunYourOwn />
+        </>
+      )}
     />
   );
 }
@@ -104,6 +109,26 @@ function CreateForm() {
         campaign when you’re ready to run it.
       </p>
     </form>
+  );
+}
+
+/** For players who want to run a game themselves: GM accounts are separate, so this starts a new one. */
+function RunYourOwn() {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  const startGm = () => {
+    logout();
+    navigate('/register?as=gm');
+  };
+  return (
+    <section className="run-your-own">
+      <h2>Want to run a game yourself?</h2>
+      <p className="muted">
+        GM accounts are separate from player accounts. Make one with a different email to build campaigns and fights;
+        this account keeps your characters. GMs get a 7-day free trial.
+      </p>
+      <button type="button" className="button small ghost" onClick={startGm}>Log out and make a GM account</button>
+    </section>
   );
 }
 
