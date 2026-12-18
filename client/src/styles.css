@@ -462,15 +462,24 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--rule);
   background: var(--parchment-light);
 }
-.shelf-monster[draggable="true"] { cursor: grab; }
-.shelf-monster[draggable="true"]:hover { background: rgba(201, 163, 90, 0.18); }
-.shelf-monster:active { cursor: grabbing; }
+.shelf-monster[data-draggable] { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.shelf-monster[data-draggable]:hover { background: rgba(201, 163, 90, 0.18); }
+.shelf-monster[data-draggable] .shelf-grip { touch-action: none; }
+body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; user-select: none; }
+.drag-ghost {
+  position: fixed; z-index: 1000; pointer-events: none; transform: translate(12px, 8px);
+  padding: 0.3rem 0.7rem; border: 1px solid var(--gold); border-radius: var(--radius);
+  background: var(--parchment-light); color: var(--ink); font-family: var(--display); font-size: 1rem;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
 .shelf-grip { color: var(--ink-faint); font-size: 1.1rem; line-height: 1; }
-.shelf-monster:not([draggable="true"]) .shelf-grip { visibility: hidden; }
+.shelf-monster:not([data-draggable]) .shelf-grip { visibility: hidden; }
 .shelf-cr { flex: 0 0 3.6rem; font-family: var(--caps); font-size: 0.85rem; color: var(--rubric); }
 .shelf-main { flex: 1; display: grid; min-width: 0; }
 .shelf-name { font-family: var(--display); font-size: 1.05rem; color: var(--ink); text-decoration: none; }
 .shelf-name:hover { text-decoration: underline; }
+/* While a monster is dragged, the whole right page takes the drop. */
+.encounter-detail.dropping { min-height: 70vh; }
 .fight-drop { position: relative; border: 2px dashed transparent; border-radius: var(--radius); transition: border-color 0.15s, background 0.15s; }
 .fight-drop.dragging { border-color: var(--rule-dark); background: rgba(201, 163, 90, 0.08); padding: 0.5rem; min-height: 8rem; }
 .fight-drop.dragging.over { border-color: var(--green); background: rgba(86, 104, 74, 0.14); }
@@ -857,3 +866,9 @@ body.has-ad-bar { padding-bottom: 104px; }
   font-size: 0.85rem; color: #b9a37f;
 }
 .site-footer a { color: #d9c49b; }
+
+/* Says why the monster list can't add anything yet. */
+.shelf-locked {
+  margin: 0.4rem 0 0.6rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--rubric);
+  background: rgba(142, 43, 30, 0.08); font-size: 0.95rem;
+}

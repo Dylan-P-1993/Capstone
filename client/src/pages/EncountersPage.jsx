@@ -7,7 +7,7 @@ import { usePoll } from '../hooks/usePoll.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
 import Tracker from '../combat/Tracker.jsx';
-import MonsterShelf, { MONSTER_DRAG, droppedMonster } from '../combat/MonsterShelf.jsx';
+import MonsterShelf from '../combat/MonsterShelf.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
 import { encounterDifficulty } from '../../../shared/pf1e/encounter.js';
 
@@ -170,15 +170,20 @@ function EncounterManager({ campaignId }) {
  */
 export function useBuilder(encounters, selectedId) {
   const adder = useRef(null);
-  const [dragging, setDragging] = useState(false);
+  // The monster being dragged from the list, or null.
+  const [carrying, setCarrying] = useState(null);
+  // Whether the pointer is over the fight while dragging.
+  const [over, setOver] = useState(false);
   const open = encounters.find((e) => e.id === selectedId);
   return {
     shelf: {
       onAdd: (monster) => adder.current?.(monster),
-      onDragChange: setDragging,
-      disabled: !open || open.status === 'ended',
+      onDragChange: setCarrying,
+      onOverChange: setOver,
+      // Why monsters can't be added yet, or false when they can.
+      disabled: !open ? 'none' : open.status === 'ended' ? 'ended' : false,
     },
-    detail: { adder, dragging },
+    detail: { adder, carrying, over },
   };
 }
 
@@ -251,13 +256,12 @@ export function EncounterList({ list, encounters, selectedId, onSelect, createPa
  * One encounter: its controls, a form to add combatants, and the initiative order.
  * A prepared encounter (not in a campaign yet) can be moved into one of the GM's campaigns to run it.
  */
-export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, dragging }) {
+export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, carrying, over }) {
   // The running fight comes from the 3-second check; any other encounter is loaded once.
   const own = useApi(live ? null : `/encounters/${id}`);
   const encounter = live ? live.data?.encounter : own.data?.encounter;
   const [error, setError] = useState(null);
   const [note, setNote] = useState(null);
-  const [over, setOver] = useState(0);
 
   const show = (res) => {
     if (live && res.encounter.status === 'active') live.accept(res);
@@ -302,24 +306,7 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
     if (rolled) setNote('Rolled initiative for everyone.');
   };
   const canDrop = encounter.status !== 'ended';
-  // Only monsters from the list can be dropped here.
-  const dropProps = canDrop && {
-    onDragOver: (e) => {
-      if (!e.dataTransfer.types.includes(MONSTER_DRAG)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-    },
-    // Counts enters and leaves, since moving over a row inside the fight fires both.
-    onDragEnter: (e) => e.dataTransfer.types.includes(MONSTER_DRAG) && setOver((n) => n + 1),
-    onDragLeave: (e) => e.dataTransfer.types.includes(MONSTER_DRAG) && setOver((n) => Math.max(0, n - 1)),
-    onDrop: (e) => {
-      setOver(0);
-      const monster = droppedMonster(e);
-      if (!monster) return;
-      e.preventDefault();
-      addMonster(monster);
-    },
-  };
+  const dragging = Boolean(carrying) && canDrop;
   const setStatus = (status) =>
     run(() => api(`/encounters/${id}`, { method: 'PATCH', body: { status } }), { listChanged: true });
   const remove = () => {
@@ -331,7 +318,8 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
   };
 
   return (
-    <div className="encounter-detail">
+    // The monster list drops onto anything marked data-drop="fight": here, the whole right page.
+    <div className={`encounter-detail ${dragging ? 'dropping' : ''}`} data-drop={canDrop ? 'fight' : undefined}>
       <div className="title-row">
         <h2>
           {encounter.name}{' '}
@@ -364,8 +352,8 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
       <Difficulty encounter={encounter} />
       {prepared && <RunInCampaign encounter={encounter} run={run} />}
       {encounter.status !== 'ended' && <AddCombatants encounter={encounter} run={run} />}
-      <div className={`fight-drop ${dragging && canDrop ? 'dragging' : ''} ${over ? 'over' : ''}`} {...dropProps}>
-        {dragging && canDrop && <p className="drop-hint" aria-hidden="true">Drop here to add to {encounter.name}</p>}
+      <div className={`fight-drop ${dragging ? 'dragging' : ''} ${over ? 'over' : ''}`}>
+        {dragging && <p className="drop-hint" aria-hidden="true">Drop here to add to {encounter.name}</p>}
         {note && <p className="small added-note" role="status">{note}</p>}
         <Tracker encounter={encounter} isGM me={me} onChange={show} onRefresh={refresh} />
       </div>

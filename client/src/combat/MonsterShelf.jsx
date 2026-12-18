@@ -1,21 +1,83 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { CR_CHOICES, CREATURE_TYPES } from '../../../shared/pf1e/monster.js';
 
 const PAGE_SIZE = 30;
-// The drag carries this type, so the fight only accepts monsters dropped from this list.
-export const MONSTER_DRAG = 'application/x-grimoire-monster';
+// A press that moves this many pixels becomes a drag instead of a click.
+const DRAG_START_PX = 6;
+// Dragging this close to the top or bottom of the screen scrolls the page, so a phone can reach the fight below.
+const EDGE_PX = 70;
 
-/** Reads a monster dropped on the fight, or null if something else was dropped. */
-export function droppedMonster(e) {
-  try {
-    const m = JSON.parse(e.dataTransfer.getData(MONSTER_DRAG));
-    return typeof m?.id === 'string' ? m : null;
-  } catch {
-    return null;
-  }
+/** The fight under the pointer: anything marked data-drop="fight", or null. */
+const fightAt = (x, y) => document.elementFromPoint(x, y)?.closest('[data-drop="fight"]') ?? null;
+
+/**
+ * Dragging with the mouse, a finger or a pen, done by following the pointer ourselves.
+ * A card with the monster's name follows the pointer, and letting go over the fight adds it.
+ */
+function usePointerDrag({ onDrop, onDragChange, onOverChange }) {
+  const [ghost, setGhost] = useState(null);
+  const justDragged = useRef(false);
+
+  const begin = (e, monster) => {
+    // Buttons and boxes in the row keep working as usual.
+    if (e.button !== 0 || e.target.closest('button, input, select')) return;
+    // Stops the press from selecting text.
+    e.preventDefault();
+    const start = { x: e.clientX, y: e.clientY };
+    let dragging = false;
+    let over = false;
+    let lastY = start.y;
+    let scroller = 0;
+    // Keeps scrolling while the pointer rests near an edge.
+    const scrollNearEdge = () => {
+      const step = lastY < EDGE_PX ? -12 : lastY > window.innerHeight - EDGE_PX ? 12 : 0;
+      if (step) window.scrollBy(0, step);
+      scroller = requestAnimationFrame(scrollNearEdge);
+    };
+
+    const move = (ev) => {
+      if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_START_PX) return;
+      if (!dragging) {
+        dragging = true;
+        document.body.classList.add('dragging-monster');
+        onDragChange?.(monster);
+        scroller = requestAnimationFrame(scrollNearEdge);
+      }
+      lastY = ev.clientY;
+      setGhost({ ...monster, x: ev.clientX, y: ev.clientY });
+      const now = Boolean(fightAt(ev.clientX, ev.clientY));
+      if (now !== over) {
+        over = now;
+        onOverChange?.(now);
+      }
+    };
+    const end = (ev) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      if (!dragging) return;
+      cancelAnimationFrame(scroller);
+      // The click that follows letting go shouldn't open the monster's link.
+      justDragged.current = true;
+      setTimeout(() => {
+        justDragged.current = false;
+      }, 0);
+      document.body.classList.remove('dragging-monster');
+      setGhost(null);
+      onDragChange?.(null);
+      onOverChange?.(false);
+      if (ev.type === 'pointerup' && fightAt(ev.clientX, ev.clientY)) onDrop(monster);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+
+  return { ghost, begin, justDragged };
 }
 
 /** Keeps "How many" between 1 and 20. */
@@ -25,7 +87,7 @@ const howMany = (count) => Math.min(20, Math.max(1, Number.parseInt(count, 10) |
  * The bestiary as a list for building fights: filter by name, type and CR,
  * then drag a monster onto the fight or press Add.
  */
-export default function MonsterShelf({ onAdd, onDragChange, bestiaryPath, disabled }) {
+export default function MonsterShelf({ onAdd, onDragChange, onOverChange, bestiaryPath, disabled }) {
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState({ q: '', type: '', crMin: '', crMax: '' });
   const [count, setCount] = useState(1);
@@ -66,24 +128,24 @@ export default function MonsterShelf({ onAdd, onDragChange, bestiaryPath, disabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, offset, tries]);
 
-  const loading = !error && pages.key !== key || pages.monsters.length < Math.min(pages.total, offset + PAGE_SIZE);
+  const loading = !error && (pages.key !== key || pages.monsters.length < Math.min(pages.total, offset + PAGE_SIZE));
   const change = (name) => (e) => setFilters((f) => ({ ...f, [name]: e.target.value }));
   const anyFilter = search || filters.type || filters.crMin || filters.crMax;
 
-  const startDrag = (e, m) => {
-    e.dataTransfer.setData(MONSTER_DRAG, JSON.stringify({ id: m.id, name: m.name, count: howMany(count) }));
-    e.dataTransfer.effectAllowed = 'copy';
-    onDragChange?.(true);
-  };
+  const drag = usePointerDrag({ onDrop: onAdd, onDragChange, onOverChange });
 
   return (
     <section className="monster-shelf" aria-labelledby="monster-shelf-title">
       <h2 id="monster-shelf-title">Monsters</h2>
-      <p className="muted small">
-        {disabled
-          ? 'Pick a fight that hasn’t ended to add monsters to it.'
-          : 'Drag a monster onto the fight, or press Add.'}
-      </p>
+      {disabled ? (
+        <p className="shelf-locked" role="status">
+          {disabled === 'ended'
+            ? 'This fight has ended. Pick another fight, or press Run it again, to add monsters.'
+            : 'First make a new fight or pick one on the right page. Then drag monsters into it.'}
+        </p>
+      ) : (
+        <p className="muted small">Drag a monster onto the fight, or press Add.</p>
+      )}
       <div className="shelf-filters">
         <input
           type="search"
@@ -136,9 +198,9 @@ export default function MonsterShelf({ onAdd, onDragChange, bestiaryPath, disabl
             <li
               key={m.id}
               className="shelf-monster"
-              draggable={!disabled}
-              onDragStart={(e) => startDrag(e, m)}
-              onDragEnd={() => onDragChange?.(false)}
+              data-draggable={disabled ? undefined : 'true'}
+              onPointerDown={disabled ? undefined : (e) => drag.begin(e, { id: m.id, name: m.name, count: howMany(count) })}
+              onClickCapture={(e) => drag.justDragged.current && e.preventDefault()}
               title={disabled ? undefined : `Drag ${m.name} onto the fight`}
             >
               <span className="shelf-grip" aria-hidden="true">⠿</span>
@@ -155,7 +217,7 @@ export default function MonsterShelf({ onAdd, onDragChange, bestiaryPath, disabl
               <button
                 type="button"
                 className="button small ghost"
-                disabled={disabled}
+                disabled={Boolean(disabled)}
                 onClick={() => onAdd({ id: m.id, name: m.name, count: howMany(count) })}
                 aria-label={`Add ${howMany(count)} ${m.name}`}
               >
@@ -171,6 +233,13 @@ export default function MonsterShelf({ onAdd, onDragChange, bestiaryPath, disabl
           Show more
         </button>
       )}
+      {drag.ghost &&
+        createPortal(
+          <div className="drag-ghost" style={{ left: drag.ghost.x, top: drag.ghost.y }} aria-hidden="true">
+            {drag.ghost.count > 1 ? `${drag.ghost.count} × ` : ''}{drag.ghost.name}
+          </div>,
+          document.body,
+        )}
     </section>
   );
 }
