@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
+import { GmFirstSteps } from '../components/FirstSteps.jsx';
 
 /** Your campaigns on the left page. On the right, GMs start a new one and players join one. */
 export default function Campaigns() {
@@ -23,7 +24,10 @@ export default function Campaigns() {
           ) : error ? (
             <ErrorNote error={error} onRetry={reload} />
           ) : (
-            <CampaignList campaigns={data.campaigns} isGM={isGM} />
+            <>
+              {isGM && <GmFirstSteps campaigns={data.campaigns} />}
+              <CampaignList campaigns={data.campaigns} isGM={isGM} />
+            </>
           )}
         </>
       }

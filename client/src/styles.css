@@ -872,3 +872,18 @@ body.has-ad-bar { padding-bottom: 104px; }
   margin: 0.4rem 0 0.6rem; padding: 0.5rem 0.75rem; border-left: 4px solid var(--rubric);
   background: rgba(142, 43, 30, 0.08); font-size: 0.95rem;
 }
+
+/* The getting started checklist for new accounts. */
+.first-steps { margin: 0.75rem 0 1.25rem; padding: 0.75rem 1rem; border: 1px solid var(--rule-dark); border-radius: var(--radius); background: rgba(255, 253, 245, 0.55); }
+.first-steps-head { display: flex; align-items: baseline; gap: 0.75rem; }
+.first-steps-head h2 { margin: 0; font-size: 1.15rem; }
+.first-steps-head .link-button { margin-left: auto; }
+.first-steps ol { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.first-steps li { display: flex; gap: 0.6rem; padding: 0.35rem 0; }
+.first-steps li p { margin: 0.1rem 0 0; }
+.step-mark {
+  flex: 0 0 1.6rem; height: 1.6rem; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--rubric); color: var(--rubric); font-size: 0.85rem;
+}
+.first-steps li.done strong { color: var(--ink-faint); text-decoration: line-through; }
+.first-steps li.done .step-mark { background: var(--green); border-color: var(--green); color: #fff; }

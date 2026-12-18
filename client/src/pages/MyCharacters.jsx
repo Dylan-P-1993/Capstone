@@ -3,6 +3,7 @@ import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
 import { characterPath } from '../paths.js';
+import { PlayerFirstSteps } from '../components/FirstSteps.jsx';
 
 /** The first page of a player's book: every character they've made, in a campaign or not. */
 export default function MyCharacters() {
@@ -15,6 +16,7 @@ export default function MyCharacters() {
         <>
           <p className="eyebrow">Your roster</p>
           <h1 className="title small">Characters</h1>
+          {data && <PlayerFirstSteps characters={characters} />}
           {loading ? (
             <Loading label="Gathering your characters…" />
           ) : error ? (
