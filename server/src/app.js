@@ -9,6 +9,8 @@ import campaignsRouter from './routes/campaigns.js';
 import rulesRouter from './routes/rules.js';
 import bookmarksRouter from './routes/bookmarks.js';
 import billingRouter, { stripeWebhook } from './routes/billing.js';
+import { renderPage, sitemapXml } from './lib/pages.js';
+import { appUrl, wrap } from './lib/http.js';
 import { campaignCharacters, characters } from './routes/characters.js';
 import { campaignEncounters, encounters, combatants, conditions } from './routes/encounters.js';
 import { campaignNotes, personalNotes } from './routes/notes.js';
@@ -50,10 +52,27 @@ app.get('/ads.txt', (req, res) => {
   res.type('text').send(`google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`);
 });
 
+// Tells search engines what to read: the front page, the rules library and the public pages, not anyone's book.
+app.get('/robots.txt', (req, res) => {
+  res.type('text').send([
+    'User-agent: *', 'Disallow: /api/', 'Disallow: /play', 'Disallow: /gm', 'Disallow: /campaigns', '',
+    `Sitemap: ${appUrl()}/sitemap.xml`, '',
+  ].join('\n'));
+});
+app.get('/sitemap.xml', wrap(async (req, res) => {
+  res.type('application/xml').send(await sitemapXml());
+}));
+
 // When deployed, Express also serves the built React app.
 if (existsSync(clientDist)) {
-  app.use(express.static(clientDist));
-  app.get('*', (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+  // index: false sends the front page through renderPage too, so it gets its title and description.
+  app.use(express.static(clientDist, { index: false }));
+  app.get('*', wrap(async (req, res) => {
+    const page = await renderPage(path.join(clientDist, 'index.html'), req.path);
+    // The service worker shouldn't keep a page that has one rule's text in it as its copy of the app.
+    if (page.prerendered) res.set('X-Grimoire-Prerendered', '1');
+    res.status(page.status).type('html').send(page.html);
+  }));
 }
 
 // Turns thrown errors and database errors into JSON error responses.

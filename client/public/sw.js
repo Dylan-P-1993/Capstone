@@ -48,7 +48,9 @@ self.addEventListener('activate', (event) => {
 async function openPage(request) {
   const cache = await caches.open(CACHE);
   const live = fetch(request).then((res) => {
-    if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) savePage(cache, res.clone());
+    // Pages with one rule's text filled in by the server aren't kept as the app's copy.
+    const plainApp = !res.headers.get('X-Grimoire-Prerendered');
+    if (res.ok && plainApp && (res.headers.get('content-type') || '').includes('text/html')) savePage(cache, res.clone());
     return res;
   });
   const saved = await cache.match('/');
