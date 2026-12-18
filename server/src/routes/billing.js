@@ -46,6 +46,8 @@ router.post('/checkout', wrap(async (req, res) => {
     customer: await customerFor(req.user),
     client_reference_id: String(req.user.id),
     line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: 1 }],
+    // Lets GMs type a discount code made in Stripe, like a founders' price.
+    allow_promotion_codes: true,
     ...(req.user.plan.trialDays && { subscription_data: { trial_period_days: req.user.plan.trialDays } }),
     success_url: `${appUrl()}/gm?plan=started`,
     cancel_url: `${appUrl()}/gm`,
