@@ -5,6 +5,7 @@ import { ErrorNote } from '../components/Loading.jsx';
 import { CoverLayout } from '../components/Book.jsx';
 import PasswordInput from '../components/PasswordInput.jsx';
 import { homeFor } from '../paths.js';
+import { useSiteConfig } from '../siteConfig.js';
 
 const SIDES = { player: 'Player', gm: 'Game Master' };
 
@@ -22,6 +23,7 @@ export default function AuthPage({ mode }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const isLogin = mode === 'login';
+  const plan = useSiteConfig()?.plan;
 
   // Afterwards, go back to the page that asked for a login, or to the account's own book.
   const goTo = (account) => location.state?.from || homeFor(account);
@@ -74,7 +76,10 @@ export default function AuthPage({ mode }) {
               <label key={side} className={`choice ${as === side ? 'chosen' : ''}`}>
                 <input type="radio" name="side" value={side} checked={as === side} onChange={() => choose(side)} required />
                 <span className="choice-name">{name}</span>
-                <small>{side === 'gm' ? 'Run campaigns and encounters.' : 'Play characters in your GM’s campaigns.'}</small>
+                <small>
+                  {side === 'gm' ? 'Run campaigns and encounters.' : 'Play characters in your GM’s campaigns. Free.'}
+                  {side === 'gm' && plan && ` ${plan.trialDays}-day free trial, then ${plan.price}.`}
+                </small>
               </label>
             ))}
             <small>This can’t be changed later.</small>

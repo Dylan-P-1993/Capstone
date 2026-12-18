@@ -12,9 +12,9 @@ const RIBBON_COLORS = ['#8e2b1e', '#2f4a6b', '#3d5a3a', '#6b4a1f', '#4a2f5a', '#
 
 /**
  * An open book: its title above, the pages inside a leather binding, and colored ribbon tabs down the right edge.
- * tabs is a list of { to, label, active?, end? }. A new turnKey plays the page-turn animation.
+ * tabs is a list of { to, label, active?, end? }. A new turnKey plays the page-turn animation. banner sits under the title.
  */
-export default function Book({ title, subtitle, back, tabs, turnKey, children }) {
+export default function Book({ title, subtitle, back, tabs, turnKey, banner, children }) {
   const { pathname, search, state } = useLocation();
   const navigate = useNavigate();
   // Clears the note from this page's history, so it doesn't come back on refresh.
@@ -25,6 +25,7 @@ export default function Book({ title, subtitle, back, tabs, turnKey, children })
         {back && <Link to={back.to} className="book-back">‹ {back.label}</Link>}
         <p className="book-title">{title}</p>
         {subtitle && <p className="book-subtitle">{subtitle}</p>}
+        {banner}
         {state?.notice && (
           <p className="book-notice" role="status">
             {state.notice}

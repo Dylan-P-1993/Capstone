@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import TopBar from './components/TopBar.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
+import AdBar from './components/AdBar.jsx';
 import { GmBook, LibraryBook, PlayerBook, ToHome } from './books/HomeBooks.jsx';
 import CampaignBook, { CampaignHome, MySheet } from './campaign/CampaignBook.jsx';
 import Landing from './pages/Landing.jsx';
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
+      <AdBar />
     </>
   );
 }

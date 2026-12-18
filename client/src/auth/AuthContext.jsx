@@ -51,14 +51,17 @@ export function AuthProvider({ children }) {
     [saveLogin],
   );
 
+  // Fetches the account again, like after a GM's subscription changes.
+  const refresh = useCallback(() => api('/auth/me').then((data) => setUser(data.user)).catch(() => {}), []);
+
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, resetPassword }),
-    [user, loading, login, register, logout, resetPassword],
+    () => ({ user, loading, login, register, logout, resetPassword, refresh }),
+    [user, loading, login, register, logout, resetPassword, refresh],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-/** Gives a component the logged-in user plus login, register, logout and resetPassword. */
+/** Gives a component the logged-in user plus login, register, logout, resetPassword and refresh. */
 export function useAuth() {
   const auth = useContext(AuthContext);
   if (!auth) throw new Error('useAuth must be used inside <AuthProvider>');

@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { homeFor } from '../paths.js';
 import Book from '../components/Book.jsx';
+import PlanBanner from '../components/PlanBanner.jsx';
 
 const PLAYER_TABS = [
   { to: '/play', label: 'Characters', end: true },
@@ -46,7 +47,8 @@ export function GmBook() {
   const { pathname, search } = useLocation();
   if (user.accountType !== 'gm') return <Navigate to={sameSectionIn('/play', pathname, search)} replace />;
   return (
-    <Book title={`${user.username}’s book`} subtitle="Game Master" tabs={GM_TABS} turnKey={pathname.split('/')[2] || 'home'}>
+    <Book title={`${user.username}’s book`} subtitle="Game Master" tabs={GM_TABS} turnKey={pathname.split('/')[2] || 'home'}
+      banner={<PlanBanner />}>
       <Outlet />
     </Book>
   );

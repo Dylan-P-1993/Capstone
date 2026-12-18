@@ -819,3 +819,29 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .effect-list li { padding: 0.25rem 0; border-bottom: 1px dotted var(--rule); }
 .effect-list .link-button { margin-left: 0.5rem; }
 @media print { .spell-actions, .item-actions, .add-item, .add-spells, .active-effects .add-row { display: none; } }
+
+/* The GM plan under the book's title: a button to start it, or when it renews. */
+.plan-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.4rem 1rem;
+  max-width: 46rem; margin: 0.6rem auto 0; padding: 0.45rem 0.9rem;
+  border: 1px solid rgba(107, 74, 31, 0.35); border-radius: 6px; background: rgba(250, 240, 215, 0.85);
+  font-size: 0.92rem;
+}
+.plan-banner p { margin: 0; }
+.plan-banner.locked { border-color: #8e2b1e; background: #fbeee0; }
+.plan-banner .error { flex-basis: 100%; text-align: center; }
+
+/* The one ad for free player accounts, pinned to the bottom of the screen. */
+.ad-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 60px; max-height: 100px; overflow: hidden; padding: 4px 8px;
+  background: #241a12; border-top: 1px solid #6b4a1f;
+}
+.ad-bar .adsbygoogle { width: 100%; max-width: 970px; min-height: 50px; }
+.ad-label {
+  position: absolute; top: 2px; left: 6px; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #b9a37f;
+}
+body.has-ad-bar { padding-bottom: 104px; }
+@media print { .ad-bar { display: none; } body.has-ad-bar { padding-bottom: 0; } }

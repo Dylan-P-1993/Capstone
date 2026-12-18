@@ -2,11 +2,13 @@ import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { CoverLayout } from '../components/Book.jsx';
 import { homeFor } from '../paths.js';
+import { useSiteConfig } from '../siteConfig.js';
 
 /** The front page: the book's cover, and a choice between the player's side and the GM's side. */
 export default function Landing() {
   const { user, loading } = useAuth();
   const notice = useLocation().state?.notice;
+  const plan = useSiteConfig()?.plan;
   if (!loading && user) return <Navigate to={homeFor(user)} replace />;
 
   return (
@@ -40,7 +42,7 @@ export default function Landing() {
           <h3 id="door-gm">I’m a Game Master</h3>
           <p>
             Run campaigns, prepare encounters ahead of time, and track every combatant’s health and conditions while your
-            players follow along.
+            players follow along.{plan && ` ${plan.trialDays}-day free trial, then ${plan.price}.`}
           </p>
           <div className="button-row">
             <Link to="/register?as=gm" className="button">Sign up as a GM</Link>
