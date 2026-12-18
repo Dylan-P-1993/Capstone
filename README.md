@@ -76,6 +76,7 @@ Then open http://localhost:5173 and sign up as a player or a GM. There are no de
 | `STRIPE_SECRET_KEY` | For GM plans | Stripe secret key (`sk_live_…`, or `sk_test_…` while trying it out) |
 | `STRIPE_PRICE_ID` | For GM plans | The id (`price_…`) of the $4.99-a-month price in Stripe |
 | `STRIPE_WEBHOOK_SECRET` | For GM plans | The signing secret (`whsec_…`) of the webhook pointing at `/api/billing/webhook`. GM plans stay off until all three Stripe settings are set |
+| `SUPPORT_EMAIL` | Before launch | The address shown on the privacy policy and terms for questions and data requests |
 | `GM_PRICE_LABEL` | No | How the price reads in the app. Defaults to `$4.99 a month` |
 | `ADSENSE_CLIENT` | For ads | Google AdSense publisher id, like `ca-pub-1234567890123456`. Also fills in `/ads.txt` |
 | `ADSENSE_SLOT` | For ads | The id of the AdSense display ad unit shown along the bottom for player accounts. No ads until both are set |
@@ -193,7 +194,8 @@ Every route starts with `/api`. Requests and responses are JSON.
 | POST | `/auth/forgot-password` | `{ email }` | `202 { message }`, whether or not the email has an account. If it does, emails a reset link (at most one a minute) |
 | POST | `/auth/reset-password` | `{ token, password }` (token is the part of the link after `#`) | `{ token, user }`: logged in with the new password. 400 if the link expired (after an hour) or was already used. Logs out every older login |
 | GET | `/auth/me` 🔒 | | `{ user }`. Every `user` has `id`, `username`, `email` and `accountType`. GM accounts also have `plan: { free, status, endsAt, cancels, locked, trialDays }` |
-| GET | `/billing/config` | | `{ plan, ads }`: the GM price and trial length, and the AdSense ids. Each is `null` while switched off |
+| DELETE | `/auth/me` 🔒 | `{ password }` | `204`. Deletes the account and everything it made, and cancels a running GM plan. 403 if the password is wrong |
+| GET | `/billing/config` | | `{ plan, ads, contact }`: the GM price and trial length, the AdSense ids and the support email. Each is `null` while not set |
 | POST | `/billing/checkout` 🔒 GM | | `{ url }` of Stripe's checkout for the GM plan. 409 if a plan is already running |
 | POST | `/billing/portal` 🔒 GM | | `{ url }` of Stripe's page for changing the card or cancelling |
 | POST | `/billing/sync` 🔒 GM | | `204`. Reads the GM's subscription from Stripe straight away, used when they come back from checkout |
