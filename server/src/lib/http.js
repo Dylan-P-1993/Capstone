@@ -24,3 +24,7 @@ export function requireText(value, field, max) {
   if (text.length > max) throw new HttpError(400, `${field} must be ${max} characters or fewer`);
   return text;
 }
+
+// The site's own address, for links in emails and Stripe. Never taken from the request, so a faked Host header can't send people elsewhere.
+// Render fills in RENDER_EXTERNAL_URL itself; APP_URL wins if set, for a custom domain.
+export const appUrl = () => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, '');

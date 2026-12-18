@@ -1,6 +1,13 @@
 import jwt from 'jsonwebtoken';
 import { query } from '../db/index.js';
 import { HttpError, wrap, idParam } from '../lib/http.js';
+import { planFor } from '../lib/plan.js';
+
+/** The account details the app sees. GM accounts also get their subscription. */
+export const publicUser = (row) => ({
+  id: row.id, username: row.username, email: row.email, accountType: row.account_type,
+  ...(row.account_type === 'gm' && { plan: planFor(row) }),
+});
 
 /** Makes a login token for a user that lasts 7 days. */
 export const signToken = (user) => jwt.sign({ sub: user.id }, process.env.JWT_SECRET, { expiresIn: '7d' });
@@ -12,17 +19,18 @@ export const signToken = (user) => jwt.sign({ sub: user.id }, process.env.JWT_SE
 async function userFromToken(token) {
   const { sub, iat } = jwt.verify(token, process.env.JWT_SECRET);
   const { rows } = await query(
-    `SELECT id, username, email, account_type AS "accountType",
-            floor(extract(epoch FROM password_changed_at)) AS "changedAt"
-     FROM users WHERE id = $1`,
+    `SELECT *, floor(extract(epoch FROM password_changed_at)) AS "changedAt" FROM users WHERE id = $1`,
     [sub],
   );
   if (!rows[0]) return null;
-  const { changedAt, ...user } = rows[0];
+  const { changedAt } = rows[0];
   // Changing the password logs out every device that logged in before the change.
   if (changedAt !== null && iat < Number(changedAt)) return null;
-  return user;
+  return publicUser(rows[0]);
 }
+
+// The parts of the API a paid GM plan unlocks.
+const GM_WORK = /^\/api\/(campaigns|encounters|combatants|conditions|characters)(\/|\?|$)/;
 
 /** Only lets logged-in users through, and puts their account on req.user. */
 export const requireUser = wrap(async (req, res, next) => {
@@ -37,6 +45,10 @@ export const requireUser = wrap(async (req, res, next) => {
     throw err;
   }
   if (!user) throw new HttpError(401, 'Please log in again');
+  // A GM without a running subscription can still look at their campaigns and encounters, but not change them.
+  if (user.plan?.locked && !['GET', 'HEAD'].includes(req.method) && GM_WORK.test(req.originalUrl)) {
+    throw new HttpError(402, 'Your GM plan isn’t running. Start it from your book to change campaigns and encounters.');
+  }
   req.user = user;
   next();
 });

@@ -8,6 +8,7 @@ import authRouter from './routes/auth.js';
 import campaignsRouter from './routes/campaigns.js';
 import rulesRouter from './routes/rules.js';
 import bookmarksRouter from './routes/bookmarks.js';
+import billingRouter, { stripeWebhook } from './routes/billing.js';
 import { campaignCharacters, characters } from './routes/characters.js';
 import { campaignEncounters, encounters, combatants, conditions } from './routes/encounters.js';
 import { campaignNotes, personalNotes } from './routes/notes.js';
@@ -17,6 +18,8 @@ const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN }));
+// Stripe's signature covers the exact bytes it sent, so this one route skips the JSON parser.
+app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), stripeWebhook);
 app.use(express.json({ limit: '100kb' }));
 // The browser must never reuse an old API answer. A saved copy of the running fight made an ended fight look running again.
 app.use('/api', (req, res, next) => {
@@ -37,7 +40,15 @@ app.use('/api/conditions', conditions);
 app.use('/api/notes', personalNotes);
 app.use('/api/rules', rulesRouter);
 app.use('/api/bookmarks', bookmarksRouter);
+app.use('/api/billing', billingRouter);
 app.use('/api', (req, res) => res.status(404).json({ error: 'No such API route' }));
+
+// Google AdSense checks this file to confirm the site's ads are really ours.
+app.get('/ads.txt', (req, res) => {
+  const publisher = process.env.ADSENSE_CLIENT?.replace(/^ca-/, '');
+  if (!publisher) return res.status(404).type('text').send('');
+  res.type('text').send(`google.com, ${publisher}, DIRECT, f08c47fec0942fa0\n`);
+});
 
 // When deployed, Express also serves the built React app.
 if (existsSync(clientDist)) {

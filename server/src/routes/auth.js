@@ -2,12 +2,11 @@ import { Router } from 'express';
 import bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'node:crypto';
 import { query } from '../db/index.js';
-import { HttpError, wrap } from '../lib/http.js';
-import { requireUser, signToken } from '../middleware/auth.js';
+import { HttpError, wrap, appUrl } from '../lib/http.js';
+import { requireUser, signToken, publicUser } from '../middleware/auth.js';
 import { sendEmail } from '../lib/email.js';
 
 const router = Router();
-const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email, accountType: u.account_type ?? u.accountType });
 const ACCOUNT_TYPES = ['gm', 'player'];
 const text = (value) => (typeof value === 'string' ? value : '');
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,9 +65,6 @@ router.post('/login', wrap(async (req, res) => {
   res.json({ token: signToken(user), user: publicUser(user) });
 }));
 
-// The address reset links point to. Never taken from the request, so a faked Host header can't send links elsewhere.
-// Render fills in RENDER_EXTERNAL_URL itself; APP_URL wins if set, for a custom domain.
-const appUrl = () => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, '');
 const fingerprint = (token) => createHash('sha256').update(token).digest('hex');
 
 /** Emails a reset link if an account uses this email. Sends at most one a minute per account. */
