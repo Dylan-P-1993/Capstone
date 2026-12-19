@@ -1117,3 +1117,13 @@ body.has-ad-bar { padding-bottom: 104px; }
 .conc-rolls li { padding: 0.15rem 0.4rem; border-left: 3px solid; margin-bottom: 0.15rem; }
 .conc-rolls li.success { border-color: var(--green); }
 .conc-rolls li.failure { border-color: var(--rubric); color: var(--rubric); }
+
+/* Conditions on the sheet and in the tracker. */
+.sheet-conditions { margin-top: 0.6rem; }
+.sheet-conditions .conditions { margin: 0 0 0.3rem; }
+.condition-sum { color: var(--rubric); font-style: italic; margin: 0 0 0.3rem; }
+.combatant-conditions .condition-sum { margin: 0 0 0 0.3rem; }
+.condition-notes { margin: 0 0 0.4rem; padding-left: 1.1rem; color: var(--ink-soft); }
+.condition-add select, .combatant-edit select { width: auto; }
+.custom-condition { width: 9rem; }
+.ac-now { color: var(--rubric); }

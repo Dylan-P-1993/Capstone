@@ -7,6 +7,7 @@ import { api, saveCharacterRulesAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
 import { ruleProps } from '../rules/ruleRef.js';
+import Conditions from '../sheet/Conditions.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import DiceTray from '../components/DiceTray.jsx';
@@ -59,7 +60,8 @@ function quickRollsFor(s) {
 /** Ability checks and every skill the character can use, for the drop-down. */
 function pickRollsFor(s) {
   return [
-    ...Object.entries(s.abilities).map(([ab, a]) => ({ label: `${ABILITY_NAMES[ab]} check`, dice: d20(a.mod) })),
+    // Ability checks include penalties like −2 while shaken.
+    ...Object.entries(s.abilities).map(([ab, a]) => ({ label: `${ABILITY_NAMES[ab]} check`, dice: d20(a.mod + (s.abilityCheck || 0)) })),
     ...s.skills.filter((k) => k.usable).map((k) => ({ label: k.name, dice: d20(k.total) })),
   ];
 }
@@ -253,16 +255,7 @@ export default function CharacterSheet() {
           <Stat label="Ref" value={signed(s.saves.reflex)} />
           <Stat label="Will" value={signed(s.saves.will)} />
         </dl>
-        {s.conditions.length > 0 && (
-          <p className="conditions">
-            Conditions:{' '}
-            {s.conditions.map((c) => (
-              <span className="chip" key={c} {...ruleProps({ kind: 'condition', name: c })}>
-                {c}
-              </span>
-            ))}
-          </p>
-        )}
+        <Conditions ch={ch} onCharacter={replace} />
       </section>
       <ActiveEffects ch={ch} onCharacter={replace} />
       <Defenses defenses={s.defenses} />

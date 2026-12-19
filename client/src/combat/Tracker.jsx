@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { ErrorNote } from '../components/Loading.jsx';
-import { CONDITION_NAMES } from '../../../shared/pf1e/conditions.js';
+import { CONDITIONS, CONDITION_NAMES } from '../../../shared/pf1e/conditions.js';
 import { ruleProps } from '../rules/ruleRef.js';
 import Concentration from './Concentration.jsx';
 
@@ -13,13 +13,17 @@ import Concentration from './Concentration.jsx';
  */
 export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
   const [busy, setBusy] = useState(false);
 
   const run = async (action) => {
     setError(null);
+    setNotice(null);
     setBusy(true);
     try {
       const res = await action();
+      // Like "Shaken on top of shaken makes it frightened."
+      if (res?.message) setNotice(res.message);
       if (res?.encounter) onChange(res);
       else onRefresh?.();
     } catch (err) {
@@ -53,6 +57,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
         </div>
       )}
       <ErrorNote error={error} />
+      {notice && <p className="action-note" role="status">{notice}</p>}
       {encounter.combatants.length ? (
         <ol className="init-list">
           <li className="init-head" aria-hidden="true">
@@ -101,6 +106,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
 
   const addCondition = (e) => {
     e.preventDefault();
+    if (!condition.name.trim()) return;
     run(() => api(`/combatants/${c.id}/conditions`, {
       method: 'POST',
       body: { name: condition.name, rounds: condition.rounds || null },
@@ -158,6 +164,9 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
               <span className="small">
                 HP {c.hpCurrent}/{c.hpMax}
                 {c.armorClass !== null && ` · AC ${c.armorClass}`}
+                {c.acWithConditions !== null && c.acWithConditions !== undefined && c.acWithConditions !== c.armorClass && (
+                  <strong className="ac-now" title="AC with its conditions"> → {c.acWithConditions}</strong>
+                )}
                 {isGM && !c.characterId && c.hpHidden && <span className="muted"> · hidden</span>}
               </span>
             </>
@@ -191,7 +200,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
             </span>
           ))}
           {c.conditions.map((k) => (
-            <span className="chip" key={k.id} {...ruleProps({ kind: 'condition', name: k.name })}>
+            <span className="chip" key={k.id} title={CONDITIONS[k.name]?.note} {...ruleProps({ kind: 'condition', name: k.name })}>
               {k.name}
               {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
               {canEdit && (
@@ -199,13 +208,14 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
                   type="button"
                   className="chip-x"
                   aria-label={`Remove ${k.name} from ${c.name}`}
-                  onClick={() => run(() => api(`/conditions/${k.id}`, { method: 'DELETE' }))}
+                  onClick={() => run(() => api(c.characterId ? `/characters/${c.characterId}/conditions/${k.id}` : `/conditions/${k.id}`, { method: 'DELETE' }))}
                 >
                   ×
                 </button>
               )}
             </span>
           ))}
+          {c.conditionEffects && <span className="muted small condition-sum">{c.conditionEffects}</span>}
         </div>
       )}
 
@@ -231,10 +241,16 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
           <form className="edit-row" onSubmit={addCondition}>
             <label className="inline-label">
               Condition
-              <select value={condition.name} onChange={(e) => setCondition({ ...condition, name: e.target.value })}>
+              <select value={CONDITION_NAMES.includes(condition.name) ? condition.name : 'other'}
+                onChange={(e) => setCondition({ ...condition, name: e.target.value === 'other' ? '' : e.target.value })}>
                 {CONDITION_NAMES.map((n) => <option key={n} value={n}>{n[0].toUpperCase() + n.slice(1)}</option>)}
+                <option value="other">Something else…</option>
               </select>
             </label>
+            {!CONDITION_NAMES.includes(condition.name) && (
+              <input value={condition.name} onChange={(e) => setCondition({ ...condition, name: e.target.value })} maxLength={40}
+                placeholder="Like Cursed" aria-label="Condition name" className="custom-condition" />
+            )}
             <label className="inline-label">
               Rounds
               <input
