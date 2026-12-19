@@ -12,7 +12,7 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **A player's book:** Characters, Campaigns, Notes, Rules and Dice. Players can make characters before they're in any campaign, then bring one along when they join with an invite code, or move one in or out later from its sheet.
 - **A GM's book:** Campaigns, Encounters, Bestiary, Notes, Rules and Dice. GMs can prepare fights before session night and move one into a campaign when it's time to run it.
 - **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
-- **Campaign books:** players get Character, Party, Initiative, Map, Rules and Notes ribbons; the GM gets Party, Encounters, Map, Bestiary, Rules and Notes.
+- **Campaign books:** players get Character, Party, Initiative, Map, World, Rules and Notes ribbons; the GM gets Party, Encounters, Map, World, Bestiary, Rules and Notes.
 - **Character creator:** six steps (concept, abilities, classes, skills, feats, gear, plus a Mythic step for mythic characters) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
 - **Leveling up:** a Level up button in the corner of the sheet. The player picks which class gains the level (or a new class, to multiclass), sees everything the level gives (class features from the class table, HP, attack, saves, skill ranks, feats, spells and mythic powers) and makes only that level's choices, including the +1 ability score every 4th level. Mythic characters tick whether they gained a tier (and get just that tier's picks), and anyone can become mythic at a level-up. Gestalt characters pick a class for each set.
 - **The GM's leveling rules:** each campaign uses milestones or experience points (the Core Rulebook's slow, medium or fast table). The GM decides whether players level up on their own; if not, **Level up the party** hands every character their next level to take. In an XP game the GM awards XP to the party (split or to each) or to one character, and players see it on their sheet within seconds.
@@ -20,6 +20,12 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **Character sheets:** every number is worked out from the rules data: ability modifiers, HP, AC (touch and flat-footed), BAB, saves, initiative, CMB and CMD, attacks, skills and spells per day. Damage comes off temporary HP first. Ability scores are locked until the owner unlocks the sheet, and the server enforces that too.
 - **Encounters:** the GM adds monsters from the bestiary or the party, initiative is rolled, and HP and conditions are tracked. Players see the fight refresh every 3 seconds and can end their own turn. Hidden monster HP shows as words like "Bloodied".
 - **Dungeon maps:** the GM draws on a blank parchment grid: stamp ready-made rooms and corridors (Q and E change shape, R turns it), paint or erase squares, and put in doors, secret doors, stairs, pillars, statues, chests, altars, traps, numbered notes and fight markers linked to the campaign's encounters. Fog of war hides everything from players until the GM reveals it, a room at a time (up to its doors) or square by square. Players see the shown map update within seconds, and the server only ever sends them the squares and things they're allowed to see.
+- **World book:** the GM makes their own tabs (or starts with Places, People, Shops and Lore) and fills them with pages: towns, people, shops or anything else. Each page is made of sections the GM shows or hides one at a time, and pages start hidden until the party learns about them. Pages can be related to each other ("Ameiko owns The Rusty Dragon"), and both pages show it. Players only ever receive the pages, sections and relations they're allowed to see.
+- **NPCs:** the GM builds NPCs with the same character creator, so each has a full stat sheet. NPC sheets are only for the GM, and NPCs never join the party, fights or level-ups.
+- **Shops:** a shop page has shelves the GM stocks from their library, the core potions, wands, weapons and armor, or a new item made on the spot, with a price and how many are left. A player taps Buy: the money comes off their character, the item goes on their sheet and the stock goes down, all at once. The GM sees who bought what.
+- **Money and gear:** every sheet has money in gp, sp and cp. Weapons, armor and worn items can be wielded, worn or put away, and only one suit of armor and one shield count at a time. Sheets update by themselves within seconds when anything on them changes, like a purchase, loot or damage.
+- **Homebrew items:** the GM's item library holds weapons, armor, shields, worn items and usable items. They work like core items everywhere: weapons in Attacks, armor in AC, worn bonuses stacking by type like spells do (two deflection rings don't stack), and usable items with a button that casts a spell, throws, or adds a lasting effect.
+- **Loot and identifying:** the GM gives items from any character sheet. An item handed out unidentified shows players only its mystery name and does nothing until the GM identifies it. Using a mystery potion identifies it on the spot.
 - **Rules library:** search names and rule text, filter by kind, book, spell list and spell level, follow links between entries, and bookmark favorites. **Anyone can use it without an account.**
 - **Notes:** private notes in each campaign, plus personal notes in your own book. Even the GM can't read a player's notes.
 - **Dice roller:** d4 to d100, plus one-tap rolls for a character's attacks, saves, skills and initiative.
@@ -149,6 +155,8 @@ A bad connection at the table shouldn't stop anyone from looking up a rule or th
 ## Project layout
 
 ```
+shared/world.js         world book page kinds, starter sections, and what players may see of a page
+shared/money.js         gold, silver and copper
 shared/dungeon.js       dungeon map rules: cleaning a saved map, finding a room, and what players may see
 shared/pf1e/            Pathfinder math shared by the server and the client: races, classes, feats,
                         conditions, equipment, point buy, dice, monsters, mythic tiers, XP and leveling up,
@@ -161,7 +169,7 @@ server/
     db/                 connection pool, migrations, rules loader, start-up setup, SQL files
     lib/                character build checks, sheet loader, invite codes, email, HTTP helpers
     middleware/auth.js  requireUser, optionalUser, requireAccount, requireMember, requireGM
-    routes/             auth, campaigns, characters, encounters, maps, notes, rules, bookmarks
+    routes/             auth, campaigns, characters, encounters, maps, world, items, notes, rules, bookmarks
   test/                 node:test suites
 client/
   public/               icons, app manifest, service worker
@@ -173,6 +181,9 @@ client/
     campaign/           the campaign book: ribbon tabs and the combat strip
     combat/             the initiative and HP tracker
     map/                the dungeon map board, its room shapes and the GM's editor
+    world/              the world book's pages, shops and item library
+    items/              the homebrew item form and the item picker for loot and shops
+    sheet/              the character sheet's spellbook, inventory and active effects
     creator/            the character creator's steps
     offline/            saved copies and the offline banner's state
     pages/              one file per screen
@@ -273,6 +284,47 @@ Each person only ever sees their own notes. The same four routes work at `/notes
 | POST | `/campaigns/:id/notes` | Member | `{ title, body? }` | `201 { note }` |
 | PATCH | `/campaigns/:id/notes/:noteId` | Member | `{ title?, body? }` | `{ note }` |
 | DELETE | `/campaigns/:id/notes/:noteId` | Member | | `204` |
+
+### Money, loot and identifying
+
+Items in requests are `{ homebrewId }` (the campaign's library), `{ useId }` (a core potion, wand or alchemical item), `{ equipmentKey }` (core armor or a weapon), or `{ item }` (a whole item, checked by `shared/pf1e/homebrew.js`).
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| PATCH | `/characters/:id/purse` | Owner or GM | `{ purseCp }` | `{ purseCp }`, in copper pieces |
+| POST | `/characters/:id/loot` | GM | an item, `quantity?`, `identified?` | `{ message, character }`. `identified: false` hands it over as a mystery |
+| POST | `/characters/:id/items/:itemId/identify` | GM | | `{ message, character }` |
+| POST | `/characters/:id/items/:itemId/equip` | Owner or GM | `{ equipped }` | `{ character }`; armor and shields take off any other |
+| GET | `/characters/:id/progress` | Member | | `{ progress, version, sheetVersion }`; `sheetVersion` changes whenever anything on the sheet does |
+| GET | `/campaigns/:id/items` | GM | | `{ items }`: the homebrew library |
+| POST | `/campaigns/:id/items` | GM | `{ item }` | `201 { item }` |
+| PUT | `/campaigns/:id/items/:itemId` | GM | `{ item }` | `{ item }`. Copies already handed out or on shelves stay as they were |
+| DELETE | `/campaigns/:id/items/:itemId` | GM | | `204` |
+
+Players see an unidentified item as `{ id, name, category, quantity, usable }`, where `name` is its mystery name.
+
+### World book
+
+Every route is under `/campaigns/:id/world`. Players get only shown pages, shown sections with text in them, and relations to pages they can see; anything else answers **404**.
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | `/` | Member | | `{ tabs: [{ id, name, pages }] }` |
+| GET | `/pages/:pageId` | Member | | `{ page }` with `blocks`, `links`, an NPC's `character` (GM) and a shop's `shop: { items, sales }` (sales for the GM) |
+| POST | `/stock/:stockId/buy` | Member | `{ characterId, quantity? }` | `{ page, message, purseCp }`. **409** if it's sold out or too dear |
+| POST | `/tabs` | GM | `{ name }` or `{ starter: true }` | `201 { tabs }` |
+| PATCH | `/tabs/:tabId` | GM | `{ name?, move? }` | `204` |
+| DELETE | `/tabs/:tabId` | GM | | `204`; its pages go too |
+| POST | `/pages` | GM | `{ tabId, title, kind }` | `201 { page }`, hidden, with the starting sections for its kind |
+| POST | `/npcs` | GM | a character build, `tabId` or `pageId` | `201 { page, characterId }` |
+| PATCH | `/pages/:pageId` | GM | `{ title?, kind?, visible?, tabId?, move? }` | `{ page }` |
+| DELETE | `/pages/:pageId` | GM | | `204`; an NPC's sheet goes too |
+| POST | `/pages/:pageId/blocks` | GM | `{ heading?, body?, visible? }` | `201 { page }` |
+| PATCH / DELETE | `/blocks/:blockId` | GM | `{ heading?, body?, visible?, move? }` | `{ page }` |
+| POST | `/pages/:pageId/links` | GM | `{ toPageId, label? }` | `201 { page }` |
+| DELETE | `/links/:linkId?page=<pageId>` | GM | | `{ page }` |
+| POST | `/pages/:pageId/stock` | GM | an item, `priceCp?`, `stock?` | `201 { page }`. `stock: null` means plenty |
+| PATCH / DELETE | `/stock/:stockId` | GM | `{ priceCp?, stock? }` | `{ page }` |
 
 ### Dungeon maps
 

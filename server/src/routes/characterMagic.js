@@ -2,7 +2,9 @@
 // Every roll happens here on the server, so everyone at the table sees the same result.
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { query, transaction } from '../db/index.js';
-import { loadCharacter } from '../lib/characterSheet.js';
+import { loadCharacter, itemFromRow } from '../lib/characterSheet.js';
+import { giveItem, itemFromRequest, MAX_ITEMS } from '../lib/giveItem.js';
+import { usableOf } from '../../../shared/pf1e/homebrew.js';
 import { syncCombat, changingEffects } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
@@ -11,7 +13,6 @@ import { parseDice, roll } from '../../../shared/pf1e/dice.js';
 const ORDINALS = ['cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const levelName = (n) => (n === 0 ? 'cantrips' : `${ORDINALS[n]}-level spells`);
 const MAX_SPELLS = 300;
-const MAX_ITEMS = 100;
 
 /**
  * Applies a spell's effect to a character: rolls and heals, gives temporary HP, or puts on a lasting effect.
@@ -227,6 +228,56 @@ export function addMagicRoutes(router, loadForUser) {
     return item;
   };
 
+  /** Any item on the character, identified or not, straight from the database, or 404. */
+  const anyItemOf = async (c, itemId) => {
+    const { rows } = await query('SELECT * FROM character_items WHERE id = $1 AND character_id = $2', [itemId, c.id]);
+    if (!rows[0]) throw new HttpError(404, 'That item isn’t on this sheet');
+    return { ...itemFromRow(rows[0]), identified: rows[0].identified };
+  };
+  /** Only the campaign's GM can hand out loot and identify things. */
+  const gmOnly = (c) => {
+    if (c.viewerRole !== 'gm') throw new HttpError(403, 'Only the GM can do that');
+  };
+
+  // POST /:id/loot { homebrewId | useId | equipmentKey | item, quantity?, identified? }  ->  the GM gives the character an item
+  // identified: false hands it over as a mystery: the player only sees its unknown name until the GM identifies it.
+  router.post('/:id/loot', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    gmOnly(c);
+    const quantity = req.body.quantity == null ? 1 : wholeIn(req.body.quantity, 1, 999, 'Give from 1 to 999 at a time');
+    const item = await itemFromRequest({ query }, c.campaignId ?? c.npcOf, req.body);
+    const identified = req.body.identified !== false;
+    await giveItem({ query }, c.id, item, { quantity, identified });
+    const shown = identified ? item.name : `${item.name} (unidentified, shown as “${item.unknownName || 'Unidentified item'}”)`;
+    await reply(req, res, `Gave ${c.name} ${quantity > 1 ? `${quantity} × ` : ''}${shown}.`);
+  }));
+
+  // POST /:id/items/:itemId/identify  ->  the GM reveals what a mystery item really is
+  router.post('/:id/items/:itemId/identify', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    gmOnly(c);
+    const item = await anyItemOf(c, idParam(req.params.itemId));
+    if (item.identified) throw new HttpError(409, `${item.name} is already identified`);
+    await query('UPDATE character_items SET identified = true, equipped = $2 WHERE id = $1', [item.id, item.category === 'gear' || item.category === 'weapon']);
+    await reply(req, res, `Identified: it’s ${item.name}.`);
+  }));
+
+  // POST /:id/items/:itemId/equip { equipped }  ->  wears or takes off armor, a shield, a weapon or a worn item
+  // Only one suit of armor and one shield count at a time, so putting one on takes off the other.
+  router.post('/:id/items/:itemId/equip', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const item = await anyItemOf(c, idParam(req.params.itemId));
+    if (!item.identified) throw new HttpError(409, 'Identify it before using it');
+    const equipped = req.body.equipped === true;
+    await transaction(async (client) => {
+      if (equipped && (item.category === 'armor' || item.category === 'shield')) {
+        await client.query('UPDATE character_items SET equipped = false WHERE character_id = $1 AND category = $2', [c.id, item.category]);
+      }
+      await client.query('UPDATE character_items SET equipped = $1 WHERE id = $2', [equipped, item.id]);
+    });
+    await reply(req, res, null);
+  }));
+
   // PATCH /:id/items/:itemId { quantity }  ->  how many of it the character carries
   router.patch('/:id/items/:itemId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
@@ -236,10 +287,11 @@ export function addMagicRoutes(router, loadForUser) {
     await reply(req, res, null);
   }));
 
-  // DELETE /:id/items/:itemId  ->  drops a piece of gear
+  // DELETE /:id/items/:itemId  ->  drops an item
   router.delete('/:id/items/:itemId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    const item = gearOf(c, idParam(req.params.itemId));
+    const item = await anyItemOf(c, idParam(req.params.itemId));
+    if (!item.identified) item.name = item.unknownName || 'the unidentified item';
     await query('DELETE FROM character_items WHERE id = $1', [item.id]);
     await reply(req, res, `Removed ${item.name}.`);
   }));
@@ -247,13 +299,19 @@ export function addMagicRoutes(router, loadForUser) {
   // POST /:id/items/:itemId/use { targetId? }  ->  drinks, throws or uses an item, applies what it does, and uses it up
   router.post('/:id/items/:itemId/use', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    const item = gearOf(c, idParam(req.params.itemId));
-    const known = item.useId ? USABLE_ITEMS[item.useId] : null;
+    const item = await anyItemOf(c, idParam(req.params.itemId));
+    if (item.category !== 'gear') throw new HttpError(400, 'Only gear can be used');
+    const known = usableOf(item);
+    // Drinking a mystery potion is one way to find out what it is.
+    const mystery = !item.identified;
+    if (mystery && !known) throw new HttpError(409, 'Nobody knows how to use it yet. Ask your GM to identify it.');
     if (item.charges != null && item.charges <= 0) throw new HttpError(409, `${item.name} has no charges left`);
     const effect = known?.spell ? effectOfSpell(known.spell) : null;
     const target = await targetFor(req, c, effect, item.name);
 
+    const found = mystery ? `It was ${item.name}! ` : '';
     const message = await transaction(async (client) => {
+      if (mystery) await client.query('UPDATE character_items SET identified = true WHERE id = $1', [item.id]);
       // Use it up: a charge from a wand or kit, otherwise one of the pile.
       let left;
       if (item.charges != null) {
@@ -286,7 +344,7 @@ export function addMagicRoutes(router, loadForUser) {
       }
       return `Used ${item.name}.${known?.note ? ` ${known.note}` : ''} ${remaining}.`;
     });
-    await reply(req, res, message);
+    await reply(req, res, found + message);
   }));
 
   // DELETE /:id/effects/:effectId  ->  ends a spell or potion that's working on the character

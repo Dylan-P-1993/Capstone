@@ -16,6 +16,8 @@ import { campaignCharacters, characters } from './routes/characters.js';
 import { campaignEncounters, encounters, combatants, conditions } from './routes/encounters.js';
 import { campaignNotes, personalNotes } from './routes/notes.js';
 import { campaignMaps } from './routes/maps.js';
+import { campaignItems } from './routes/items.js';
+import { campaignWorld } from './routes/world.js';
 
 const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
@@ -37,6 +39,8 @@ app.use('/api/campaigns/:campaignId/characters', campaignCharacters);
 app.use('/api/campaigns/:campaignId/encounters', campaignEncounters);
 app.use('/api/campaigns/:campaignId/notes', campaignNotes);
 app.use('/api/campaigns/:campaignId/maps', campaignMaps);
+app.use('/api/campaigns/:campaignId/items', campaignItems);
+app.use('/api/campaigns/:campaignId/world', campaignWorld);
 app.use('/api/campaigns', campaignsRouter);
 app.use('/api/characters', characters);
 app.use('/api/encounters', encounters);

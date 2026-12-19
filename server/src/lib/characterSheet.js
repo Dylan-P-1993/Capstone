@@ -4,6 +4,20 @@ import { classFromEntry } from '../../../shared/pf1e/build.js';
 import { racesById, borrowedTables, withSpellTable } from './characterBuild.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 
+/** One item row as the sheet and the creator see it. */
+export const itemFromRow = (i) => ({
+  id: i.id, entryId: i.entry_id, name: i.name, category: i.category, armorBonus: i.armor_bonus, maxDex: i.max_dex,
+  armorCheck: i.armor_check, enhancement: i.enhancement, damageDice: i.damage_dice, crit: i.crit,
+  attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
+  quantity: i.quantity, charges: i.charges, useId: i.use_id,
+  description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name,
+});
+
+/** Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends. */
+const wornBonuses = (items) => items
+  .filter((i) => i.equipped && i.bonuses?.length)
+  .map((i) => ({ name: i.name, source: i.name, bonuses: i.bonuses, worn: true }));
+
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
     `SELECT ch.*, r.name AS race_name, u.username AS owner
@@ -50,12 +64,8 @@ export async function loadCharacter(db, id) {
     })),
     skills: Object.fromEntries(skills.rows.map((s) => [s.skill_name, s.ranks])),
     feats: feats.rows.map((f) => ({ id: f.id, choice: f.choice })),
-    items: items.rows.map((i) => ({
-      id: i.id, entryId: i.entry_id, name: i.name, category: i.category, armorBonus: i.armor_bonus, maxDex: i.max_dex,
-      armorCheck: i.armor_check, enhancement: i.enhancement, damageDice: i.damage_dice, crit: i.crit,
-      attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
-      quantity: i.quantity, charges: i.charges, useId: i.use_id,
-    })),
+    // Items work once they're identified. Until then they're only carried.
+    items: items.rows.filter((i) => i.identified).map(itemFromRow),
     spellbook: spells.rows.map((sp) => ({
       id: sp.id, classId: sp.class_id, spellId: sp.spell_id, name: sp.name, summary: sp.summary,
       level: sp.level, prepared: sp.prepared, cast: sp.cast,
@@ -63,13 +73,15 @@ export async function loadCharacter(db, id) {
       effect: effectOfSpell(sp.spell_id) ? { self: Boolean(effectOfSpell(sp.spell_id).self) } : null,
     })),
     spellSlotsUsed: ch.spell_slots_used || {},
-    effects: effects.rows,
+    effects: [...effects.rows, ...wornBonuses(items.rows.filter((i) => i.identified).map(itemFromRow))],
     conditions: conds.rows.map((c) => c.name),
     hpCurrent: ch.hp_current,
     hpTemp: ch.hp_temp,
     mythicPowerUsed: ch.mythic_power_used,
   };
   const sheet = computeCharacter(input);
+  // Worn items aren't spells to end, so the list of active effects leaves them out.
+  sheet.effects = sheet.effects.filter((e) => !e.worn);
 
   // Names for the mythic picks, which are stored as rules library ids.
   const m = sheet.mythic;
@@ -81,6 +93,8 @@ export async function loadCharacter(db, id) {
   return {
     id: ch.id,
     campaignId: ch.campaign_id,
+    npcOf: ch.npc_of,
+    purseCp: ch.purse_cp,
     userId: ch.user_id,
     owner: ch.owner,
     name: ch.name,
@@ -95,6 +109,7 @@ export async function loadCharacter(db, id) {
     classes: input.classes.map(({ id: classId, name, levels, track }) => ({ id: classId, name, levels, track })),
     feats: feats.rows,
     items: input.items,
+    unidentified: items.rows.filter((i) => !i.identified).map(itemFromRow),
     skills: input.skills,
     abilities: input.abilities,
     activeConditions: conds.rows,

@@ -22,16 +22,16 @@ const summary = (c) => ({
   hp: c.sheet.hp, ac: c.sheet.ac.total, conditions: c.sheet.conditions,
 });
 
-/** Saves a new character from a creator build, at full HP, in a campaign or in none. Returns its id. */
-async function createCharacter(req, campaignId) {
+/** Saves a new character from a creator build, at full HP, in a campaign or in none. npcOf makes it an NPC in that campaign's world. Returns its id. */
+export async function createCharacter(req, campaignId, npcOf = null) {
   const { sheet, input } = await validateBuild({ query }, req.body);
   return transaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO characters (campaign_id, user_id, name, race_id, racial_bonus, alignment,
-         str, dex, con, int, wis, cha, hp_current, gestalt, choices)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+         str, dex, con, int, wis, cha, hp_current, gestalt, choices, npc_of)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
       [campaignId, req.user.id, req.body.name.trim(), input.raceId, input.racialBonus, req.body.alignment || null,
-        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt, input.choices],
+        ...ABILITY_COLUMNS.map((ab) => input.abilities[ab]), sheet.hp.max, input.gestalt, input.choices, npcOf],
     );
     await saveBuildParts(client, rows[0].id, input);
     return rows[0].id;
@@ -66,7 +66,7 @@ characters.get('/', wrap(async (req, res) => {
   const { rows } = await query(
     `SELECT ch.id, c.name AS campaign_name FROM characters ch
      LEFT JOIN campaigns c ON c.id = ch.campaign_id
-     WHERE ch.user_id = $1 ORDER BY ch.id`, [req.user.id]);
+     WHERE ch.user_id = $1 AND ch.npc_of IS NULL ORDER BY ch.id`, [req.user.id]);
   const mine = await Promise.all(rows.map(async (r) => ({
     ...summary(await loadCharacter({ query }, r.id)), campaignName: r.campaign_name,
   })));
@@ -79,6 +79,14 @@ characters.post('/', requireAccount('player'), wrap(async (req, res) => {
   res.status(201).json({ character: { ...(await loadCharacter({ query }, id)), canEdit: true, viewerRole: null } });
 }));
 
+/** What a player sees of an unidentified item: its mystery name, and whether it looks like something to use. */
+const mystery = (i) => ({
+  id: i.id, name: i.unknownName || 'Unidentified item', category: i.category, quantity: i.quantity,
+  usable: Boolean(i.useId || i.customUse),
+});
+/** Only the GM sees what unidentified items really are. */
+const forViewer = (c, role) => (role === 'gm' ? c : { ...c, unidentified: c.unidentified.map(mystery) });
+
 /**
  * Loads a character and checks who can see it. Anyone in its campaign can view it; only its owner and the GM can change it.
  * A character that isn't in a campaign is only seen by its owner.
@@ -90,7 +98,8 @@ async function loadForUser(req, { write = false } = {}) {
     levelUpStatus({ level: c.sheet.level, xp: c.xp, levelsReady: c.levelsReady, campaign, isGM });
   if (c.campaignId === null) {
     if (c.userId !== req.user.id) throw new HttpError(404, 'Character not found');
-    return { ...c, canEdit: true, viewerRole: null, progress: progressFor(null, false) };
+    // An NPC is only ever seen by the GM who made it.
+    return { ...forViewer(c, c.npcOf ? 'gm' : null), canEdit: true, viewerRole: c.npcOf ? 'gm' : null, progress: progressFor(null, Boolean(c.npcOf)) };
   }
   const { rows } = await query(
     `SELECT m.role, c.advancement, c.xp_speed, c.players_level_up FROM campaign_members m
@@ -99,7 +108,7 @@ async function loadForUser(req, { write = false } = {}) {
   if (!role) throw new HttpError(404, 'Character not found');
   const canEdit = c.userId === req.user.id || role === 'gm';
   if (write && !canEdit) throw new HttpError(403, 'You can only change your own characters');
-  return { ...c, canEdit, viewerRole: role, progress: progressFor(levelingOf(rows[0]), role === 'gm') };
+  return { ...forViewer(c, role), canEdit, viewerRole: role, progress: progressFor(levelingOf(rows[0]), role === 'gm') };
 }
 
 // Spells, potions and gear, magic effects and resting (see characterMagic.js).
@@ -139,6 +148,15 @@ characters.patch('/:id/hp', wrap(async (req, res) => {
     for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
   });
   res.json({ hp: { max, current, temp } });
+}));
+
+// PATCH /api/characters/:id/purse { purseCp }  ->  { purseCp }: the money the character carries, in copper pieces
+characters.patch('/:id/purse', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const cp = Number(req.body.purseCp);
+  if (!Number.isInteger(cp) || cp < 0 || cp > 1000000000) throw new HttpError(400, 'Money must be a whole number of copper pieces, 0 or more');
+  await query('UPDATE characters SET purse_cp = $1, updated_at = now() WHERE id = $2', [cp, c.id]);
+  res.json({ purseCp: cp });
 }));
 
 // PATCH /api/characters/:id/mythic-power { used }  ->  { mythic: { powerUsed, powerMax } }
@@ -187,12 +205,19 @@ characters.patch('/:id/lock', wrap(async (req, res) => {
   res.json({ statsLocked: req.body.locked });
 }));
 
-// GET /api/characters/:id/progress  ->  { progress, version }: level, XP and whether the Level up button shows.
+// GET /api/characters/:id/progress  ->  { progress, version, sheetVersion }: level, XP and whether the Level up button shows.
 // Sheets check this every few seconds, so XP the GM hands out shows up straight away.
+// sheetVersion changes whenever anything on the sheet does (HP, money, gear, spells, effects), so the sheet reloads by itself.
 characters.get('/:id/progress', wrap(async (req, res) => {
   const { rows } = await query(
     `SELECT ch.user_id, ch.campaign_id, ch.xp, ch.levels_ready, m.role, c.advancement, c.xp_speed, c.players_level_up,
-            (SELECT coalesce(sum(levels), 0)::int FROM character_classes cc WHERE cc.character_id = ch.id AND cc.track = 1) AS level
+            (SELECT coalesce(sum(levels), 0)::int FROM character_classes cc WHERE cc.character_id = ch.id AND cc.track = 1) AS level,
+            md5(ch::text
+              || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_items x WHERE x.character_id = ch.id), '')
+              || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_effects x WHERE x.character_id = ch.id), '')
+              || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_spells x WHERE x.character_id = ch.id), '')
+              || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_classes x WHERE x.character_id = ch.id), '')
+            ) AS sheet_version
      FROM characters ch
      LEFT JOIN campaigns c ON c.id = ch.campaign_id
      LEFT JOIN campaign_members m ON m.campaign_id = ch.campaign_id AND m.user_id = $2
@@ -203,7 +228,7 @@ characters.get('/:id/progress', wrap(async (req, res) => {
   const progress = levelUpStatus({
     level: r.level, xp: r.xp, levelsReady: r.levels_ready, campaign: r.campaign_id === null ? null : levelingOf(r), isGM: r.role === 'gm',
   });
-  res.json({ progress, version: JSON.stringify(progress) });
+  res.json({ progress, version: JSON.stringify(progress) + r.sheet_version, sheetVersion: r.sheet_version });
 }));
 
 /** Saves a whole build over a character. Damage already taken carries over, so a new level doesn't heal anyone. */
@@ -264,6 +289,7 @@ characters.post('/:id/level-up', wrap(async (req, res) => {
 characters.patch('/:id/campaign', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   if (c.userId !== req.user.id) throw new HttpError(403, 'Only the character’s player can move it');
+  if (c.npcOf) throw new HttpError(400, 'NPCs stay in their world book');
   const target = req.body.campaignId === null ? null : idParam(req.body.campaignId);
   if (target === c.campaignId) return res.json({ character: c });
   if (target !== null) {
