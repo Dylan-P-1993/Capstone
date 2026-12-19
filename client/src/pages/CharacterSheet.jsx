@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import { Spread } from '../components/Book.jsx';
@@ -72,6 +72,16 @@ export default function CharacterSheet() {
   const rulesBase = useRulesBase();
   const { user } = useAuth();
   const character = data?.character;
+  // Checked every few seconds: XP and levels for the corner, and a version that changes whenever anything on the sheet does,
+  // so money spent in a shop, loot from the GM or damage in a fight shows up without reloading.
+  const live = usePoll(id ? `/characters/${id}/progress` : null, 5000);
+  const sheetVersion = live.data?.sheetVersion;
+  const seenVersion = useRef(null);
+  useEffect(() => {
+    if (!sheetVersion) return;
+    if (seenVersion.current && seenVersion.current !== sheetVersion) reload();
+    seenVersion.current = sheetVersion;
+  }, [sheetVersion, reload]);
   // The party, so healing and buffs can go on someone else.
   const partyList = useApi(character?.campaignId ? `/campaigns/${character.campaignId}/characters` : null);
 
@@ -104,9 +114,10 @@ export default function CharacterSheet() {
 
   const ch = data.character;
   // If the character lives in a different book than this address, open it there.
-  if ((campaignId ? Number(campaignId) : null) !== ch.campaignId) return <Navigate to={characterPath(ch)} replace />;
+  if ((campaignId ? Number(campaignId) : null) !== (ch.campaignId ?? ch.npcOf)) return <Navigate to={characterPath(ch)} replace />;
   const s = ch.sheet;
-  const back = ch.campaignId ? { to: `/campaigns/${ch.campaignId}/party`, label: 'Back to the party' } : { to: '/play', label: 'All your characters' };
+  const back = ch.npcOf ? { to: `/campaigns/${ch.npcOf}/world`, label: 'Back to the world book' }
+    : ch.campaignId ? { to: `/campaigns/${ch.campaignId}/party`, label: 'Back to the party' } : { to: '/play', label: 'All your characters' };
   const update = (changes) => setData((d) => ({ character: { ...d.character, ...changes } }));
   const replace = (changed) => setData(() => ({ character: changed }));
   const party = partyList.data?.characters || [];
@@ -165,7 +176,7 @@ export default function CharacterSheet() {
           </p>
         </div>
         <div className="sheet-corner">
-          <LevelCorner ch={ch} />
+          <LevelCorner ch={ch} progress={live.data?.progress} />
         {ch.canEdit && (
           <button
             type="button"
@@ -435,9 +446,8 @@ function CampaignPlace({ character, onMoved }) {
  * The top corner of the sheet: XP toward the next level in an XP game, and the Level up button when leveling is allowed.
  * Checked every few seconds, so XP and levels the GM hands out show up without reloading.
  */
-function LevelCorner({ ch }) {
-  const live = usePoll(`/characters/${ch.id}/progress`, 5000);
-  const p = live.data?.progress || ch.progress;
+function LevelCorner({ ch, progress }) {
+  const p = progress || ch.progress;
   if (!p) return null;
   const span = p.xpGame && p.nextXp ? p.nextXp - p.levelXp : 0;
   const pct = span ? Math.min(100, Math.max(0, ((p.xp - p.levelXp) / span) * 100)) : 100;

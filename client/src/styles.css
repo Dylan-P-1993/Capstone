@@ -997,3 +997,82 @@ body.has-ad-bar { padding-bottom: 104px; }
   .map-toolbar, .map-palette, .map-switch, .map-actions, .room-found { display: none; }
   .map-board { min-width: 0; }
 }
+
+/* ---------- World book ---------- */
+.world-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.4rem 0 0.9rem; border-bottom: 1px solid var(--rule-dark); padding-bottom: 0.5rem; }
+.world-tab {
+  font-family: var(--caps); font-size: 0.95rem; padding: 0.2rem 0.75rem; border: 1px solid var(--rule-dark); border-radius: var(--radius) var(--radius) 0 0;
+  background: rgba(255, 252, 240, 0.5); color: var(--ink-soft); cursor: pointer; text-decoration: none;
+}
+.world-tab.on { background: #6b2f45; border-color: #6b2f45; color: var(--parchment-light); }
+.world-tab.library-tab { font-style: italic; }
+.world-tab.add-tab { border-style: dashed; color: var(--ink-faint); }
+.new-tab { flex-basis: 100%; }
+.world-start { padding: 0.75rem 0; }
+.tab-tools { display: flex; flex-wrap: wrap; gap: 0.35rem 0.9rem; margin-bottom: 0.6rem; font-size: 0.95rem; }
+.link-button.danger { color: var(--rubric); }
+.world-pages { list-style: none; margin: 0 0 1rem; padding: 0; }
+.world-pages li { display: flex; align-items: baseline; gap: 0.5rem; padding: 0.3rem 0.4rem; border-bottom: 1px dotted var(--rule); }
+.world-pages li.open { background: rgba(107, 47, 69, 0.09); }
+.world-pages a { font-size: 1.1rem; flex: 1; }
+.kind-badge { font-family: var(--caps); font-size: 0.75rem; letter-spacing: 0.04em; color: var(--ink-faint); }
+.hidden-badge { font-size: 0.75rem; padding: 0 0.4em; border-radius: 999px; border: 1px dashed var(--rubric); color: var(--rubric); }
+.new-page input { flex: 1 1 12rem; }
+.world-page-head .title { margin-bottom: 0.4rem; }
+.page-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; margin-bottom: 1rem; font-size: 0.95rem; }
+.page-tools label { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--caps); color: var(--ink-soft); }
+.page-tools select { width: auto; }
+.visibility {
+  font-family: var(--caps); font-size: 0.9rem; padding: 0.2rem 0.7rem; border-radius: 999px; cursor: pointer;
+  border: 1px dashed var(--rubric); background: transparent; color: var(--rubric);
+}
+.visibility.shown { border-style: solid; border-color: var(--green); background: var(--green); color: var(--parchment-light); }
+.visibility.small { font-size: 0.8rem; padding: 0.05rem 0.55rem; }
+.world-block { margin: 0 0 0.9rem; padding: 0.5rem 0.6rem; border-left: 3px solid var(--green); background: rgba(255, 252, 240, 0.45); border-radius: 0 var(--radius) var(--radius) 0; }
+.world-block.secret { border-left: 3px dashed var(--rubric); background: rgba(142, 43, 30, 0.05); }
+.block-head { display: flex; align-items: center; gap: 0.35rem; margin-bottom: 0.35rem; }
+.block-heading { flex: 1; font-family: var(--display); font-size: 1.1rem; border-color: transparent; background: transparent; }
+.block-heading:focus { border-color: var(--field-border); background: #fffcf0; }
+.world-block textarea { width: 100%; font-family: var(--body); resize: vertical; }
+.world-read h2 { font-size: 1.25rem; margin: 1rem 0 0.3rem; }
+.world-read p { margin: 0 0 0.6rem; white-space: pre-wrap; }
+.npc-panel { margin: 0 0 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--rule-dark); border-radius: var(--radius); background: rgba(255, 252, 240, 0.6); }
+.npc-panel p { margin: 0.15rem 0; }
+.related { margin-top: 1.5rem; padding-top: 0.75rem; border-top: 1px solid var(--rule); }
+.related h2, .shop h2 { font-size: 1.3rem; margin: 0 0 0.4rem; }
+.related li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem; }
+.relation-label { width: 10rem; }
+.shop { margin-top: 1.25rem; padding-top: 0.75rem; border-top: 1px solid var(--rule); }
+.shop-table td { vertical-align: top; }
+.shop-buyer { margin: 0 0 0.6rem; }
+.shop-list { list-style: none; margin: 0; padding: 0; }
+.shop-item { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px dotted var(--rule); }
+.shop-price { font-family: var(--caps); color: var(--hp-mid); }
+
+/* Items: money, homebrew items, mystery items and loot. */
+.purse { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0 0 0.6rem; }
+.purse-label { font-family: var(--caps); color: var(--ink-soft); }
+.purse-total { font-family: var(--caps); color: var(--hp-mid); }
+.count.wide { width: 6rem; }
+.small-heading { font-family: var(--caps); font-size: 1rem; color: var(--ink-soft); margin: 1rem 0 0.3rem; font-weight: normal; }
+.item-line.mystery .item-name { font-style: italic; }
+.item-description { margin: 0.2rem 0 0; font-size: 0.95rem; white-space: pre-wrap; color: var(--ink-soft); }
+.give-loot { margin-top: 1rem; padding: 0.6rem 0.75rem; border: 1px dashed var(--rubric); border-radius: var(--radius); }
+.item-picker .add-row { flex-wrap: wrap; }
+.item-picker select { max-width: 22rem; }
+.item-picker-new { margin-top: 0.6rem; }
+.check { display: inline-flex; align-items: center; gap: 0.3rem; }
+.check input { width: auto; }
+.item-form { display: grid; gap: 0.55rem; padding: 0.6rem 0.75rem; border: 1px solid var(--rule-dark); border-radius: var(--radius); background: rgba(255, 252, 240, 0.65); }
+.item-form label { display: grid; gap: 0.2rem; font-family: var(--caps); color: var(--ink-soft); font-size: 0.95rem; }
+.item-form label.check { display: inline-flex; font-family: var(--body); }
+.item-form input, .item-form select, .item-form textarea { font-family: var(--body); }
+.item-form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; }
+.item-form-row > label { flex: 1 1 10rem; }
+.item-form-row > label.short { flex: 0 1 7rem; }
+.item-form-row > label.grow { flex: 3 1 14rem; }
+.item-form fieldset { border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin: 0; }
+.item-form legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
+.item-bonuses select { width: auto; }
+.item-library section h2 { font-size: 1.25rem; margin: 1.2rem 0 0.3rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
