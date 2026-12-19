@@ -3,7 +3,7 @@
 import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js';
 import { RACES } from './races.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
-import { WEAPONS, WEAPON_GROUP_NAMES } from './equipment.js';
+import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
 import { cleanBonuses, cleanUse } from './homebrew.js';
@@ -207,5 +207,3 @@ const featLabel = (id) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/** The names of the weapons in the equipment list, for Weapon Focus and similar feats. */
-export const WEAPON_NAMES = WEAPONS.map((w) => w.name);

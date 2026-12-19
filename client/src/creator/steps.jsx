@@ -7,6 +7,7 @@ import { ABILITIES, mod } from '../../../shared/pf1e/character.js';
 import { applyRace } from '../../../shared/pf1e/races.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { featChoice } from '../../../shared/pf1e/feats.js';
+import { FINESSE, GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
@@ -584,7 +585,6 @@ const fromEquipment = ({ key, finessable, ...item }) => ({ ...item, enhancement:
 export function GearStep({ build, update, options }) {
   const [weaponKey, setWeaponKey] = useState('');
   const [gearName, setGearName] = useState('');
-  const byCategory = (cat) => options.equipment.filter((e) => e.category === cat);
   const findByName = (name) => options.equipment.find((e) => e.name === name);
 
   const armor = build.items.find((i) => i.category === 'armor');
@@ -623,11 +623,15 @@ export function GearStep({ build, update, options }) {
               {label}
               <select value={worn ? findByName(worn.name)?.key ?? '' : ''} onChange={(e) => wear(cat, e.target.value)}>
                 <option value="">None</option>
-                {byCategory(cat).map((e) => (
-                  <option key={e.key} value={e.key}>
-                    {e.name} (+{e.armorBonus}
-                    {e.maxDex != null ? `, max Dex ${e.maxDex}` : ''})
-                  </option>
+                {GEAR_GROUPS[cat].map(([group, list]) => (
+                  <optgroup key={group} label={group}>
+                    {list.map((e) => (
+                      <option key={e.key} value={e.key}>
+                        {e.name} (+{e.armorBonus}
+                        {e.maxDex != null ? `, max Dex ${e.maxDex}` : ''})
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>
@@ -672,6 +676,12 @@ export function GearStep({ build, update, options }) {
                     </select>
                   </label>
                 )}
+                {info && !info.ranged && !info.twoHanded && info.proficiency && !(info.finessable && !FINESSE.includes(info.name)) && (
+                  <label className="check">
+                    <input type="checkbox" checked={Boolean(item.twoHanded)} onChange={(e) => changeItem(index, { twoHanded: e.target.checked })} />{' '}
+                    Two hands (1½× Str damage)
+                  </label>
+                )}
                 <button type="button" className="link-button" onClick={() => removeItem(index)} aria-label={`Remove ${item.name}`}>
                   Remove
                 </button>
@@ -685,10 +695,14 @@ export function GearStep({ build, update, options }) {
             Add a weapon
             <select value={weaponKey} onChange={(e) => setWeaponKey(e.target.value)}>
               <option value="">Choose…</option>
-              {byCategory('weapon').map((w) => (
-                <option key={w.key} value={w.key}>
-                  {w.name}
-                </option>
+              {GEAR_GROUPS.weapon.map(([group, list]) => (
+                <optgroup key={group} label={group}>
+                  {list.map((w) => (
+                    <option key={w.key} value={w.key}>
+                      {w.name} ({w.damageDice}, {w.crit})
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </label>

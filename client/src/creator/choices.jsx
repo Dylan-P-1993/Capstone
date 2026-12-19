@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KNOWLEDGES, SKILLS } from '../../../shared/pf1e/character.js';
 import { WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
 import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
-import { WEAPON_NAMES } from '../../../shared/pf1e/build.js';
+import { GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
 import { classFeatures } from '../../../shared/pf1e/classFeatures.js';
 
 const KINDED = ['Craft', 'Perform', 'Profession'];
@@ -166,16 +166,32 @@ export function WeaponTraining({ build, update }) {
 
 /** The choice a feat needs: a skill, a weapon or a school of magic. */
 export function FeatChoiceInput({ kind, build, value, onChange, label }) {
-  const weapons = [...new Set([...build.items.filter((i) => i.category === 'weapon').map((i) => i.name), ...WEAPON_NAMES])];
-  const list = kind === 'skill' ? skillOptions(build) : kind === 'weapon' ? weapons : SPELL_SCHOOLS;
+  const option = (n) => (
+    <option key={n} value={n}>
+      {n}
+    </option>
+  );
+  if (kind === 'weapon') {
+    // Your own weapons first, then every weapon by proficiency, plus unarmed strikes, rays and grapples.
+    const mine = [...new Set(build.items.filter((i) => i.category === 'weapon').map((i) => i.name))];
+    return (
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+        <option value="">Choose a weapon…</option>
+        {mine.length > 0 && <optgroup label="Your weapons">{mine.map(option)}</optgroup>}
+        <optgroup label="Other attacks">{['Ray', 'Grapple', 'Bite', 'Claw', 'Gore', 'Slam'].map(option)}</optgroup>
+        {GEAR_GROUPS.weapon.map(([group, list]) => (
+          <optgroup key={group} label={group}>
+            {list.map((w) => option(w.name))}
+          </optgroup>
+        ))}
+      </select>
+    );
+  }
+  const list = kind === 'skill' ? skillOptions(build) : SPELL_SCHOOLS;
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
       <option value="">Choose a {kind}…</option>
-      {list.map((n) => (
-        <option key={n} value={n}>
-          {n}
-        </option>
-      ))}
+      {list.map(option)}
     </select>
   );
 }
