@@ -12,12 +12,14 @@ const PLAYER_TABS = [
   ['sheet', 'Character'],
   ['party', 'Party'],
   ['combat', 'Initiative'],
+  ['map', 'Map'],
   ['rules', 'Rules'],
   ['notes', 'Notes'],
 ];
 const GM_TABS = [
   ['party', 'Party'],
   ['combat', 'Encounters'],
+  ['map', 'Map'],
   ['bestiary', 'Bestiary'],
   ['rules', 'Rules'],
   ['notes', 'Notes'],

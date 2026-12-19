@@ -5,7 +5,7 @@ const SECTION_COLORS = {
   Characters: '#8e2b1e', Character: '#8e2b1e',
   Campaigns: '#2f4a6b', Party: '#2f4a6b',
   Encounters: '#3d5a3a', Initiative: '#3d5a3a',
-  Bestiary: '#28504d', Rules: '#6b4a1f', Notes: '#4a2f5a', Dice: '#3f4a52',
+  Bestiary: '#28504d', Map: '#5a4d22', Rules: '#6b4a1f', Notes: '#4a2f5a', Dice: '#3f4a52',
 };
 // For any tab without its own color, in tab order.
 const RIBBON_COLORS = ['#8e2b1e', '#2f4a6b', '#3d5a3a', '#6b4a1f', '#4a2f5a', '#3f4a52'];
@@ -102,5 +102,14 @@ function Ornament() {
       <path d="M60 3l9 11-9 11-9-11z" />
       <circle cx="60" cy="14" r="2.5" />
     </svg>
+  );
+}
+
+/** One wide page across the whole book, for things that need the room, like a map. */
+export function WholePage({ children, className = '' }) {
+  return (
+    <div className={`spread whole ${className}`}>
+      <div className="leaf leaf-whole">{children}</div>
+    </div>
   );
 }

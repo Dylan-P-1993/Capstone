@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { useApi } from '../hooks/useApi.js';
@@ -109,15 +109,19 @@ function EncounterManager({ campaignId }) {
   // The running fight is checked every 3 seconds, so turns players end show up here.
   const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
   const [selectedId, setSelectedId] = useState(null);
+  // A fight marker on the map links here with ?fight= to open that fight.
+  const [params] = useSearchParams();
+  const asked = Number(params.get('fight')) || null;
   const runningId = live.data?.encounter?.id ?? null;
   const encounters = list.data?.encounters || [];
   const firstId = encounters[0]?.id ?? null;
   const builder = useBuilder(encounters, selectedId);
 
-  // Open the running fight first, or else the newest one.
+  // Open the fight the map asked for, or else the running fight, or else the newest one.
+  const askedId = encounters.some((e) => e.id === asked) ? asked : null;
   useEffect(() => {
-    if (selectedId === null && list.data) setSelectedId(runningId ?? firstId);
-  }, [list.data, runningId, selectedId, firstId]);
+    if (selectedId === null && list.data) setSelectedId(askedId ?? runningId ?? firstId);
+  }, [list.data, askedId, runningId, selectedId, firstId]);
 
   return (
     <Spread

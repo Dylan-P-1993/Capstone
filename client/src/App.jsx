@@ -18,6 +18,7 @@ import CharacterSheet, { CharacterRedirect } from './pages/CharacterSheet.jsx';
 import CharacterCreator from './pages/CharacterCreator.jsx';
 import LevelUp from './pages/LevelUp.jsx';
 import EncountersPage from './pages/EncountersPage.jsx';
+import MapPage from './pages/MapPage.jsx';
 import PreparedEncounters from './pages/PreparedEncounters.jsx';
 import BestiaryPage from './pages/BestiaryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
@@ -96,6 +97,7 @@ export default function App() {
               <Route path="characters/:characterId/edit" element={<CharacterCreator />} />
               <Route path="characters/:characterId/level-up" element={<LevelUp />} />
               <Route path="combat" element={<EncountersPage />} />
+              <Route path="map" element={<MapPage />} />
               <Route path="bestiary" element={<BestiaryPage />} />
               <Route path="notes" element={<NotesPage />} />
               {rulesRoutes}
