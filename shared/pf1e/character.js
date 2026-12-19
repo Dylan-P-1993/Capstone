@@ -296,7 +296,9 @@ export function computeCharacter(c) {
     reflex: best('reflex') + m.dex + featSave('reflex') + (raceSaves.reflex || 0) + grace + cond.saves + fxSave('reflex'),
     will: best('will') + m.wis + featSave('will') + (raceSaves.will || 0) + grace + cond.saves + fxSave('will'),
   };
-  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + (mythic?.initiativeBonus || 0) + fx('initiative');
+  // Initiative is a Dexterity check, so fear and sickness lower it like any ability check.
+  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + cond.abilityChecks
+    + (mythic?.initiativeBonus || 0) + fx('initiative');
 
   // Combat maneuvers. Monks use their monk level for CMB, and Agile Maneuvers uses Dex if it's better.
   const monkBab = features.monkLevels ? babFor('3/4', features.monkLevels) : 0;
@@ -318,6 +320,8 @@ export function computeCharacter(c) {
   if (features.monkSpeed && !armor && !shield) speed += features.monkSpeed;
   if (hasFeat('fleet') && (weight === 'none' || weight === 'light')) speed += 5;
   speed += fx('speed');
+  // Blinded, entangled and exhausted halve speed, rounded down to a 5-foot square.
+  if (cond.halfSpeed) speed = Math.floor(speed / 10) * 5;
   const otherSpeeds = ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
 
   // Weapon attacks.
@@ -438,6 +442,8 @@ export function computeCharacter(c) {
     size: race.size,
     speed,
     otherSpeeds,
+    // Added to every ability check, like −2 while shaken.
+    abilityCheck: cond.abilityChecks,
     level,
     abilities,
     hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0 },
