@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BONUS_STATS, BONUS_TYPES, ITEM_SPELLS, USE_KINDS, USE_VERBS, cleanItem } from '../../../shared/pf1e/homebrew.js';
 import { copperToGold, goldToCopper } from '../../../shared/money.js';
+import MaterialSelect from './MaterialSelect.jsx';
 
 const KINDS = [['weapon', 'Weapon'], ['armor', 'Armor'], ['shield', 'Shield'], ['gear', 'Gear, worn item or usable item']];
 
@@ -12,7 +13,7 @@ function toForm(item) {
     price: item?.priceCp != null ? copperToGold(item.priceCp) : '0', enhancement: String(item?.enhancement ?? 0),
     damageDice: item?.damageDice ?? '1d8', crit: item?.crit ?? '×2', ranged: Boolean(item?.ranged), twoHanded: Boolean(item?.twoHanded),
     attackAbility: item?.attackAbility ?? '', armorBonus: String(item?.armorBonus ?? 1), armorCheck: String(item?.armorCheck ?? 0),
-    maxDex: item?.maxDex == null ? '' : String(item.maxDex), bonuses: (item?.bonuses ?? []).map((b) => ({ ...b, value: String(b.value) })),
+    maxDex: item?.maxDex == null ? '' : String(item.maxDex), material: item?.material ?? '', bonuses: (item?.bonuses ?? []).map((b) => ({ ...b, value: String(b.value) })),
     useKind: !u ? '' : u.spell ? 'spell' : u.thrown ? 'thrown' : u.lasting ? 'lasting' : 'note',
     verb: u?.verb ?? 'Drink', spell: u?.spell ?? 'cure-light-wounds', cl: String(u?.cl ?? 1),
     dice: u?.thrown?.dice ?? '1d6', damageKind: u?.thrown?.kind ?? 'fire', note: u?.note ?? u?.lasting?.note ?? '',
@@ -32,7 +33,7 @@ function fromForm(f) {
     name: f.name, category: f.category, description: f.description, unknownName: f.unknownName,
     priceCp: goldToCopper(f.price) ?? -1, enhancement: Number(f.enhancement || 0),
     damageDice: f.damageDice, crit: f.crit, ranged: f.ranged, twoHanded: f.twoHanded, attackAbility: f.attackAbility || undefined,
-    armorBonus: f.armorBonus, armorCheck: f.armorCheck, maxDex: f.maxDex,
+    armorBonus: f.armorBonus, armorCheck: f.armorCheck, maxDex: f.maxDex, material: f.category === 'gear' ? undefined : f.material || undefined,
     bonuses: f.bonuses.map((b) => ({ ...b, value: Number(b.value) })),
     customUse: use, charges: f.charges,
   };
@@ -84,6 +85,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
           </label>
           <label className="check"><input type="checkbox" checked={f.ranged} onChange={(e) => set({ ranged: e.target.checked })} /> Ranged</label>
           {!f.ranged && <label className="check"><input type="checkbox" checked={f.twoHanded} onChange={(e) => set({ twoHanded: e.target.checked })} /> Two-handed</label>}
+          <MaterialSelect category="weapon" value={f.material} onChange={(material) => set({ material: material || '' })} />
         </div>
       )}
       {(f.category === 'armor' || f.category === 'shield') && (
@@ -92,6 +94,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
           <label className="short">Enhancement<input type="number" min="-5" max="10" {...field('enhancement')} /></label>
           <label className="short">Max Dex<input type="number" min="0" max="20" {...field('maxDex')} placeholder="none" /></label>
           <label className="short">Check penalty<input type="number" min="-20" max="0" {...field('armorCheck')} /></label>
+          <MaterialSelect category={f.category} value={f.material} onChange={(material) => set({ material: material || '' })} />
         </div>
       )}
 

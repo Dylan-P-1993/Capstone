@@ -320,7 +320,10 @@ export default function CharacterSheet() {
           <tbody>
             {s.attacks.map((a) => (
               <tr key={a.name}>
-                <td><span {...ruleProps({ id: ch.items.find((i) => i.name === a.name && i.category === 'weapon')?.entryId })}>{a.name}</span></td>
+                <td>
+                  <span {...ruleProps({ id: ch.items.find((i) => i.name === a.name && i.category === 'weapon')?.entryId })}>{a.label || a.name}</span>
+                  {a.note && <div className="muted small">{a.note}</div>}
+                </td>
                 <td>{a.attacks}</td>
                 <td>{a.damage ?? '—'}</td>
                 <td>{a.crit ?? '—'}</td>
@@ -670,9 +673,9 @@ function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
   );
 }
 
-/** Spell resistance and energy resistance, if the character has any. */
+/** Spell resistance, energy resistance and damage reduction, if the character has any. */
 function Defenses({ defenses }) {
-  if (!defenses.spellResistance && !defenses.resist) return null;
+  if (!defenses.spellResistance && !defenses.resist && !defenses.dr) return null;
   return (
     <section>
       <h2>Defenses</h2>
@@ -687,6 +690,12 @@ function Defenses({ defenses }) {
           <div>
             <dt>Resistance</dt>
             <dd>{defenses.resist}</dd>
+          </div>
+        )}
+        {defenses.dr && (
+          <div>
+            <dt>Damage reduction</dt>
+            <dd>{defenses.dr}</dd>
           </div>
         )}
       </dl>

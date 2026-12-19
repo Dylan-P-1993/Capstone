@@ -9,6 +9,7 @@ import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { featChoice } from '../../../shared/pf1e/feats.js';
 import { FINESSE, GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
+import MaterialSelect from '../items/MaterialSelect.jsx';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
@@ -666,6 +667,7 @@ export function GearStep({ build, update, options }) {
                 />
               </label>
             )}
+            {worn && <MaterialSelect category={cat} value={worn.material} onChange={(material) => changeItem(build.items.indexOf(worn), { material })} />}
           </div>
         ))}
       </div>
@@ -689,6 +691,7 @@ export function GearStep({ build, update, options }) {
                   Enhancement
                   <EnhancementSelect value={item.enhancement || 0} onChange={(n) => changeItem(index, { enhancement: n })} />
                 </label>
+                <MaterialSelect category="weapon" value={item.material} onChange={(material) => changeItem(index, { material })} />
                 {canUseDex && !item.ranged && (
                   <label className="inline-label">
                     Attack with
