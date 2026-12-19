@@ -1,5 +1,6 @@
 // Keeps fights and character sheets in step: HP, AC, and effects counting down each round.
 import { loadCharacter } from './characterSheet.js';
+import { addingCondition } from '../../../shared/pf1e/conditions.js';
 
 /** Marks the fight as changed, so players polling for it know to load it again. */
 export const touchEncounter = (db, encounterId) =>
@@ -40,4 +41,31 @@ export async function tickEffects(client, id) {
   });
   if (ended.length) await syncCombat(client, id);
   return ended;
+}
+
+/**
+ * Adds a condition to a character or to a monster's place in a fight, making fear and fatigue worse as the rules say
+ * (shaken twice is frightened). The same condition again just restarts it. Returns a note when it got worse, or null.
+ */
+export async function addCondition(client, { characterId = null, combatantId = null }, name, rounds) {
+  const [table, column, owner] = characterId
+    ? ['character_conditions', 'character_id', characterId] : ['combatant_conditions', 'combatant_id', combatantId];
+  const { rows } = await client.query(`SELECT name FROM ${table} WHERE ${column} = $1`, [owner]);
+  const { add, remove, note } = addingCondition(rows.map((r) => r.name), name);
+  if (remove.length) await client.query(`DELETE FROM ${table} WHERE ${column} = $1 AND name = ANY($2)`, [owner, remove]);
+  if (add) {
+    await client.query(`DELETE FROM ${table} WHERE ${column} = $1 AND name = $2`, [owner, add]);
+    await client.query(`INSERT INTO ${table} (${column}, name, rounds_remaining) VALUES ($1, $2, $3)`, [owner, add, rounds]);
+  }
+  if (characterId) await syncCombat(client, characterId);
+  return note;
+}
+
+/** At the end of a character's turn their timed conditions lose a round, and any on their last round end. */
+export async function tickConditions(client, characterId) {
+  const { rowCount } = await client.query(
+    'DELETE FROM character_conditions WHERE character_id = $1 AND rounds_remaining = 1', [characterId]);
+  await client.query(
+    'UPDATE character_conditions SET rounds_remaining = rounds_remaining - 1 WHERE character_id = $1 AND rounds_remaining > 1', [characterId]);
+  if (rowCount) await syncCombat(client, characterId);
 }

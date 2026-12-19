@@ -217,6 +217,7 @@ characters.get('/:id/progress', wrap(async (req, res) => {
               || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_effects x WHERE x.character_id = ch.id), '')
               || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_spells x WHERE x.character_id = ch.id), '')
               || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_classes x WHERE x.character_id = ch.id), '')
+              || coalesce((SELECT string_agg(x::text, '|' ORDER BY x.id) FROM character_conditions x WHERE x.character_id = ch.id), '')
             ) AS sheet_version
      FROM characters ch
      LEFT JOIN campaigns c ON c.id = ch.campaign_id

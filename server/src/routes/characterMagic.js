@@ -5,7 +5,7 @@ import { query, transaction } from '../db/index.js';
 import { loadCharacter, itemFromRow } from '../lib/characterSheet.js';
 import { giveItem, itemFromRequest, MAX_ITEMS } from '../lib/giveItem.js';
 import { usableOf } from '../../../shared/pf1e/homebrew.js';
-import { syncCombat, changingEffects } from '../lib/combat.js';
+import { syncCombat, changingEffects, addCondition } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
@@ -345,6 +345,29 @@ export function addMagicRoutes(router, loadForUser) {
       return `Used ${item.name}.${known?.note ? ` ${known.note}` : ''} ${remaining}.`;
     });
     await reply(req, res, found + message);
+  }));
+
+  // POST /:id/conditions { name, rounds? }  ->  puts a condition on the character, in a fight or not
+  // Fear and fatigue get worse when piled on (shaken twice is frightened). Leave rounds blank for one that lasts until removed.
+  router.post('/:id/conditions', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const name = requireText(req.body.name, 'Condition', 40).toLowerCase();
+    const r = req.body.rounds;
+    const rounds = r === undefined || r === null || r === '' ? null : wholeIn(r, 1, 1000, 'Rounds must be from 1 to 1,000');
+    const note = await transaction((client) => addCondition(client, { characterId: c.id }, name, rounds));
+    await reply(req, res, note);
+  }));
+
+  // DELETE /:id/conditions/:conditionId  ->  ends a condition
+  router.delete('/:id/conditions/:conditionId', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    await transaction(async (client) => {
+      const { rowCount } = await client.query(
+        'DELETE FROM character_conditions WHERE id = $1 AND character_id = $2', [idParam(req.params.conditionId), c.id]);
+      if (!rowCount) throw new HttpError(404, 'That condition isn’t on this sheet');
+      await syncCombat(client, c.id);
+    });
+    await reply(req, res, null);
   }));
 
   // DELETE /:id/effects/:effectId  ->  ends a spell or potion that's working on the character

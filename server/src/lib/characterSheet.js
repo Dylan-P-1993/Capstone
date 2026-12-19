@@ -37,12 +37,9 @@ export async function loadCharacter(db, id) {
       `SELECT f.feat_id AS id, f.choice, r.name FROM character_feats f JOIN rule_entries r ON r.id = f.feat_id
        WHERE f.character_id = $1 ORDER BY r.name, f.choice`, [id]),
     db.query('SELECT * FROM character_items WHERE character_id = $1 ORDER BY id', [id]),
-    // Conditions are stored on the character's place in the current fight, if there is one.
+    // Conditions are on the character, so they last between fights.
     db.query(
-      `SELECT cc.name, cc.rounds_remaining FROM combatant_conditions cc
-       JOIN combatants c ON c.id = cc.combatant_id
-       JOIN encounters e ON e.id = c.encounter_id AND e.status = 'active'
-       WHERE c.character_id = $1`, [id]),
+      'SELECT id, name, rounds_remaining AS "roundsRemaining" FROM character_conditions WHERE character_id = $1 ORDER BY id', [id]),
     db.query(
       `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary
        FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),

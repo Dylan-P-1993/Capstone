@@ -5,7 +5,8 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
-import { touchEncounter, tickEffects } from '../lib/combat.js';
+import { touchEncounter, tickEffects, addCondition, tickConditions } from '../lib/combat.js';
+import { describeConditions, monsterAc } from '../../../shared/pf1e/conditions.js';
 import { SITUATIONS, checkBonus, concentrationDc, describeCheck, monsterCasting } from '../../../shared/pf1e/concentration.js';
 
 export { touchEncounter };
@@ -21,8 +22,13 @@ async function loadEncounter(db, id) {
   if (!rows[0]) return null;
   const combatants = await db.query(
     `SELECT c.*, ch.user_id AS owner_id, u.username AS owner,
-            coalesce((SELECT json_agg(json_build_object('id', k.id, 'name', k.name, 'roundsRemaining', k.rounds_remaining) ORDER BY k.id)
-                      FROM combatant_conditions k WHERE k.combatant_id = c.id), '[]') AS conditions,
+            -- A character's conditions are on the character; a monster's are on its place in the fight.
+            CASE WHEN c.character_id IS NOT NULL
+              THEN coalesce((SELECT json_agg(json_build_object('id', k.id, 'name', k.name, 'roundsRemaining', k.rounds_remaining) ORDER BY k.id)
+                             FROM character_conditions k WHERE k.character_id = c.character_id), '[]')
+              ELSE coalesce((SELECT json_agg(json_build_object('id', k.id, 'name', k.name, 'roundsRemaining', k.rounds_remaining) ORDER BY k.id)
+                             FROM combatant_conditions k WHERE k.combatant_id = c.id), '[]') END AS conditions,
+            r.data->'stats'->>'dexterity' AS monster_dex,
             coalesce((SELECT json_agg(json_build_object('id', f.id, 'name', f.name, 'roundsLeft', f.rounds_left) ORDER BY f.id)
                       FROM character_effects f WHERE f.character_id = c.character_id), '[]') AS effects,
             (SELECT greatest(sum(levels) FILTER (WHERE track = 1), coalesce(sum(levels) FILTER (WHERE track = 2), 0))
@@ -65,6 +71,10 @@ async function loadEncounter(db, id) {
       level: c.level,
       xp: c.monster_xp ? parseMonster({ stats: { xp: c.monster_xp } }).xp : null,
       caster: Boolean(c.caster),
+      // What the conditions do, in words, and a monster's AC with them (a character's sheet already counts them).
+      conditionEffects: describeConditions(c.conditions.map((k) => k.name)),
+      acWithConditions: c.monster_id && c.armor_class !== null
+        ? monsterAc(c.armor_class, c.conditions.map((k) => k.name), Math.floor(((Number(c.monster_dex) || 10) - 10) / 2)) : null,
     })),
   };
 }
@@ -78,15 +88,15 @@ function forPlayers(enc) {
       const hidden = c.hpHidden
         ? { hpCurrent: null, hpMax: null, health: healthWord(c.hpCurrent, c.hpMax) }
         : {};
-      return { ...c, ...hidden, armorClass: null, xp: null, caster: false };
+      return { ...c, ...hidden, armorClass: null, acWithConditions: null, xp: null, caster: false };
     }),
   };
 }
 
 /** Sends back the encounter, in the GM's or the players' version. */
-async function reply(res, id, isGM, status = 200) {
+async function reply(res, id, isGM, status = 200, extra = {}) {
   const enc = await loadEncounter({ query }, id);
-  res.status(status).json({ encounter: isGM ? enc : forPlayers(enc) });
+  res.status(status).json({ encounter: isGM ? enc : forPlayers(enc), ...extra });
 }
 
 /** Loads the encounter in the URL and checks the user is in its campaign. A prepared encounter is only for the GM who made it. */
@@ -397,7 +407,10 @@ encounters.post('/:id/next-turn', wrap(async (req, res) => {
   await transaction(async (client) => {
     if (current) {
       // Spells and potions on a character count down at the end of their turn, like conditions.
-      if (current.characterId) await tickEffects(client, current.characterId);
+      if (current.characterId) {
+        await tickEffects(client, current.characterId);
+        await tickConditions(client, current.characterId);
+      }
       await client.query('DELETE FROM combatant_conditions WHERE combatant_id = $1 AND rounds_remaining = 1', [current.id]);
       await client.query(
         'UPDATE combatant_conditions SET rounds_remaining = rounds_remaining - 1 WHERE combatant_id = $1 AND rounds_remaining > 1',
@@ -486,19 +499,21 @@ combatants.delete('/:id', wrap(async (req, res) => {
 }));
 
 // POST { name, rounds? }  ->  adds a condition; leave rounds blank for one that lasts until removed
-// The GM can add one to anyone, and a player to their own character.
+// The GM can add one to anyone, and a player to their own character. Fear and fatigue get worse when piled on.
+// Any name works, so a GM can track something of their own; the Core Rulebook ones change the numbers.
 combatants.post('/:id/conditions', wrap(async (req, res) => {
   const { c, isGM, isOwner } = await combatantFor(req);
   if (!isGM && !isOwner) throw new HttpError(403, 'You can only change your own conditions');
   const name = requireText(req.body.name, 'Condition', 40).toLowerCase();
   const r = req.body.rounds;
   const rounds = r === undefined || r === null || r === '' ? null : wholeNumber(r, 'Rounds', 1, 1000);
-  await transaction(async (client) => {
-    await client.query(
-      'INSERT INTO combatant_conditions (combatant_id, name, rounds_remaining) VALUES ($1, $2, $3)', [c.id, name, rounds]);
+  // A character's conditions go on the character, so they last after the fight.
+  const note = await transaction(async (client) => {
+    const said = await addCondition(client, c.character_id ? { characterId: c.character_id } : { combatantId: c.id }, name, rounds);
     await touchEncounter(client, c.encounter_id);
+    return said;
   });
-  await reply(res, c.encounter_id, isGM, 201);
+  await reply(res, c.encounter_id, isGM, 201, { message: note });
 }));
 
 /** How a combatant casts: each spellcasting class of a character, or each casting section of a monster's stat block. */
@@ -548,7 +563,7 @@ combatants.post('/:id/concentration', wrap(async (req, res) => {
 export const conditions = Router();
 conditions.use(requireUser);
 
-// DELETE  ->  removes a condition (the GM, or the character's owner)
+// DELETE  ->  removes a monster's condition (the GM). Characters' conditions are removed through /api/characters.
 conditions.delete('/:id', wrap(async (req, res) => {
   const { rows } = await query(
     `SELECT k.id, c.encounter_id, ch.user_id AS owner_id,
