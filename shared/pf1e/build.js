@@ -3,6 +3,7 @@
 import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js';
 import { RACES } from './races.js';
 import { raceOptionProblems, raceWithOptions } from './racialTraits.js';
+import { isMaterialFor } from './materials.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
@@ -65,6 +66,7 @@ function itemProblem(item, i) {
   if (item.charges != null && (!whole(item.charges) || item.charges < 0 || item.charges > 50)) return `${label}: charges must be from 0 to 50.`;
   if (item.useId != null && !(item.useId in USABLE_ITEMS)) return `${label}: unknown usable item.`;
   if (item.description != null && (typeof item.description !== 'string' || item.description.length > 2000)) return `${label}: the description is too long.`;
+  if (!isMaterialFor(item.material, item.category)) return `${label}: it can’t be made of that.`;
   const bonuses = cleanBonuses(item.bonuses);
   if (bonuses.problem) return `${label}: ${bonuses.problem}`;
   const use = cleanUse(item.customUse);

@@ -6,7 +6,7 @@ export const MAX_ITEMS = 100;
 
 /**
  * Works out which item a request means: { homebrewId } from the campaign's library, { useId } for a core potion or wand,
- * { equipmentKey } for core armor or a weapon, or { item } for one made on the spot.
+ * { equipmentKey, material } for core armor or a weapon, or { item } for one made on the spot.
  */
 export async function itemFromRequest(db, campaignId, body) {
   if (body.homebrewId != null) {
@@ -20,8 +20,9 @@ export async function itemFromRequest(db, campaignId, body) {
     return item;
   }
   if (body.equipmentKey != null) {
-    const item = coreEquipment(String(body.equipmentKey));
+    const item = coreEquipment(String(body.equipmentKey), body.material || null);
     if (!item) throw new HttpError(400, 'Unknown weapon or armor');
+    if (item.problem) throw new HttpError(400, item.problem);
     return item;
   }
   const { item, problem } = cleanItem(body.item);
@@ -56,12 +57,12 @@ export async function giveItem(db, characterId, item, { quantity = 1, identified
   for (let n = 0; n < rows; n++) {
     await db.query(
       `INSERT INTO character_items (character_id, name, category, armor_bonus, max_dex, armor_check, enhancement, damage_dice, crit,
-         attack_ability, ranged, two_handed, equipped, quantity, charges, use_id, description, bonuses, custom_use, identified, unknown_name, entry_id)
+         attack_ability, ranged, two_handed, equipped, quantity, charges, use_id, description, bonuses, custom_use, identified, unknown_name, entry_id, material)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-               (SELECT id FROM rule_entries WHERE id = $22))`,
+               (SELECT id FROM rule_entries WHERE id = $22), $23)`,
       [characterId, item.name, item.category, item.armorBonus ?? 0, item.maxDex ?? null, item.armorCheck ?? 0, item.enhancement ?? 0,
         item.damageDice ?? null, item.crit ?? null, item.attackAbility ?? null, Boolean(item.ranged), Boolean(item.twoHanded), equipped,
         charged ? 1 : quantity, item.charges ?? null, item.useId ?? null, item.description ?? '', JSON.stringify(item.bonuses ?? []),
-        item.customUse ? JSON.stringify(item.customUse) : null, identified, item.unknownName ?? '', item.entryId ?? null]);
+        item.customUse ? JSON.stringify(item.customUse) : null, identified, item.unknownName ?? '', item.entryId ?? null, item.material || null]);
   }
 }

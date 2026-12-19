@@ -2,6 +2,7 @@
 // so both the server and the browser can run it.
 import { RACES, SIZE, applyRace } from './races.js';
 import { raceWithOptions } from './racialTraits.js';
+import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
 import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
 import { featInfo } from './feats.js';
@@ -261,8 +262,12 @@ export function computeCharacter(c) {
 
   // Armor and shield. Fighter armor training lowers the armor's check penalty and raises its max Dex.
   const worn = (c.items || []).filter((i) => i.equipped !== false);
-  const armor = worn.find((i) => i.category === 'armor');
-  const shield = worn.find((i) => i.category === 'shield');
+  // Special materials change the check penalty, max Dex and weight, like mithral (see materials.js).
+  const wornArmor = worn.find((i) => i.category === 'armor');
+  const wornShield = worn.find((i) => i.category === 'shield');
+  const armorStuff = wornArmor ? materialArmor(wornArmor, armorWeight(wornArmor)) : null;
+  const armor = wornArmor && { ...wornArmor, ...armorStuff };
+  const shield = wornShield && { ...wornShield, ...materialArmor(wornShield, null) };
   const training = features.armorTraining;
   // Mage armor and the shield spell don't add to worn armor or a shield: the bigger one counts.
   const armorBonus = Math.max(armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0, fx('ac', ['armor']));
@@ -314,7 +319,7 @@ export function computeCharacter(c) {
   const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther;
 
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
-  const weight = armor ? armorWeight(armor) : 'none';
+  const weight = armor ? armor.weight : 'none';
   const slowed = !race.armorDoesNotSlow
     && ((weight === 'medium' && training < 1) || (weight === 'heavy' && training < 2));
   const raceSpeed = race.speed + (race.speedBonus || 0);
@@ -338,15 +343,18 @@ export function computeCharacter(c) {
     const ability = w.attackAbility || (w.ranged ? 'dex' : 'str');
     if (!w.ranged && ability === 'dex' && !hasFeat('weapon-finesse')) warnings.push(`${w.name}: attacking with Dex needs the Weapon Finesse feat.`);
     const trained = groupBonus(w);
-    const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + forWeapon(w, 'attack') + trained
+    const made = materialWeapon(w);
+    const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + made.attack + forWeapon(w, 'attack') + trained
       + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack;
     // Two-handed weapons add 1½ × a Strength bonus (a penalty still counts once).
     const strDmg = w.ranged ? 0 : (w.twoHanded && m.str > 0 ? Math.floor(m.str * 1.5) : m.str);
-    const dmgMod = strDmg + (w.enhancement || 0) + forWeapon(w, 'damage') + trained + cond.damage + fxDamage;
+    const dmgMod = strDmg + (w.enhancement || 0) + made.damage + forWeapon(w, 'damage') + trained + cond.damage + fxDamage;
     const dice = race.size === 'Small' ? smallDamage(w.damageDice) : w.damageDice;
     const crit = forWeapon(w, 'improvedCritical') ? improvedCrit(w.crit) : w.crit;
     return {
       name: w.name,
+      // "Adamantine katana", and what the material does that the numbers don't show.
+      ...(w.material && { label: materialName(w), note: made.note }),
       bonus,
       attacks: iteratives(bonus, bab),
       damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}` : null,
@@ -466,7 +474,7 @@ export function computeCharacter(c) {
     spells: spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed),
     effects: c.effects || [],
     mythic,
-    defenses: { spellResistance, resist: race.resist || null },
+    defenses: { spellResistance, resist: race.resist || null, dr: armorStuff?.dr ? `${armorStuff.dr}/—` : null },
     situational,
     conditions,
     warnings,

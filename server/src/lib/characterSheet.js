@@ -10,7 +10,7 @@ export const itemFromRow = (i) => ({
   armorCheck: i.armor_check, enhancement: i.enhancement, damageDice: i.damage_dice, crit: i.crit,
   attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
   quantity: i.quantity, charges: i.charges, useId: i.use_id,
-  description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name,
+  description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name, material: i.material,
 });
 
 /** Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends. */

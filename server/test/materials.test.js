@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeCharacter } from '../../shared/pf1e/character.js';
+import { coreEquipment } from '../../shared/pf1e/homebrew.js';
+import { isMaterialFor, materialName, materialsFor } from '../../shared/pf1e/materials.js';
+
+const fighter = (items) => computeCharacter({
+  raceId: 'x', race: { name: 'Human', size: 'Medium', speed: 30 },
+  abilities: { str: 16, dex: 16, con: 10, int: 10, wis: 10, cha: 10 }, classes: [], skills: {}, feats: [], items,
+});
+const katana = { ...coreEquipment('weapon/katana'), attackAbility: 'str', equipped: true };
+const plate = { ...coreEquipment('full-plate'), equipped: true };
+
+test('each kind of item has its own materials', () => {
+  assert.ok(materialsFor('weapon').some(([k]) => k === 'cold-iron'));
+  assert.ok(!materialsFor('armor').some(([k]) => k === 'cold-iron'));
+  assert.ok(isMaterialFor('mithral', 'armor') && !isMaterialFor('silver', 'shield') && isMaterialFor(null, 'gear'));
+});
+
+test('an adamantine katana is masterwork, says what it gets past, and costs 3,000 gp more', () => {
+  const plain = fighter([katana]).attacks[0];
+  const ad = fighter([{ ...katana, material: 'adamantine' }]).attacks[0];
+  assert.equal(ad.bonus, plain.bonus + 1);
+  assert.equal(ad.label, 'Adamantine katana');
+  assert.match(ad.note, /DR\/adamantine/);
+  assert.equal(coreEquipment('weapon/katana', 'adamantine').priceCp, 305000);
+  // A magic weapon doesn't get masterwork's +1 on top of its enhancement.
+  assert.equal(fighter([{ ...katana, material: 'adamantine', enhancement: 1 }]).attacks[0].bonus, plain.bonus + 1);
+});
+
+test('alchemical silver takes 1 off damage', () => {
+  assert.match(fighter([{ ...katana, material: 'silver' }]).attacks[0].damage, /1d8\+2$/);
+});
+
+test('mithral full plate: better max Dex and check penalty, and it counts as medium armor', () => {
+  const plain = fighter([plate]);
+  const mithral = fighter([{ ...plate, material: 'mithral' }]);
+  assert.equal(mithral.ac.total, plain.ac.total + 2, 'max Dex 1 -> 3 with Dex 16');
+  assert.equal(mithral.armorCheck, -3);
+  assert.equal(mithral.speed, 20);
+});
+
+test('adamantine armor gives damage reduction by weight', () => {
+  assert.equal(fighter([{ ...plate, material: 'adamantine' }]).defenses.dr, '3/—');
+  assert.equal(fighter([plate]).defenses.dr, null);
+});
+
+test('a material the item can’t have is refused', () => {
+  assert.match(coreEquipment('full-plate', 'cold-iron').problem, /can’t be made of cold iron/);
+  assert.equal(materialName({ name: 'Longsword', material: 'cold-iron' }), 'Cold iron longsword');
+});

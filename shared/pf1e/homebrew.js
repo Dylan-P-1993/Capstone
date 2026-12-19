@@ -3,6 +3,7 @@
 import { USABLE_ITEMS, whatItDoes } from './items.js';
 import { SPELL_EFFECTS, describeBonuses } from './magic.js';
 import { findEquipment } from './equipment.js';
+import { MATERIALS, isMaterialFor, materialPrice } from './materials.js';
 
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
 // What worn gear can add to, and the bonus types the stacking rules know.
@@ -105,6 +106,10 @@ export function cleanItem(raw) {
     if (!whole(item.armorCheck) || item.armorCheck < -20 || item.armorCheck > 0) return { problem: 'Armor check penalty must be from −20 to 0.' };
     if (item.maxDex !== null && (!whole(item.maxDex) || item.maxDex < 0 || item.maxDex > 20)) return { problem: 'Max Dex must be from 0 to 20, or blank for none.' };
   }
+  if (r.material && r.category !== 'gear') {
+    if (!isMaterialFor(r.material, r.category)) return { problem: `A ${r.category} can’t be made of that.` };
+    item.material = r.material;
+  }
   const bonuses = cleanBonuses(r.bonuses);
   if (bonuses.problem) return bonuses;
   item.bonuses = bonuses.bonuses;
@@ -126,13 +131,14 @@ export function coreUsable(useId) {
   return { name: known.name, category: 'gear', useId, charges: known.charges ?? null, priceCp: known.price * 100, description: '', unknownName: '', enhancement: 0, bonuses: [] };
 }
 
-/** A core weapon, armor or shield, described like a homebrew item. Null if it isn't one. */
-export function coreEquipment(key) {
+/** A core weapon, armor or shield, described like a homebrew item, maybe of a special material. Null if it isn't one. */
+export function coreEquipment(key, material = null) {
   const e = findEquipment(key);
   if (!e) return null;
+  if (material && !isMaterialFor(material, e.category)) return { problem: `A ${e.name.toLowerCase()} can’t be made of ${MATERIALS[material]?.name.toLowerCase() || 'that'}.` };
   const { key: _key, groups: _groups, finessable: _finessable, weight: _weight, price, proficiency: _proficiency, spellFailure: _spellFailure, ...item } = e;
   return {
-    ...item, enhancement: 0, priceCp: Math.round((price || 0) * 100), description: '', unknownName: '', bonuses: [],
+    ...item, enhancement: 0, priceCp: Math.round(materialPrice(price || 0, e, material) * 100), ...(material && { material }), description: '', unknownName: '', bonuses: [],
     ...(e.category === 'weapon' && { attackAbility: e.ranged ? 'dex' : 'str' }),
   };
 }
