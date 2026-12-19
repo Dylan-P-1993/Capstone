@@ -337,6 +337,7 @@ export default function CharacterSheet() {
           </tbody>
         </table>
       </section>
+      <RacialTraits race={s.race} raceId={ch.raceId} traits={s.racialTraits || []} />
       <ClassFeatures ch={ch} />
       <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
       <Inventory ch={ch} party={party} onCharacter={replace} />
@@ -474,6 +475,26 @@ function LevelCorner({ ch, progress }) {
  * What each class has given the character so far. Repeats show once: Bonus feat ×3, and only the latest Bravery.
  * Right-click one and choose View to read it in the class's rules.
  */
+/** The heritage and alternate racial traits taken, each with what it replaced. */
+function RacialTraits({ race, raceId, traits }) {
+  if (!traits.length) return null;
+  return (
+    <section className="class-features">
+      <h2>Racial traits <span className="muted small">(right-click one to read it)</span></h2>
+      <p className="feature-line">
+        <strong {...ruleProps({ id: raceId })}>{race}:</strong>{' '}
+        {traits.map((t, i) => (
+          <span key={t.name}>
+            {i > 0 && ', '}
+            <span className="feature-name" title={t.description || `Replaces ${t.replaces.join(', ')}`} {...(t.id ? ruleProps({ id: t.id }) : {})}>{t.name}</span>
+          </span>
+        ))}
+      </p>
+      {traits.filter((t) => t.description).map((t) => <p key={t.name} className="muted small">{t.name}: {t.description}</p>)}
+    </section>
+  );
+}
+
 function ClassFeatures({ ch }) {
   const groups = (ch.classFeatures || []).map((c) => {
     const byBase = new Map();

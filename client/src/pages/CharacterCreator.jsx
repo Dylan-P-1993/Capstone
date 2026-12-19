@@ -38,7 +38,7 @@ const EMPTY_BUILD = {
   feats: [],
   featNames: {},
   // mythic is null until the Mythic box is ticked (see creator/mythic.jsx).
-  choices: { favored: [], raceSkills: [], raceSkillFocus: '', weaponTraining: [], mythic: null },
+  choices: { favored: [], raceSkills: [], raceSkillFocus: '', weaponTraining: [], mythic: null, altTraits: [], heritage: '', racialBonus2: '' },
   items: [],
 };
 

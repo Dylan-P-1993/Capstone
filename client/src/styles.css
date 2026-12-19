@@ -1129,3 +1129,10 @@ body.has-ad-bar { padding-bottom: 104px; }
 .condition-add select, .combatant-edit select { width: auto; }
 .custom-condition { width: 9rem; }
 .ac-now { color: var(--rubric); }
+
+/* Heritage and alternate racial traits in the creator. */
+.race-options .alt-traits { list-style: none; margin: 0.4rem 0 0; padding: 0; display: grid; gap: 0.4rem; }
+.race-options .alt-traits li { padding: 0.35rem 0.6rem; border: 1px solid rgba(110, 85, 45, 0.25); border-radius: 4px; }
+.race-options .alt-traits li.chosen { border-color: var(--rule-dark); background: rgba(226, 194, 122, 0.18); }
+.race-options .alt-traits p { margin: 0.2rem 0 0 1.75rem; }
+.race-options .alt-traits .checkbox { align-items: baseline; }

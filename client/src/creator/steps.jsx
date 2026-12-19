@@ -5,11 +5,12 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { ALIGNMENTS } from '../../../shared/pf1e/build.js';
 import { ABILITIES, mod } from '../../../shared/pf1e/character.js';
 import { applyRace } from '../../../shared/pf1e/races.js';
+import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { featChoice } from '../../../shared/pf1e/feats.js';
 import { FINESSE, GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
-import { FavoredClasses, FeatChoiceInput, RaceChoices, WeaponTraining } from './choices.jsx';
+import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
 
 const ALIGNMENT_NAMES = {
@@ -27,7 +28,9 @@ const RACE_GROUPS = [
 
 /** Step 1: name, alignment, race and the racial +2. */
 export function ConceptStep({ build, update, options }) {
-  const race = options.races.find((r) => r.id === build.raceId);
+  const base = options.races.find((r) => r.id === build.raceId);
+  // The race after any heritage and alternate racial traits.
+  const race = base && raceWithOptions(base, base.id, build.choices);
   return (
     <div className="form">
       <label>
@@ -65,7 +68,10 @@ export function ConceptStep({ build, update, options }) {
                       onChange={() => update({
                         raceId: r.id,
                         racialBonus: r.chooseBonus ? build.racialBonus : '',
-                        choices: { ...build.choices, raceSkills: [], raceSkillFocus: '', favored: build.choices.favored.slice(0, r.favoredClasses || 1) },
+                        choices: {
+                          ...build.choices, raceSkills: [], raceSkillFocus: '', favored: build.choices.favored.slice(0, r.favoredClasses || 1),
+                          altTraits: [], heritage: '', racialBonus2: '',
+                        },
                       })}
                     />
                     <span className="choice-name">{r.name}</span>
@@ -84,9 +90,10 @@ export function ConceptStep({ build, update, options }) {
       </fieldset>
       {race && (
         <p className="muted">
-          {race.summary} <Link to={`/rules/entry/${race.id}`} target="_blank">Read the full {race.name} entry</Link>
+          {base.summary} <Link to={`/rules/entry/${base.id}`} target="_blank">Read the full {base.name} entry</Link>
         </p>
       )}
+      {base && <RaceOptions race={base} build={build} update={update} />}
 
       {race?.chooseBonus && (
         <label>
@@ -101,6 +108,19 @@ export function ConceptStep({ build, update, options }) {
           </select>
         </label>
       )}
+      {race?.secondBonus && (
+        <label>
+          Second +2 (Dual Talent) goes to
+          <select value={build.choices.racialBonus2 || ''} onChange={(e) => update({ choices: { ...build.choices, racialBonus2: e.target.value } })}>
+            <option value="">Choose an ability</option>
+            {ABILITIES.map((ab) => (
+              <option key={ab} value={ab} disabled={ab === build.racialBonus}>
+                {ABILITY_NAMES[ab]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {race && <RaceChoices race={race} build={build} update={update} />}
     </div>
   );
@@ -108,8 +128,9 @@ export function ConceptStep({ build, update, options }) {
 
 /** Step 2: ability scores, by point buy or by rolling. */
 export function AbilitiesStep({ build, update, options }) {
-  const race = options.races.find((r) => r.id === build.raceId);
-  const final = applyRace(race, build.abilities, build.racialBonus || null);
+  const base = options.races.find((r) => r.id === build.raceId);
+  const race = base && raceWithOptions(base, base.id, build.choices);
+  const final = applyRace(race, build.abilities, [build.racialBonus, race?.secondBonus ? build.choices.racialBonus2 : null]);
   const pointBuy = build.abilityMethod === 'pointBuy';
   const spent = pointsSpent(build.abilities);
 
@@ -223,7 +244,8 @@ export function AbilitiesStep({ build, update, options }) {
 export function ClassesStep({ build, update, options, classesById }) {
   const tracks = build.gestalt ? [1, 2] : [1];
 
-  const race = options.races.find((r) => r.id === build.raceId);
+  const base = options.races.find((r) => r.id === build.raceId);
+  const race = base && raceWithOptions(base, base.id, build.choices);
   const setClasses = (classes) => update({
     classes,
     choices: { ...build.choices, favored: build.choices.favored.filter((f) => classes.some((c) => c.id === f.classId)) },
@@ -677,7 +699,7 @@ export function GearStep({ build, update, options }) {
                   </label>
                 )}
                 {info && !info.ranged && !info.twoHanded && info.proficiency && !(info.finessable && !FINESSE.includes(info.name)) && (
-                  <label className="check">
+                  <label className="checkbox">
                     <input type="checkbox" checked={Boolean(item.twoHanded)} onChange={(e) => changeItem(index, { twoHanded: e.target.checked })} />{' '}
                     Two hands (1½× Str damage)
                   </label>

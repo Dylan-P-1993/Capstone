@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { KNOWLEDGES, SKILLS } from '../../../shared/pf1e/character.js';
-import { WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
+import { GEAR_GROUPS, WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
 import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
-import { GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
+import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { classFeatures } from '../../../shared/pf1e/classFeatures.js';
+import { signed } from './format.js';
 
 const KINDED = ['Craft', 'Perform', 'Profession'];
 
@@ -193,5 +194,81 @@ export function FeatChoiceInput({ kind, build, value, onChange, label }) {
       <option value="">Choose a {kind}…</option>
       {list.map(option)}
     </select>
+  );
+}
+
+/** Heritage and alternate racial traits: swaps for some of the race's normal traits. */
+export function RaceOptions({ race, build, update }) {
+  const [open, setOpen] = useState(false);
+  const choices = build.choices;
+  const picked = choices.altTraits || [];
+  const alternates = race.alternates || [];
+  const heritages = race.heritages || [];
+  if (!alternates.length && !heritages.length) return null;
+
+  // Changing traits can take away picks the old traits gave, like Obsessive's skill or a second favored class.
+  const set = (changes) => {
+    const next = { ...choices, ...changes };
+    const shaped = raceWithOptions(race, race.id, next);
+    if (!shaped.skillChoices) next.raceSkills = [];
+    if (!shaped.skillFocusChoice) next.raceSkillFocus = '';
+    if (!shaped.secondBonus) next.racialBonus2 = '';
+    next.favored = next.favored.slice(0, shaped.favoredClasses || 1);
+    update({ choices: next });
+  };
+  // What the traits already picked replace, so traits that clash can't both be taken.
+  const replacedBy = {};
+  for (const a of alternates.filter((x) => picked.includes(x.slug))) for (const r of a.replaces) replacedBy[r] = a.name;
+  const toggle = (slug, on) => set({ altTraits: on ? [...picked, slug] : picked.filter((s) => s !== slug) });
+
+  return (
+    <fieldset className="race-options">
+      <legend>Heritage and alternate racial traits</legend>
+      {heritages.length > 0 && (
+        <label>
+          Heritage
+          <select value={choices.heritage || ''} onChange={(e) => set({ heritage: e.target.value })}>
+            <option value="">Standard {race.name.toLowerCase()}</option>
+            {heritages.map((h) => (
+              <option key={h.key} value={h.key}>
+                {h.name} ({h.ancestry}): {Object.entries(h.abilities).map(([ab, n]) => `${ab.toUpperCase()} ${signed(n)}`).join(', ')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {heritages.filter((h) => h.key === choices.heritage).map((h) => (
+        <p key={h.key} className="muted small">
+          +2 on {[...h.skills, h.note ? 'Perform' : null].filter(Boolean).join(' and ')} instead of the usual skill bonuses, and {h.spellLike} once a day instead of the usual spell-like ability.
+        </p>
+      ))}
+      {alternates.length > 0 && (
+        <>
+          <p className="muted small">
+            {picked.length ? `${picked.length} taken. ` : ''}Each one replaces some of the {race.name.toLowerCase()}’s normal traits. Check with your GM first.{' '}
+            <button type="button" className="link-button" onClick={() => setOpen(!open)} aria-expanded={open}>
+              {open ? 'Hide' : `Show all ${alternates.length}`}
+            </button>
+          </p>
+          <ul className="alt-traits">
+            {alternates.filter((a) => open || picked.includes(a.slug)).map((a) => {
+              const on = picked.includes(a.slug);
+              const clash = !on && a.replaces.map((r) => replacedBy[r]).find(Boolean);
+              return (
+                <li key={a.slug} className={on ? 'chosen' : ''}>
+                  <label className="checkbox">
+                    <input type="checkbox" checked={on} disabled={Boolean(clash)} onChange={(e) => toggle(a.slug, e.target.checked)} />{' '}
+                    <span className="choice-name">{a.name}</span>
+                    {a.replaces.length > 0 && <small className="muted"> · replaces {a.replaces.join(', ')}</small>}
+                    {clash && <small className="muted"> · clashes with {clash}</small>}
+                  </label>
+                  <p className="small">{a.summary}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </fieldset>
   );
 }
