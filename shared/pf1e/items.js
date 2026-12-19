@@ -42,9 +42,12 @@ export const USABLE_GROUPS = ['Potions', 'Wands', 'Alchemical', 'Kits'].map((gro
   items: Object.entries(USABLE_ITEMS).filter(([, i]) => i.group === group).map(([id, i]) => ({ id, ...i })),
 }));
 
-/** What a usable item does, in a few words, like "Heals 1d8+1" or "+4 enhancement STR for 3 minutes". */
-export function whatItDoes(useId) {
-  const item = USABLE_ITEMS[useId];
+/**
+ * What a usable item does, in a few words, like "Heals 1d8+1" or "+4 enhancement STR for 3 minutes".
+ * Takes a core item's id, or a homebrew item's use ({ verb, spell, cl } and so on).
+ */
+export function whatItDoes(useIdOrUse) {
+  const item = typeof useIdOrUse === 'string' ? USABLE_ITEMS[useIdOrUse] : useIdOrUse;
   if (!item) return '';
   if (item.spell) {
     const e = SPELL_EFFECTS[item.spell];

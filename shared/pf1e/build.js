@@ -6,6 +6,7 @@ import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPONS, WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
+import { cleanBonuses, cleanUse } from './homebrew.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -62,6 +63,11 @@ function itemProblem(item, i) {
   if (item.quantity != null && (!whole(item.quantity) || item.quantity < 1 || item.quantity > 9999)) return `${label}: carry from 1 to 9,999.`;
   if (item.charges != null && (!whole(item.charges) || item.charges < 0 || item.charges > 50)) return `${label}: charges must be from 0 to 50.`;
   if (item.useId != null && !(item.useId in USABLE_ITEMS)) return `${label}: unknown usable item.`;
+  if (item.description != null && (typeof item.description !== 'string' || item.description.length > 2000)) return `${label}: the description is too long.`;
+  const bonuses = cleanBonuses(item.bonuses);
+  if (bonuses.problem) return `${label}: ${bonuses.problem}`;
+  const use = cleanUse(item.customUse);
+  if (use.problem) return `${label}: ${use.problem}`;
   return null;
 }
 
