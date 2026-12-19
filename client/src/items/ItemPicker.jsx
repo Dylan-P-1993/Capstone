@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api.js';
 import ItemForm from './ItemForm.jsx';
 import { USABLE_GROUPS } from '../../../shared/pf1e/items.js';
-import { ARMOR, SHIELDS, WEAPONS } from '../../../shared/pf1e/equipment.js';
+import { GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
 import { formatCoins } from '../../../shared/money.js';
 
 /** Which item a choice in the list means, in the shape the server wants. */
@@ -57,7 +57,7 @@ export default function ItemPicker({ campaignId, library, onLibraryChange, onSub
               {g.items.map((i) => <option key={i.id} value={`use:${i.id}`}>{i.name} ({i.price.toLocaleString('en-US')} gp)</option>)}
             </optgroup>
           ))}
-          {[['Armor', ARMOR], ['Shields', SHIELDS], ['Weapons', WEAPONS]].map(([label, list]) => (
+          {[...GEAR_GROUPS.armor, ...GEAR_GROUPS.shield, ...GEAR_GROUPS.weapon].map(([label, list]) => (
             <optgroup key={label} label={label}>
               {list.map((e) => <option key={e.key} value={`eq:${e.key}`}>{e.name}</option>)}
             </optgroup>

@@ -1,116 +1,64 @@
-// Core Rulebook armor, shields and common weapons, with the numbers the sheet needs.
+// Every armor, shield and weapon, with the numbers the sheet needs. The lists themselves are in gearList.js.
 // `entryId` links each item to its full rules text.
-const ARMOR_IDS = 'pf1e:crb:rules/equipment/armor/armor-descriptions/';
-const WEAPON_IDS = 'pf1e:crb:rules/equipment/weapons/weapon-descriptions/';
+import { ARMOR_LIST, WEAPON_LIST } from './gearList.js';
 
-// Light, medium or heavy, which decides whether armor slows you down.
-const ARMOR_WEIGHT = {
-  padded: 'light', leather: 'light', 'studded-leather': 'light', 'chain-shirt': 'light',
-  hide: 'medium', 'scale-mail': 'medium', chainmail: 'medium', breastplate: 'medium',
-  'splint-mail': 'heavy', 'banded-mail': 'heavy', 'half-plate': 'heavy', 'full-plate': 'heavy',
+const UE_ARMOR = 'pf1e:ue:rules/arms-and-armor/armor/armor-and-shields/';
+const UE_WEAPONS = 'pf1e:ue:rules/arms-and-armor/weapons/weapon-descriptions/';
+const CRB_ARMOR = 'pf1e:crb:rules/equipment/armor/armor-descriptions/';
+const CRB_WEAPONS = 'pf1e:crb:rules/equipment/weapons/weapon-descriptions/';
+
+// The first armor and weapons keep their old keys and Core Rulebook entries, so saved characters still match.
+const OLD_KEYS = {
+  Padded: 'padded', Leather: 'leather', 'Studded leather': 'studded-leather', 'Chain shirt': 'chain-shirt', Hide: 'hide',
+  'Scale mail': 'scale-mail', Chainmail: 'chainmail', Breastplate: 'breastplate', 'Splint mail': 'splint-mail',
+  'Banded mail': 'banded-mail', 'Half-plate': 'half-plate', 'Full plate': 'full-plate', Buckler: 'buckler',
+  'Light wooden shield': 'shield/light-wooden', 'Light steel shield': 'shield/light-steel',
+  'Heavy wooden shield': 'shield/heavy-wooden', 'Heavy steel shield': 'shield/heavy-steel', 'Tower shield': 'shield/tower',
+};
+const OLD_WEAPONS = {
+  Dagger: 'dagger', 'Light mace': 'mace', 'Short sword': 'shortsword', Handaxe: 'handaxe', Club: 'club', 'Heavy mace': 'mace/heavy',
+  Morningstar: 'morningstar', Longsword: 'longsword', Rapier: 'rapier', Scimitar: 'scimitar', Battleaxe: 'battleaxe',
+  Warhammer: 'warhammer', Flail: 'flail', 'Dwarven waraxe': 'waraxe/dwarven', 'Bastard sword': 'sword/bastard',
+  Quarterstaff: 'quarterstaff', Spear: 'spear', Longspear: 'longspear', Greatsword: 'greatsword', Greataxe: 'greataxe',
+  Greatclub: 'greatclub', Falchion: 'falchion', Glaive: 'glaive', Halberd: 'halberd', 'Light crossbow': 'crossbow/light',
+  'Heavy crossbow': 'crossbow/heavy', Shortbow: 'shortbow', Longbow: 'longbow', Sling: 'sling',
 };
 
-// [name, slug, armor bonus, max Dex (null = none), armor check penalty]
-export const ARMOR = [
-  ['Padded', 'padded', 1, 8, 0],
-  ['Leather', 'leather', 2, 6, 0],
-  ['Studded leather', 'studded-leather', 3, 5, -1],
-  ['Chain shirt', 'chain-shirt', 4, 4, -2],
-  ['Hide', 'hide', 4, 4, -3],
-  ['Scale mail', 'scale-mail', 5, 3, -4],
-  ['Chainmail', 'chainmail', 6, 2, -5],
-  ['Breastplate', 'breastplate', 6, 3, -4],
-  ['Splint mail', 'splint-mail', 7, 0, -7],
-  ['Banded mail', 'banded-mail', 7, 1, -6],
-  ['Half-plate', 'half-plate', 8, 0, -7],
-  ['Full plate', 'full-plate', 9, 1, -6],
-].map(([name, slug, armorBonus, maxDex, armorCheck]) => ({
-  key: slug, name, category: 'armor', armorBonus, maxDex, armorCheck, weight: ARMOR_WEIGHT[slug], entryId: ARMOR_IDS + slug,
-}));
+// "Lamellar (horn)" -> "lamellar-horn", so armor that shares a rules entry still has its own key.
+const slug = (name) => name.toLowerCase().replace(/[()]/g, '').replace(/[^a-z0-9]+/g, '-');
 
-export const SHIELDS = [
-  ['Buckler', 'buckler', 1, null, -1],
-  ['Light wooden shield', 'shield/light-wooden', 1, null, -1],
-  ['Light steel shield', 'shield/light-steel', 1, null, -1],
-  ['Heavy wooden shield', 'shield/heavy-wooden', 2, null, -2],
-  ['Heavy steel shield', 'shield/heavy-steel', 2, null, -2],
-  ['Tower shield', 'shield/tower', 4, 2, -10],
-].map(([name, slug, armorBonus, maxDex, armorCheck]) => ({
-  key: slug, name, category: 'shield', armorBonus, maxDex, armorCheck, entryId: ARMOR_IDS + slug,
-}));
-
-// [name, slug, Medium damage, critical, kind]
-// Weapon groups are the fighter's weapon training groups.
-// kind: light (can be finessed), one (one-handed), two (two-handed), ranged
-const WEAPON_GROUPS = {
-  'dagger': ['light-blades', 'thrown'],
-  'mace': ['hammers'],
-  'shortsword': ['light-blades'],
-  'handaxe': ['axes'],
-  'club': ['hammers'],
-  'mace/heavy': ['hammers'],
-  'morningstar': ['flails'],
-  'longsword': ['heavy-blades'],
-  'rapier': ['light-blades'],
-  'scimitar': ['heavy-blades'],
-  'battleaxe': ['axes'],
-  'warhammer': ['hammers'],
-  'flail': ['flails'],
-  'waraxe/dwarven': ['axes'],
-  'sword/bastard': ['heavy-blades'],
-  'quarterstaff': ['monk', 'double'],
-  'spear': ['spears', 'thrown'],
-  'longspear': ['spears'],
-  'greatsword': ['heavy-blades'],
-  'greataxe': ['axes'],
-  'greatclub': ['hammers'],
-  'falchion': ['heavy-blades'],
-  'glaive': ['polearms'],
-  'halberd': ['polearms'],
-  'crossbow/light': ['crossbows'],
-  'crossbow/heavy': ['crossbows'],
-  'shortbow': ['bows'],
-  'longbow': ['bows'],
-  'sling': ['thrown'],
+const armorItem = ([name, weight, armorBonus, maxDex, armorCheck, spellFailure, price, entry]) => {
+  const old = OLD_KEYS[name];
+  const category = weight === 'shield' ? 'shield' : 'armor';
+  return {
+    key: old || `${category}/${slug(name)}`, name, category, armorBonus, maxDex, armorCheck, spellFailure, price,
+    ...(category === 'armor' ? { weight } : {}), entryId: old ? CRB_ARMOR + old : UE_ARMOR + entry,
+  };
 };
+const ALL_ARMOR = ARMOR_LIST.map(armorItem);
+export const ARMOR = ALL_ARMOR.filter((a) => a.category === 'armor');
+export const SHIELDS = ALL_ARMOR.filter((a) => a.category === 'shield');
 
-export const WEAPONS = [
-  ['Dagger', 'dagger', '1d4', '19–20/×2', 'light'],
-  ['Light mace', 'mace', '1d6', '×2', 'light'],
-  ['Short sword', 'shortsword', '1d6', '19–20/×2', 'light'],
-  ['Handaxe', 'handaxe', '1d6', '×3', 'light'],
-  ['Club', 'club', '1d6', '×2', 'one'],
-  ['Heavy mace', 'mace/heavy', '1d8', '×2', 'one'],
-  ['Morningstar', 'morningstar', '1d8', '×2', 'one'],
-  ['Longsword', 'longsword', '1d8', '19–20/×2', 'one'],
-  ['Rapier', 'rapier', '1d6', '18–20/×2', 'finesse'],
-  ['Scimitar', 'scimitar', '1d6', '18–20/×2', 'one'],
-  ['Battleaxe', 'battleaxe', '1d8', '×3', 'one'],
-  ['Warhammer', 'warhammer', '1d8', '×3', 'one'],
-  ['Flail', 'flail', '1d8', '×2', 'one'],
-  ['Dwarven waraxe', 'waraxe/dwarven', '1d10', '×3', 'one'],
-  ['Bastard sword', 'sword/bastard', '1d10', '19–20/×2', 'one'],
-  ['Quarterstaff', 'quarterstaff', '1d6', '×2', 'two'],
-  ['Spear', 'spear', '1d8', '×3', 'two'],
-  ['Longspear', 'longspear', '1d8', '×3', 'two'],
-  ['Greatsword', 'greatsword', '2d6', '19–20/×2', 'two'],
-  ['Greataxe', 'greataxe', '1d12', '×3', 'two'],
-  ['Greatclub', 'greatclub', '1d10', '×2', 'two'],
-  ['Falchion', 'falchion', '2d4', '18–20/×2', 'two'],
-  ['Glaive', 'glaive', '1d10', '×3', 'two'],
-  ['Halberd', 'halberd', '1d10', '×3', 'two'],
-  ['Light crossbow', 'crossbow/light', '1d8', '19–20/×2', 'ranged'],
-  ['Heavy crossbow', 'crossbow/heavy', '1d10', '19–20/×2', 'ranged'],
-  ['Shortbow', 'shortbow', '1d6', '×3', 'ranged'],
-  ['Longbow', 'longbow', '1d8', '×3', 'ranged'],
-  ['Sling', 'sling', '1d4', '×2', 'ranged'],
-].map(([name, slug, damageDice, crit, kind]) => ({
-  key: slug, name, category: 'weapon', damageDice, crit, groups: WEAPON_GROUPS[slug],
-  ranged: kind === 'ranged', twoHanded: kind === 'two', finessable: kind === 'light' || kind === 'finesse',
-  entryId: WEAPON_IDS + slug,
-}));
+// Weapons that aren't light but work with Weapon Finesse anyway.
+export const FINESSE = ['Rapier', 'Whip', 'Spiked chain', 'Elven curve blade'];
+
+export const WEAPONS = WEAPON_LIST.map(([name, proficiency, kind, damageDice, crit, price, groups, entry]) => {
+  const old = OLD_WEAPONS[name];
+  return {
+    key: old || `weapon/${entry}`, name, category: 'weapon', proficiency, damageDice, crit, price, groups: groups ? groups.split(' ') : [],
+    ranged: kind === 'ranged', twoHanded: kind === 'two', finessable: kind === 'light' || FINESSE.includes(name),
+    entryId: old ? CRB_WEAPONS + old : UE_WEAPONS + entry,
+  };
+});
 
 export const EQUIPMENT = [...ARMOR, ...SHIELDS, ...WEAPONS];
+
+/** Gear split up for menus: armor by weight, then shields, then weapons by proficiency. [label, items] */
+export const GEAR_GROUPS = {
+  armor: [['Light armor', ARMOR.filter((a) => a.weight === 'light')], ['Medium armor', ARMOR.filter((a) => a.weight === 'medium')], ['Heavy armor', ARMOR.filter((a) => a.weight === 'heavy')]],
+  shield: [['Shields', SHIELDS]],
+  weapon: [['Simple weapons', WEAPONS.filter((w) => w.proficiency === 'simple')], ['Martial weapons', WEAPONS.filter((w) => w.proficiency === 'martial')], ['Exotic weapons', WEAPONS.filter((w) => w.proficiency === 'exotic')]],
+};
 export const findEquipment = (key) => EQUIPMENT.find((e) => e.key === key);
 
 // Small weapons deal less damage (Core Rulebook Table 6-5).
@@ -118,7 +66,7 @@ const SMALL_DAMAGE = { '1d2': '1', '1d3': '1d2', '1d4': '1d3', '1d6': '1d4', '1d
 export const smallDamage = (dice) => SMALL_DAMAGE[dice] || dice;
 
 export const WEAPON_GROUP_NAMES = {
-  axes: 'Axes', bows: 'Bows', crossbows: 'Crossbows', double: 'Double weapons', flails: 'Flails',
+  axes: 'Axes', bows: 'Bows', close: 'Close', crossbows: 'Crossbows', double: 'Double weapons', flails: 'Flails',
   hammers: 'Hammers', 'heavy-blades': 'Heavy blades', 'light-blades': 'Light blades', monk: 'Monk weapons',
   polearms: 'Polearms', spears: 'Spears', thrown: 'Thrown weapons',
 };

@@ -130,9 +130,9 @@ export function coreUsable(useId) {
 export function coreEquipment(key) {
   const e = findEquipment(key);
   if (!e) return null;
-  const { key: _key, groups: _groups, finessable: _finessable, weight: _weight, ...item } = e;
+  const { key: _key, groups: _groups, finessable: _finessable, weight: _weight, price, proficiency: _proficiency, spellFailure: _spellFailure, ...item } = e;
   return {
-    ...item, enhancement: 0, priceCp: 0, description: '', unknownName: '', bonuses: [],
+    ...item, enhancement: 0, priceCp: Math.round((price || 0) * 100), description: '', unknownName: '', bonuses: [],
     ...(e.category === 'weapon' && { attackAbility: e.ranged ? 'dex' : 'str' }),
   };
 }
