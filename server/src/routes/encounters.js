@@ -6,6 +6,7 @@ import { requireUser, requireMember, requireGM, requireAccount } from '../middle
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
 import { touchEncounter, tickEffects } from '../lib/combat.js';
+import { SITUATIONS, checkBonus, concentrationDc, describeCheck, monsterCasting } from '../../../shared/pf1e/concentration.js';
 
 export { touchEncounter };
 
@@ -26,7 +27,12 @@ async function loadEncounter(db, id) {
                       FROM character_effects f WHERE f.character_id = c.character_id), '[]') AS effects,
             (SELECT greatest(sum(levels) FILTER (WHERE track = 1), coalesce(sum(levels) FILTER (WHERE track = 2), 0))
              FROM character_classes WHERE character_id = c.character_id)::int AS level,
-            r.data->'stats'->>'xp' AS monster_xp
+            r.data->'stats'->>'xp' AS monster_xp,
+            -- Whether it casts spells, for the concentration button: a spellcasting class, or a stat block with a caster level.
+            CASE WHEN c.monster_id IS NOT NULL THEN r.body_html ~ '[(]CL [0-9]'
+                 ELSE EXISTS (SELECT 1 FROM character_classes cc JOIN rule_entries k ON k.id = cc.class_id
+                              WHERE cc.character_id = c.character_id AND k.data->'progression'->>'spellStat' IS NOT NULL
+                                AND cc.class_id NOT LIKE '%/kineticist') END AS caster
      FROM combatants c
      LEFT JOIN rule_entries r ON r.id = c.monster_id
      LEFT JOIN characters ch ON ch.id = c.character_id
@@ -58,6 +64,7 @@ async function loadEncounter(db, id) {
       effects: c.effects,
       level: c.level,
       xp: c.monster_xp ? parseMonster({ stats: { xp: c.monster_xp } }).xp : null,
+      caster: Boolean(c.caster),
     })),
   };
 }
@@ -71,7 +78,7 @@ function forPlayers(enc) {
       const hidden = c.hpHidden
         ? { hpCurrent: null, hpMax: null, health: healthWord(c.hpCurrent, c.hpMax) }
         : {};
-      return { ...c, ...hidden, armorClass: null, xp: null };
+      return { ...c, ...hidden, armorClass: null, xp: null, caster: false };
     }),
   };
 }
@@ -492,6 +499,49 @@ combatants.post('/:id/conditions', wrap(async (req, res) => {
     await touchEncounter(client, c.encounter_id);
   });
   await reply(res, c.encounter_id, isGM, 201);
+}));
+
+/** How a combatant casts: each spellcasting class of a character, or each casting section of a monster's stat block. */
+async function castingOf(c) {
+  if (c.character_id) {
+    const ch = await loadCharacter({ query }, c.character_id);
+    const combatCasting = ch.feats.some((f) => f.id.endsWith('/combat-casting'));
+    return ch.sheet.spells.map((s) => ({ label: s.className, cl: s.casterLevel, bonus: s.concentration, combatCasting }));
+  }
+  const { rows } = await query('SELECT body_html, data FROM rule_entries WHERE id = $1', [c.monster_id]);
+  return rows[0] ? monsterCasting(rows[0].body_html, rows[0].data?.stats) : [];
+}
+
+/** Only the GM, or the character's own player, rolls a combatant's concentration. */
+async function casterFor(req) {
+  const { c, isGM, isOwner } = await combatantFor(req);
+  if (!isGM && !isOwner) throw new HttpError(403, 'You can only roll for your own character');
+  return c;
+}
+
+// GET  ->  { casting: [{ label, cl, bonus, combatCasting }] }: what the concentration button rolls with
+combatants.get('/:id/concentration', wrap(async (req, res) => {
+  res.json({ casting: await castingOf(await casterFor(req)) });
+}));
+
+// POST { casting?, situation, spellLevel, number? }  ->  rolls a concentration check
+// casting picks which class or stat block section (0 for the first). number is the damage, the grappler's CMB or a DC,
+// for the situations that need one. Everyone's roll happens here, so nobody can fudge it.
+combatants.post('/:id/concentration', wrap(async (req, res) => {
+  const c = await casterFor(req);
+  const casting = (await castingOf(c))[Number(req.body.casting ?? 0)];
+  if (!casting) throw new HttpError(400, `${c.name} doesn’t cast spells`);
+  const { situation, spellLevel, number } = req.body;
+  const dc = concentrationDc(situation, spellLevel, number);
+  if (dc === null) {
+    const needs = SITUATIONS[situation]?.needs;
+    throw new HttpError(400, needs ? `Fill in the spell level (0 to 9) and ${needs.toLowerCase()}` : 'Pick what’s happening and a spell level from 0 to 9');
+  }
+  const roll = randomInt(1, 21);
+  const bonus = checkBonus(casting, situation);
+  const success = roll + bonus >= dc;
+  const message = `${c.name} (${casting.label}), ${SITUATIONS[situation].label.toLowerCase()}: ${describeCheck({ roll, bonus, dc })}`;
+  res.json({ roll, bonus, dc, total: roll + bonus, success, message });
 }));
 
 // Routes under /api/conditions/:id

@@ -28,6 +28,7 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **Homebrew items:** the GM's item library holds weapons, armor, shields, worn items and usable items. They work like core items everywhere: weapons in Attacks, armor in AC, worn bonuses stacking by type like spells do (two deflection rings don't stack), and usable items with a button that casts a spell, throws, or adds a lasting effect.
 - **Loot and identifying:** the GM gives items from any character sheet. An item handed out unidentified shows players only its mystery name and does nothing until the GM identifies it. Using a mystery potion identifies it on the spot.
 - **Right-click View:** right-click (or press and hold on a phone) anything on a sheet or in a fight that has rules, like a class feature, feat, spell, skill, condition, weapon, race, class or monster, and choose View to read it in a new tab. Class features open their class's rules scrolled to that feature. Sheets also list each class's features so far.
+- **Concentration checks:** every spellcaster in a fight, characters and monsters, gets a Concentration button by their name. Pick what's happening (casting defensively, hurt while casting, grappled, entangled, violent motion, weather and so on) and the spell level; it works out the DC and the bonus (Combat Casting included), shows the roll needed, and rolls on the server. Monster bonuses come from their stat blocks. The GM rolls for anyone, players for their own characters, and players never learn which monsters cast.
 - **Rules library:** search names and rule text, filter by kind, book, spell list and spell level, follow links between entries, and bookmark favorites. **Anyone can use it without an account.**
 - **Notes:** private notes in each campaign, plus personal notes in your own book. Even the GM can't read a player's notes.
 - **Dice roller:** d4 to d100, plus one-tap rolls for a character's attacks, saves, skills and initiative.
@@ -273,6 +274,8 @@ The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build
 | POST | `/encounters/:id/next-turn` | GM, or the player whose turn it is | `{ expectCurrent? }` | `{ encounter }`; conditions tick down. 409 if the turn already moved on (stops double taps) |
 | PATCH | `/combatants/:id` | GM | any of `{ initiative, name, armorClass, hpHidden, hpCurrent, hpMax, damage, heal }` | `{ encounter }`; a character's HP is saved to their sheet |
 | DELETE | `/combatants/:id` | GM | | `{ encounter }`; the turn passes on if it was theirs |
+| GET | `/combatants/:id/concentration` | GM, or the character's player | | `{ casting: [{ label, cl, bonus, combatCasting }] }` |
+| POST | `/combatants/:id/concentration` | GM, or the character's player | `{ casting?, situation, spellLevel, number? }` | `{ roll, bonus, dc, total, success, message }`. `number` is the damage, grappler's CMB or DC for situations that need one |
 | POST | `/combatants/:id/conditions` | GM, or the character's owner | `{ name, rounds? }` (no rounds = until removed) | `201 { encounter }` |
 | DELETE | `/conditions/:id` | GM, or the character's owner | | `{ encounter }` |
 
