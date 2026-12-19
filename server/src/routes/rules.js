@@ -141,6 +141,60 @@ router.get('/character-options', wrap(async (req, res) => {
 
 // GET /api/rules/entries/pf1e:crb:spells/fireball  ->  one entry, the section it belongs to, the entries inside it,
 // and whether I've bookmarked it (always false for visitors). Entry ids contain slashes, so everything after /entries/ is the id.
+/** A name as a rules id's last part, like "weapon-training". */
+const slugOf = (name) => name.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Core Rulebook entries first, then the rest by book.
+const CORE_FIRST = "ORDER BY (id LIKE 'pf1e:crb:%') DESC, id LIMIT 1";
+
+/** The rules entry for a class feature: its own entry if it has one, or its place in the class's text. */
+async function classFeature(name, classId) {
+  // "Weapon training 2" and "Bravery +1" are the same features as "Weapon Training" and "Bravery".
+  const base = name.replace(/\s+(\+?\d+(d\d+)?|\(.*\))$/, '').trim();
+  const slug = slugOf(base);
+  if (classId) {
+    const classSlug = classId.split('/').pop();
+    const own = await query(`SELECT id FROM rule_entries WHERE id LIKE $1 ${CORE_FIRST}`, [`%:class-features/${classSlug}/${slug}`]);
+    if (own.rows[0]) return { id: own.rows[0].id };
+    // In the class's own text the heading's id may be plural or end with the class: bonus-feats-fighter, channel-energy-cleric.
+    const cls = await query('SELECT id, body_html FROM rule_entries WHERE id = $1', [classId]);
+    const html = cls.rows[0]?.body_html || '';
+    const single = slug.replace(/s$/, '');
+    const anchor = [slug, `${slug}-${classSlug}`, `${single}s`, `${single}s-${classSlug}`, single, `${single}-${classSlug}`]
+      .find((id) => html.includes(`id="${id}"`));
+    // Without a match it opens the class, never someone else's feature with the same name.
+    return { id: classId, ...(anchor && { anchor }) };
+  }
+  const any = await query(
+    `SELECT id FROM rule_entries WHERE kind IN ('class-feature', 'ability') AND lower(name) = lower($1) ${CORE_FIRST}`, [base]);
+  return any.rows[0] ? { id: any.rows[0].id } : null;
+}
+
+// GET /api/rules/find?kind=skill|condition|spell|class-feature|any&name=...&classId=...  ->  { id, anchor? }
+// Finds the entry for something named on a sheet or in a fight, so "View" can open its rules. 404 if there's none.
+router.get('/find', wrap(async (req, res) => {
+  const name = textFilter(req.query.name, 'Name', 120);
+  const kind = textFilter(req.query.kind, 'Kind', 20) || 'any';
+  const classId = textFilter(req.query.classId, 'Class', 255);
+  if (!name) throw new HttpError(400, 'Say what to find');
+  let found = null;
+  if (kind === 'class-feature') found = await classFeature(name, classId);
+  else {
+    // "Knowledge (arcana)" is under Knowledge.
+    const base = kind === 'skill' ? name.replace(/\s*\(.*\)$/, '') : name;
+    const where = {
+      skill: "kind = 'skill'",
+      condition: "id LIKE '%/glossary/conditions/%'",
+      spell: "kind = 'spell'",
+      any: 'true',
+    }[kind];
+    if (!where) throw new HttpError(400, 'Unknown kind');
+    const { rows } = await query(`SELECT id FROM rule_entries WHERE ${where} AND lower(name) = lower($1) ${CORE_FIRST}`, [base]);
+    if (rows[0]) found = { id: rows[0].id };
+  }
+  if (!found) throw new HttpError(404, `Nothing in the rules library is called ${name}`);
+  res.json(found);
+}));
+
 router.get(/^\/entries\/(.+)$/, wrap(async (req, res) => {
   const id = req.params[0];
   const { rows } = await query(

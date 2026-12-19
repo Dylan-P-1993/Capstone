@@ -110,6 +110,11 @@ export async function loadCharacter(db, id) {
     feats: feats.rows,
     items: input.items,
     unidentified: items.rows.filter((i) => !i.identified).map(itemFromRow),
+    // What each class has given so far, from its class table, like Bonus feat at 1st and Bravery +1 at 2nd.
+    classFeatures: classes.rows.map((c) => ({
+      classId: c.class_id, className: c.name,
+      features: (c.data?.progression?.features || []).filter((f) => f.level <= c.levels),
+    })),
     skills: input.skills,
     abilities: input.abilities,
     activeConditions: conds.rows,
