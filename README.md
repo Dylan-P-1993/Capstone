@@ -14,6 +14,8 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
 - **Campaign books:** players get Character, Party, Initiative, Map, World, Rules and Notes ribbons; the GM gets Party, Encounters, Map, World, Bestiary, Rules and Notes.
 - **Character creator:** six steps (concept, abilities, classes, skills, feats, gear, plus a Mythic step for mythic characters) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
+- **Races, heritages and alternate racial traits:** 37 races, the 10 tiefling and 6 aasimar heritages, and all 224 alternate racial traits from the Advanced Race Guide. Taking a trait turns off what the trait it replaces gave (like a tiefling's +2 Bluff and Stealth), and two traits that replace the same thing can't both be taken. Simple numbers, like Scaled Skin's natural armor or Fleet of Foot's speed, go on the sheet; the rest show as rules text under Racial traits.
+- **Every weapon and armor:** all 170 weapons and 44 armors and shields from Ultimate Equipment, with prices and fighter weapon groups, sorted by simple, martial and exotic. Weapon Focus and similar feats can pick any of them, and a one-handed weapon like a katana can be held in two hands for 1½× Strength damage.
 - **Leveling up:** a Level up button in the corner of the sheet. The player picks which class gains the level (or a new class, to multiclass), sees everything the level gives (class features from the class table, HP, attack, saves, skill ranks, feats, spells and mythic powers) and makes only that level's choices, including the +1 ability score every 4th level. Mythic characters tick whether they gained a tier (and get just that tier's picks), and anyone can become mythic at a level-up. Gestalt characters pick a class for each set.
 - **The GM's leveling rules:** each campaign uses milestones or experience points (the Core Rulebook's slow, medium or fast table). The GM decides whether players level up on their own; if not, **Level up the party** hands every character their next level to take. In an XP game the GM awards XP to the party (split or to each) or to one character, and players see it on their sheet within seconds.
 - **Mythic:** tick Mythic in the Classes step, then tick each level where the character gained a mythic tier (up to 10). A Mythic step appears for the path (Archmage, Champion, Guardian, Hierophant, Marshal or Trickster), its 1st-tier feature, a path ability per tier and +2 to an ability at even tiers. The sheet adds path HP, Amazing Initiative and mythic feat slots, and shows mythic power with a Spend button, the surge die, Hard to Kill's death point and every tier ability.
@@ -257,7 +259,7 @@ Every route starts with `/api`. Requests and responses are JSON.
 | POST | `/characters/:id/level-up` | Owner/GM | a whole build, one level higher | `{ character }`. No unlocking needed. 403 if the GM's rules don't allow it yet; 400 unless it's exactly one more level (+1 to an ability at every 4th level, nothing taken away). Damage taken carries over |
 | DELETE | `/characters/:id` | Owner/GM | | `204` |
 
-The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build.js`. A build's `choices.mythic` is `null`, or `{ path, tierLevels, feature, abilities, boosts }` (see `shared/pf1e/mythic.js`).
+The build rules are in `server/src/lib/characterBuild.js` and `shared/pf1e/build.js`. A build's `choices.altTraits` lists alternate racial trait slugs, `choices.heritage` is a heritage key, and `choices.racialBonus2` is the second +2 from Dual Talent (see `shared/pf1e/racialTraits.js`). Its `choices.mythic` is `null`, or `{ path, tierLevels, feature, abilities, boosts }` (see `shared/pf1e/mythic.js`).
 
 ### Encounters
 
@@ -362,7 +364,7 @@ No login needed. Rule ids contain slashes and colons (like `pf1e:crb:spells/fire
 | GET | `/rules/filters` | Anyone | `{ kinds, books, spellLists }`, each with counts |
 | GET | `/rules/find?kind=&name=&classId=` | Anyone | `{ id, anchor? }` for something named on a sheet. `kind` is `skill`, `condition`, `spell`, `class-feature` or `any`. A class feature gives its class and the `anchor` of its heading when it has no entry of its own. **404** if nothing matches |
 | GET | `/rules/entries/:id` | Anyone | `{ entry }` with its text, stats, parent, children, attribution, and `bookmarked` (false for visitors) |
-| GET | `/rules/character-options` | Anyone | the races, classes, equipment and mythic paths (with their features and path abilities) the character creator offers |
+| GET | `/rules/character-options` | Anyone | the races (each with its `alternates` and their rules text, and its `heritages`), classes, equipment and mythic paths (with their features and path abilities) the character creator offers |
 | GET | `/bookmarks` | 🔒 | `{ bookmarks }`, newest first |
 | PUT | `/bookmarks/:entryId` | 🔒 | `{ bookmarked: true }`; doing it twice is fine |
 | DELETE | `/bookmarks/:entryId` | 🔒 | `204` |
