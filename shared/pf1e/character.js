@@ -215,7 +215,9 @@ export function computeCharacter(c) {
   const conditions = c.conditions || [];
   const cond = sumConditions(conditions);
   // Bonuses from spells and potions (see magic.js).
-  const fx = sumEffects(c.effects);
+  // Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends.
+  const wornGear = (c.items || []).filter((i) => i.equipped !== false && i.bonuses?.length).map((i) => ({ name: i.name, bonuses: i.bonuses }));
+  const fx = sumEffects([...(c.effects || []), ...wornGear]);
   if (features.uncannyDodge && conditions.includes('flat-footed')) {
     cond.loseDexToAc = sumConditions(conditions.filter((n) => n !== 'flat-footed')).loseDexToAc;
   }

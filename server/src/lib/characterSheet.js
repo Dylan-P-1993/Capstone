@@ -13,11 +13,6 @@ export const itemFromRow = (i) => ({
   description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name, material: i.material,
 });
 
-/** Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends. */
-const wornBonuses = (items) => items
-  .filter((i) => i.equipped && i.bonuses?.length)
-  .map((i) => ({ name: i.name, source: i.name, bonuses: i.bonuses, worn: true }));
-
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
     `SELECT ch.*, r.name AS race_name, u.username AS owner
@@ -70,15 +65,14 @@ export async function loadCharacter(db, id) {
       effect: effectOfSpell(sp.spell_id) ? { self: Boolean(effectOfSpell(sp.spell_id).self) } : null,
     })),
     spellSlotsUsed: ch.spell_slots_used || {},
-    effects: [...effects.rows, ...wornBonuses(items.rows.filter((i) => i.identified).map(itemFromRow))],
+    // Worn gear's bonuses are added by computeCharacter from the items.
+    effects: effects.rows,
     conditions: conds.rows.map((c) => c.name),
     hpCurrent: ch.hp_current,
     hpTemp: ch.hp_temp,
     mythicPowerUsed: ch.mythic_power_used,
   };
   const sheet = computeCharacter(input);
-  // Worn items aren't spells to end, so the list of active effects leaves them out.
-  sheet.effects = sheet.effects.filter((e) => !e.worn);
 
   // Names for the mythic picks, which are stored as rules library ids.
   const m = sheet.mythic;
