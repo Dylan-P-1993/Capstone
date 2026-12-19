@@ -1100,3 +1100,20 @@ body.has-ad-bar { padding-bottom: 104px; }
 [data-rule]:hover, [data-rule-name]:hover { text-decoration: underline dotted var(--rule-dark); text-underline-offset: 3px; cursor: context-menu; }
 .rule-spot { background: rgba(226, 194, 122, 0.35); scroll-margin-top: 1rem; }
 .class-features .feature-line { margin: 0.25rem 0; }
+
+/* Concentration checks in the tracker. */
+.conc-button {
+  margin-left: 0.4rem; padding: 0 0.45rem; border: 1px solid var(--blue); border-radius: 999px; cursor: pointer;
+  font-family: var(--caps); font-size: 0.72rem; letter-spacing: 0.03em; color: var(--blue); background: rgba(47, 74, 107, 0.08); vertical-align: middle;
+}
+.conc-button[aria-expanded='true'] { color: var(--parchment-light); background: var(--blue); }
+.concentration { margin: 0.35rem 0 0.2rem; padding: 0.45rem 0.6rem; border: 1px solid var(--blue); border-radius: var(--radius); background: rgba(47, 74, 107, 0.06); }
+.concentration .edit-row { margin-bottom: 0.35rem; }
+.concentration select { width: auto; }
+.conc-title { font-family: var(--caps); color: var(--blue); font-weight: normal; }
+.conc-close { margin-left: auto; }
+.conc-odds { flex: 1; }
+.conc-rolls { list-style: none; margin: 0.2rem 0 0; padding: 0; font-size: 0.95rem; }
+.conc-rolls li { padding: 0.15rem 0.4rem; border-left: 3px solid; margin-bottom: 0.15rem; }
+.conc-rolls li.success { border-color: var(--green); }
+.conc-rolls li.failure { border-color: var(--rubric); color: var(--rubric); }

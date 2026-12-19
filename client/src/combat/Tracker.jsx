@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { ErrorNote } from '../components/Loading.jsx';
 import { CONDITION_NAMES } from '../../../shared/pf1e/conditions.js';
 import { ruleProps } from '../rules/ruleRef.js';
+import Concentration from './Concentration.jsx';
 
 /**
  * The initiative order for one encounter. The GM can change everyone;
@@ -80,6 +81,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
   const [amount, setAmount] = useState('');
   const [condition, setCondition] = useState({ name: 'shaken', rounds: '' });
   const [open, setOpen] = useState(false);
+  const [concentrating, setConcentrating] = useState(false);
   const canEdit = isGM || mine;
   const typed = Number.parseInt(amount, 10) > 0;
   const numbers = c.hpCurrent !== null && c.hpCurrent !== undefined;
@@ -139,6 +141,12 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
           {acting && <span className="turn-marker" aria-hidden="true">▶ </span>}
           {c.characterId ? <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`}>{c.name}</Link> : <span {...ruleProps({ id: c.monsterId })}>{c.name}</span>}
           {c.owner && <span className="muted small"> · {c.owner}</span>}
+          {c.caster && canEdit && (
+            <button type="button" className="conc-button" onClick={() => setConcentrating(!concentrating)} aria-expanded={concentrating}
+              title="Roll a concentration check" aria-label={`Roll a concentration check for ${c.name}`}>
+              Concentration
+            </button>
+          )}
           {acting && <span className="visually-hidden"> (acting now)</span>}
         </span>
         <span className="combatant-hp">
@@ -200,6 +208,8 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
           ))}
         </div>
       )}
+
+      {concentrating && <Concentration combatant={c} onClose={() => setConcentrating(false)} />}
 
       {open && canEdit && (
         <div className="combatant-edit">
