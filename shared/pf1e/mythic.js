@@ -98,7 +98,6 @@ export function mythicProblems(mythic, level) {
 
   const tierLevels = Array.isArray(mythic.tierLevels) ? mythic.tierLevels : [];
   if (tierLevels.some((l) => !Number.isInteger(l) || l < 1 || l > level)) problems.push('Mythic: a tier is marked at a level your character hasn’t reached.');
-  if (new Set(tierLevels).size !== tierLevels.length) problems.push('Mythic: only one tier can be gained at each level.');
   if (tierLevels.length > MAX_TIER) problems.push(`Mythic: ${MAX_TIER} tiers at most.`);
   const tier = tierLevels.length;
   if (!tier) problems.push('Mythic: mark the level where your character gained their first mythic tier.');
@@ -136,7 +135,8 @@ export function mythicProblems(mythic, level) {
 export function cleanMythic(mythic, level = 20) {
   if (!mythic || typeof mythic !== 'object' || Array.isArray(mythic)) return null;
   const list = (v) => (Array.isArray(v) ? v : []);
-  const tierLevels = [...new Set(list(mythic.tierLevels).filter((l) => Number.isInteger(l) && l >= 1 && l <= level))]
+  // Tiers come from mythic trials, not levels, so several can be gained at the same level.
+  const tierLevels = list(mythic.tierLevels).filter((l) => Number.isInteger(l) && l >= 1 && l <= level)
     .sort((a, b) => a - b).slice(0, MAX_TIER);
   return {
     path: typeof mythic.path === 'string' ? mythic.path : '',

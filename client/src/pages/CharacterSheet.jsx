@@ -525,6 +525,12 @@ function ClassFeatures({ ch }) {
   );
 }
 
+/** "level 3, and 2 at level 5" from tier levels [3, 5, 5]. */
+const tiersByLevel = (levels) => {
+  const counts = levels.reduce((m, l) => m.set(l, (m.get(l) || 0) + 1), new Map());
+  return [...counts].map(([l, n]) => (n > 1 ? `${n} at level ${l}` : `level ${l}`)).join(', ');
+};
+
 /** The mythic block: path and tier, a mythic power tracker, and what each tier gives. */
 function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {
   const left = m.powerMax - m.powerUsed;
@@ -564,7 +570,7 @@ function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {
         <Stat label="Dies at" value={signed(m.deadAt)} sub="Hard to Kill" />
       </dl>
       <p className="small muted">
-        Tiers gained at level {m.tierLevels.join(', ')}.
+        Tiers gained at {tiersByLevel(m.tierLevels)}.
         {m.boosts.length > 0 && ` Ability increases: ${m.boosts.map((ab) => `+2 ${ab.toUpperCase()}`).join(', ')}.`}
         {' '}Mythic feats: {m.featSlots} extra feat slot{m.featSlots === 1 ? '' : 's'}.
       </p>

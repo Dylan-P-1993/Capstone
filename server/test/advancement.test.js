@@ -77,6 +77,10 @@ test('a mythic tier gained now must be at the new level', () => {
   assert.deepEqual(levelUpProblems(was, ok), []);
   const wrong = after({ choices: { mythic: { ...m, tierLevels: [1, 2] } } });
   assert.match(levelUpProblems(was, wrong).join(' '), /level 4/);
+  // Two tiers already gained at 3rd, and a third with the new level.
+  const two = { ...before, choices: { mythic: { ...m, tierLevels: [3, 3], abilities: ['a', 'b'] } } };
+  assert.deepEqual(levelUpProblems(two, after({ choices: { mythic: { ...m, tierLevels: [3, 3, 4], abilities: ['a', 'b', 'c'] } } })), []);
+  assert.match(levelUpProblems(two, after({ choices: { mythic: { ...m, tierLevels: [3, 4], abilities: ['a', 'b'] } } })).join(' '), /level 4/);
 });
 
 test('a character can become mythic at a level-up, with the first tier at the new level', () => {

@@ -82,8 +82,9 @@ export function levelUpProblems(before, after) {
     const sameStart = (a = [], b = []) => a.every((x, i) => b[i] === x);
     if (!now || now.path !== was.path || now.feature !== was.feature) problems.push('Leveling up can’t change your mythic path.');
     else {
-      const newTiers = now.tierLevels.filter((l) => !was.tierLevels.includes(l));
-      if (!was.tierLevels.every((l) => now.tierLevels.includes(l)) || newTiers.some((l) => l !== level + 1)) {
+      // The tiers already had stay as they were; any new ones are at the new level.
+      const newTiers = now.tierLevels.slice(was.tierLevels.length);
+      if (!sameStart(was.tierLevels, now.tierLevels) || newTiers.some((l) => l !== level + 1)) {
         problems.push(`A mythic tier gained now has to be at level ${level + 1}.`);
       }
       if (!sameStart(was.abilities, now.abilities) || !sameStart(was.boosts, now.boosts)) problems.push('Leveling up can’t change earlier mythic picks.');

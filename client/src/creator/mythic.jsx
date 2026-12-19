@@ -1,4 +1,4 @@
-// The mythic parts of the character creator: the Mythic checkbox with a tier toggle for each level (in the
+// The mythic parts of the character creator: the Mythic checkbox with the tier and when each was gained (in the
 // Classes step), and the Mythic step where the player picks a path, its 1st-tier feature, ability boosts and path abilities.
 import { Link } from 'react-router-dom';
 import { ABILITIES } from '../../../shared/pf1e/character.js';
@@ -12,18 +12,25 @@ const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9t
 export const buildLevel = (build) =>
   build.classes.filter((c) => (c.track ?? 1) === 1).reduce((s, c) => s + (c.levels || 0), 0);
 
-/** The Mythic checkbox, and when it's on, one toggle per level for whether a mythic tier was gained at that level. */
+/**
+ * The Mythic checkbox, and when it's on, the tier and the level each tier was gained at.
+ * Tiers come from mythic trials, not levels, so a 5th-level character can gain all of theirs at 5th.
+ */
 export function MythicLevels({ build, update }) {
   const mythic = build.choices.mythic;
   const level = buildLevel(build);
   const setMythic = (next) => update({ choices: { ...build.choices, mythic: next } });
-
-  const toggle = (lvl, on) => {
-    const tierLevels = on ? [...mythic.tierLevels, lvl].sort((a, b) => a - b) : mythic.tierLevels.filter((l) => l !== lvl);
-    // Losing a tier drops the picks that went with it.
-    const tier = tierLevels.length;
-    setMythic({ ...mythic, tierLevels, abilities: mythic.abilities.slice(0, tier), boosts: mythic.boosts.slice(0, boostCount(tier)) });
+  // Losing a tier drops the picks that went with it.
+  const setLevels = (tierLevels) => {
+    const sorted = [...tierLevels].sort((a, b) => a - b);
+    setMythic({ ...mythic, tierLevels: sorted, abilities: mythic.abilities.slice(0, sorted.length), boosts: mythic.boosts.slice(0, boostCount(sorted.length)) });
   };
+  // New tiers are gained at the character's current level.
+  const setTier = (tier) => {
+    const now = mythic.tierLevels;
+    setLevels(tier > now.length ? [...now, ...Array(tier - now.length).fill(level)] : now.slice(0, tier));
+  };
+  const setTierLevel = (i, lvl) => setLevels(mythic.tierLevels.map((l, n) => (n === i ? lvl : l)));
 
   return (
     <>
@@ -31,9 +38,9 @@ export function MythicLevels({ build, update }) {
         <input
           type="checkbox"
           checked={Boolean(mythic)}
-          onChange={(e) => setMythic(e.target.checked ? { ...EMPTY_MYTHIC, tierLevels: level ? [1] : [] } : null)}
+          onChange={(e) => setMythic(e.target.checked ? { ...EMPTY_MYTHIC, tierLevels: level ? [level] : [] } : null)}
         />
-        Mythic: your character gains mythic tiers as they level, from Mythic Adventures
+        Mythic: your character has mythic tiers, from Mythic Adventures
       </label>
       {mythic && (
         <fieldset className="mythic-levels">
@@ -41,29 +48,30 @@ export function MythicLevels({ build, update }) {
             Mythic tiers <span className="muted small">(tier {mythicTier(mythic)} of {MAX_TIER})</span>
           </legend>
           {level === 0 ? (
-            <p className="muted">Add a class first, then mark the levels where your character gained a mythic tier.</p>
+            <p className="muted">Add a class first, then say which tier your character is.</p>
           ) : (
             <>
-              <p className="muted small">Tick each level where your character gained a mythic tier. One tier per level, ten at most.</p>
-              <ul className="tier-toggles">
-                {Array.from({ length: level }, (_, i) => i + 1).map((lvl) => {
-                  const on = mythic.tierLevels.includes(lvl);
-                  const tierHere = mythic.tierLevels.filter((l) => l <= lvl).length;
-                  return (
-                    <li key={lvl}>
-                      <label className={`tier-toggle ${on ? 'on' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={on}
-                          disabled={!on && mythic.tierLevels.length >= MAX_TIER}
-                          onChange={(e) => toggle(lvl, e.target.checked)}
-                        />
-                        <span>Level {lvl}</span>
-                        <small>{on ? `Tier ${tierHere}` : 'No tier'}</small>
-                      </label>
-                    </li>
-                  );
-                })}
+              <label className="inline-label">
+                Mythic tier
+                <select value={mythic.tierLevels.length} onChange={(e) => setTier(Number(e.target.value))}>
+                  {Array.from({ length: MAX_TIER }, (_, i) => i + 1).map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </label>
+              <p className="muted small">
+                Tiers come from mythic trials, so they don’t have to line up with levels. Each one starts at your current level;
+                change it if your character gained it earlier.
+              </p>
+              <ul className="tier-levels">
+                {mythic.tierLevels.map((lvl, i) => (
+                  <li key={i}>
+                    <label className="inline-label">
+                      {ORDINAL[i + 1]} tier gained at level
+                      <select value={lvl} onChange={(e) => setTierLevel(i, Number(e.target.value))}>
+                        {Array.from({ length: level }, (_, n) => n + 1).map((l) => <option key={l} value={l}>{l}</option>)}
+                      </select>
+                    </label>
+                  </li>
+                ))}
               </ul>
             </>
           )}

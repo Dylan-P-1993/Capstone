@@ -81,8 +81,9 @@ test('only Extra Mythic Power can be picked more than once', () => {
   assert.match(check({ abilities: [ALWAYS_ARMED, ALWAYS_ARMED, DESTROYER] }).problems.join(' '), /only be picked once/);
 });
 
-test('tiers must be at levels the character has, one per level', () => {
+test('tiers must be at levels the character has, and several can come at one level', () => {
   assert.match(check({ tierLevels: [2, 3, 9] }).problems.join(' '), /hasn’t reached/);
+  assert.ok(!check({ tierLevels: [5, 5, 5] }).problems.some((p) => /level/.test(p)), 'three tiers all gained at 5th');
   assert.match(check({ tierLevels: [] }).problems.join(' '), /first mythic tier/);
 });
 
