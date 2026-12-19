@@ -23,6 +23,7 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **World book:** the GM makes their own tabs (or starts with Places, People, Shops and Lore) and fills them with pages: towns, people, shops or anything else. Each page is made of sections the GM shows or hides one at a time, and pages start hidden until the party learns about them. Pages can be related to each other ("Ameiko owns The Rusty Dragon"), and both pages show it. Players only ever receive the pages, sections and relations they're allowed to see.
 - **NPCs:** the GM builds NPCs with the same character creator, so each has a full stat sheet. NPC sheets are only for the GM, and NPCs never join the party, fights or level-ups.
 - **Shops:** a shop page has shelves the GM stocks from their library, the core potions, wands, weapons and armor, or a new item made on the spot, with a price and how many are left. A player taps Buy: the money comes off their character, the item goes on their sheet and the stock goes down, all at once. The GM sees who bought what.
+- **Deals:** the GM can change prices on the fly (down to free), put one item or the whole shop on sale (5% to 80% off), and give a character a discount at that shop, for their next purchase or always. With haggling on, a player taps Haggle to roll d20 plus a skill (Diplomacy by default) against the GM's DC; a success takes a set amount off their next purchase of that item. One try per item until the GM lets everyone try again. Item and shop sales don't stack (the bigger counts), personal discounts and haggling add on, and nothing goes past 80% off.
 - **Money and gear:** every sheet has money in gp, sp and cp. Weapons, armor and worn items can be wielded, worn or put away, and only one suit of armor and one shield count at a time. Sheets update by themselves within seconds when anything on them changes, like a purchase, loot or damage.
 - **Homebrew items:** the GM's item library holds weapons, armor, shields, worn items and usable items. They work like core items everywhere: weapons in Attacks, armor in AC, worn bonuses stacking by type like spells do (two deflection rings don't stack), and usable items with a button that casts a spell, throws, or adds a lasting effect.
 - **Loot and identifying:** the GM gives items from any character sheet. An item handed out unidentified shows players only its mystery name and does nothing until the GM identifies it. Using a mystery potion identifies it on the spot.
@@ -311,7 +312,9 @@ Every route is under `/campaigns/:id/world`. Players get only shown pages, shown
 |---|---|---|---|---|
 | GET | `/` | Member | | `{ tabs: [{ id, name, pages }] }` |
 | GET | `/pages/:pageId` | Member | | `{ page }` with `blocks`, `links`, an NPC's `character` (GM) and a shop's `shop: { items, sales }` (sales for the GM) |
-| POST | `/stock/:stockId/buy` | Member | `{ characterId, quantity? }` | `{ page, message, purseCp }`. **409** if it's sold out or too dear |
+| GET | `/pages/:pageId/deals?characterId=` | Member | | `{ customer, deals: [{ stockId, priceCp, pct, off, haggle }] }`: what everything costs that character |
+| POST | `/stock/:stockId/buy` | Member | `{ characterId, quantity? }` | `{ page, message, purseCp, deals }` at that character's price. **409** if it's sold out or too dear |
+| POST | `/stock/:stockId/haggle` | Member | `{ characterId }` | `{ message, deals }`. **409** if the shop doesn't haggle or they already tried |
 | POST | `/tabs` | GM | `{ name }` or `{ starter: true }` | `201 { tabs }` |
 | PATCH | `/tabs/:tabId` | GM | `{ name?, move? }` | `204` |
 | DELETE | `/tabs/:tabId` | GM | | `204`; its pages go too |
@@ -324,7 +327,10 @@ Every route is under `/campaigns/:id/world`. Players get only shown pages, shown
 | POST | `/pages/:pageId/links` | GM | `{ toPageId, label? }` | `201 { page }` |
 | DELETE | `/links/:linkId?page=<pageId>` | GM | | `{ page }` |
 | POST | `/pages/:pageId/stock` | GM | an item, `priceCp?`, `stock?` | `201 { page }`. `stock: null` means plenty |
-| PATCH / DELETE | `/stock/:stockId` | GM | `{ priceCp?, stock? }` | `{ page }` |
+| PATCH / DELETE | `/stock/:stockId` | GM | `{ priceCp?, stock?, discount? }` | `{ page }` |
+| PATCH | `/pages/:pageId/shop` | GM | `{ discount?, haggle? }` | `{ page }`. `haggle` is `{ skill, dc, pct }`, or `null` for no haggling |
+| PUT / DELETE | `/pages/:pageId/customers/:characterId` | GM | `{ discount, permanent? }` | `{ page }` |
+| POST | `/pages/:pageId/haggles/reset` | GM | | `{ page }`: everyone can haggle again |
 
 ### Dungeon maps
 

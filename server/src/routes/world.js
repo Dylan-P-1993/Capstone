@@ -1,11 +1,12 @@
 import { Router } from 'express';
+import { randomInt } from 'node:crypto';
 import { query, transaction } from '../db/index.js';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { giveItem, itemFromRequest } from '../lib/giveItem.js';
 import { createCharacter } from './characters.js';
-import { PAGE_KINDS, STARTER_BLOCKS, STARTER_TABS, pageForPlayers } from '../../../shared/world.js';
+import { HAGGLE_SKILLS, PAGE_KINDS, STARTER_BLOCKS, STARTER_TABS, dealPrice, isDiscount, pageForPlayers } from '../../../shared/world.js';
 import { describeItem } from '../../../shared/pf1e/homebrew.js';
 import { formatCoins } from '../../../shared/money.js';
 
@@ -49,7 +50,7 @@ const stepFrom = (value) => {
 
 /** A stock item as the shop shows it. */
 const stockFrom = (row) => ({
-  id: row.id, priceCp: row.price_cp, stock: row.stock, name: row.item.name, category: row.item.category,
+  id: row.id, priceCp: row.price_cp, stock: row.stock, discount: row.discount, name: row.item.name, category: row.item.category,
   description: row.item.description || '', summary: describeItem(row.item),
 });
 
@@ -62,7 +63,7 @@ async function visiblePageIds(campaignId) {
 /** Loads a whole page: its blocks, links both ways, the NPC's numbers and the shop. Null if it isn't in this campaign. */
 async function loadPage(campaignId, pageId) {
   const { rows } = await query(
-    'SELECT id, tab_id, title, kind, visible, character_id FROM world_pages WHERE id = $1 AND campaign_id = $2', [pageId, campaignId]);
+    'SELECT id, tab_id, title, kind, visible, character_id, shop_discount, haggle FROM world_pages WHERE id = $1 AND campaign_id = $2', [pageId, campaignId]);
   const p = rows[0];
   if (!p) return null;
   const [blocks, links] = await Promise.all([
@@ -89,13 +90,16 @@ async function loadPage(campaignId, pageId) {
     }
   }
   if (p.kind === 'shop') {
-    const [items, sales] = await Promise.all([
+    const [items, sales, customers] = await Promise.all([
       query('SELECT * FROM shop_items WHERE page_id = $1 ORDER BY position, id', [p.id]),
       query(
-        `SELECT id, character_name AS "characterName", item_name AS "itemName", quantity, total_cp AS "totalCp", created_at AS "at"
+        `SELECT id, character_name AS "characterName", item_name AS "itemName", quantity, total_cp AS "totalCp", discount, created_at AS "at"
          FROM shop_sales WHERE page_id = $1 ORDER BY id DESC LIMIT 50`, [p.id]),
+      query(
+        `SELECT s.character_id AS "characterId", c.name, s.discount, s.permanent FROM shop_customers s
+         JOIN characters c ON c.id = s.character_id WHERE s.page_id = $1 ORDER BY lower(c.name)`, [p.id]),
     ]);
-    page.shop = { items: items.rows.map(stockFrom), sales: sales.rows };
+    page.shop = { discount: p.shop_discount, haggle: p.haggle, items: items.rows.map(stockFrom), sales: sales.rows, customers: customers.rows };
   }
   return page;
 }
@@ -166,11 +170,86 @@ campaignWorld.get('/pages/:pageId', wrap(async (req, res) => {
   await replyPage(req, res, idParam(req.params.pageId));
 }));
 
+/** The character in the request, checked to be in this campaign's party and to be the user's own (or the GM's to act for). */
+async function customerFor(req, db = { query }, lock = false) {
+  const { rows } = await db.query(
+    `SELECT id, name, user_id, campaign_id, purse_cp FROM characters WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [idParam(req.body?.characterId ?? req.query.characterId)]);
+  const c = rows[0];
+  if (!c || c.campaign_id !== req.campaignId || (c.user_id !== req.user.id && req.role !== 'gm')) {
+    throw new HttpError(404, 'Pick one of your characters in this campaign');
+  }
+  return c;
+}
+
+/** A shop page players can use, or 404. */
+async function shopRow(req, id) {
+  const page = await pageRow(req, id);
+  if (page.kind !== 'shop' || (!page.visible && req.role !== 'gm')) throw new HttpError(404, 'Page not found');
+  return page;
+}
+
+/**
+ * What everything in a shop costs one character: sales, their own discount and any haggle they've won,
+ * plus how each haggle went. Returns { customer, deals: [{ stockId, priceCp, pct, off, haggle }] }.
+ */
+async function dealsFor(db, page, characterId) {
+  const [items, customer, haggles] = await Promise.all([
+    db.query('SELECT id, price_cp, discount FROM shop_items WHERE page_id = $1', [page.id]),
+    db.query('SELECT discount, permanent FROM shop_customers WHERE page_id = $1 AND character_id = $2', [page.id, characterId]),
+    db.query(
+      `SELECT h.stock_id, h.skill, h.roll, h.total, h.dc, h.success, h.pct, h.used FROM shop_haggles h
+       JOIN shop_items s ON s.id = h.stock_id WHERE s.page_id = $1 AND h.character_id = $2`, [page.id, characterId]),
+  ]);
+  const mine = customer.rows[0] ?? null;
+  const tries = new Map(haggles.rows.map((h) => [h.stock_id, h]));
+  return {
+    customer: mine,
+    deals: items.rows.map((i) => {
+      const h = tries.get(i.id);
+      const deal = dealPrice(i.price_cp, {
+        item: i.discount, shop: page.shop_discount, customer: mine?.discount ?? 0, haggle: h?.success && !h.used ? h.pct : 0,
+      });
+      return { stockId: i.id, ...deal, haggle: h ? { skill: h.skill, roll: h.roll, total: h.total, dc: h.dc, success: h.success, pct: h.pct, used: h.used } : null };
+    }),
+  };
+}
+
+// GET /pages/:pageId/deals?characterId=  ->  { customer, deals }: what everything in a shop costs this character
+campaignWorld.get('/pages/:pageId/deals', wrap(async (req, res) => {
+  const page = await shopRow(req, req.params.pageId);
+  const c = await customerFor(req);
+  res.json(await dealsFor({ query }, page, c.id));
+}));
+
+// POST /stock/:stockId/haggle { characterId }  ->  rolls d20 + the character's skill against the shop's DC
+// A success takes the shop's haggle discount off their next purchase of that item. One try each, until the GM resets it.
+campaignWorld.post('/stock/:stockId/haggle', wrap(async (req, res) => {
+  const { rows } = await query(
+    'SELECT s.id, s.item, s.page_id FROM shop_items s JOIN world_pages p ON p.id = s.page_id WHERE s.id = $1 AND p.campaign_id = $2',
+    [idParam(req.params.stockId), req.campaignId]);
+  if (!rows[0]) throw new HttpError(404, 'That isn’t for sale here');
+  const page = await shopRow(req, rows[0].page_id);
+  if (!page.haggle) throw new HttpError(409, 'This shop doesn’t haggle');
+  const c = await customerFor(req);
+  const sheet = (await loadCharacter({ query }, c.id)).sheet;
+  const bonus = sheet.skills.find((k) => k.name === page.haggle.skill)?.total ?? 0;
+  const roll = randomInt(1, 21);
+  const total = roll + bonus;
+  const success = total >= page.haggle.dc;
+  const { rowCount } = await query(
+    `INSERT INTO shop_haggles (stock_id, character_id, skill, roll, total, dc, success, pct) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     ON CONFLICT DO NOTHING`, [rows[0].id, c.id, page.haggle.skill, roll, total, page.haggle.dc, success, page.haggle.pct]);
+  if (!rowCount) throw new HttpError(409, `${c.name} has already haggled over ${rows[0].item.name}`);
+  const sign = bonus < 0 ? '−' : '+';
+  const outcome = success ? `Success! ${page.haggle.pct}% off ${rows[0].item.name}.` : 'No luck. The price stays.';
+  const message = `${c.name} haggles with ${page.haggle.skill}: ${roll} ${sign} ${Math.abs(bonus)} = ${total} against DC ${page.haggle.dc}. ${outcome}`;
+  res.json({ message, ...(await dealsFor({ query }, page, c.id)) });
+}));
+
 // POST /stock/:stockId/buy { characterId, quantity? }  ->  a player buys from a shop with their character's money
 // The money comes off the character, the item goes on their sheet and the shop's stock goes down, all at once.
 campaignWorld.post('/stock/:stockId/buy', wrap(async (req, res) => {
   const quantity = req.body.quantity == null ? 1 : wholeIn(req.body.quantity, 1, 99, 'Buy from 1 to 99 at a time');
-  const characterId = idParam(req.body.characterId);
   const result = await transaction(async (client) => {
     const { rows } = await client.query(
       `SELECT s.*, p.campaign_id, p.visible, p.kind, p.id AS page FROM shop_items s JOIN world_pages p ON p.id = s.page_id
@@ -182,13 +261,11 @@ campaignWorld.post('/stock/:stockId/buy', wrap(async (req, res) => {
     if (s.stock !== null && s.stock < quantity) {
       throw new HttpError(409, s.stock ? `Only ${s.stock} left` : `${s.item.name} is sold out`);
     }
-    const { rows: chars } = await client.query(
-      'SELECT id, name, user_id, campaign_id, purse_cp FROM characters WHERE id = $1 FOR UPDATE', [characterId]);
-    const c = chars[0];
-    if (!c || c.campaign_id !== req.campaignId || (c.user_id !== req.user.id && req.role !== 'gm')) {
-      throw new HttpError(404, 'Pick one of your characters in this campaign');
-    }
-    const total = s.price_cp * quantity;
+    const c = await customerFor(req, client, true);
+    const { rows: pages } = await client.query('SELECT id, shop_discount FROM world_pages WHERE id = $1', [s.page]);
+    const { deals, customer } = await dealsFor(client, pages[0], c.id);
+    const deal = deals.find((d) => d.stockId === s.id);
+    const total = deal.priceCp * quantity;
     const what = `${quantity > 1 ? `${quantity} × ` : ''}${s.item.name}`;
     if (c.purse_cp < total) {
       throw new HttpError(409, `${c.name} has ${formatCoins(c.purse_cp)}, but ${what} costs ${formatCoins(total)}.`);
@@ -196,12 +273,19 @@ campaignWorld.post('/stock/:stockId/buy', wrap(async (req, res) => {
     await client.query('UPDATE characters SET purse_cp = purse_cp - $1, updated_at = now() WHERE id = $2', [total, c.id]);
     if (s.stock !== null) await client.query('UPDATE shop_items SET stock = stock - $1 WHERE id = $2', [quantity, s.id]);
     await giveItem(client, c.id, s.item, { quantity });
+    // A won haggle and a one-time discount are used up by this purchase.
+    if (deal.haggle?.success && !deal.haggle.used) {
+      await client.query('UPDATE shop_haggles SET used = true WHERE stock_id = $1 AND character_id = $2', [s.id, c.id]);
+    }
+    if (customer && !customer.permanent) await client.query('DELETE FROM shop_customers WHERE page_id = $1 AND character_id = $2', [s.page, c.id]);
     await client.query(
-      'INSERT INTO shop_sales (page_id, character_id, character_name, item_name, quantity, total_cp) VALUES ($1, $2, $3, $4, $5, $6)',
-      [s.page, c.id, c.name, s.item.name, quantity, total]);
-    return { page: s.page, purseCp: c.purse_cp - total, message: `${c.name} bought ${what} for ${formatCoins(total)}. ${formatCoins(c.purse_cp - total)} left.` };
+      'INSERT INTO shop_sales (page_id, character_id, character_name, item_name, quantity, total_cp, discount) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+      [s.page, c.id, c.name, s.item.name, quantity, total, deal.pct]);
+    const off = deal.pct ? ` (${deal.pct}% off)` : '';
+    return { page: s.page, characterId: c.id, purseCp: c.purse_cp - total, message: `${c.name} bought ${what} for ${formatCoins(total)}${off}. ${formatCoins(c.purse_cp - total)} left.` };
   });
-  await replyPage(req, res, result.page, { message: result.message, purseCp: result.purseCp });
+  const page = await shopRow(req, result.page);
+  await replyPage(req, res, result.page, { message: result.message, purseCp: result.purseCp, ...(await dealsFor({ query }, page, result.characterId)) });
 }));
 
 // Everything below is for the GM only.
@@ -389,13 +473,67 @@ async function stockRow(req) {
   return rows[0];
 }
 
-// PATCH /stock/:stockId { priceCp?, stock? }  ->  changes the price or how many are left (null for plenty)
+/** A discount from the request: 0 for none, or 5% to 80% in steps of 5. */
+const discountFrom = (value, { zero = true } = {}) => {
+  const n = Number(value);
+  if (!isDiscount(n, { zero })) throw new HttpError(400, `Discounts go from 5% to 80% in steps of 5${zero ? ', or 0 for none' : ''}`);
+  return n;
+};
+
+// PATCH /pages/:pageId/shop { discount?, haggle? }  ->  a sale on the whole shop, and haggling ({ skill, dc, pct }, or null for none)
+campaignWorld.patch('/pages/:pageId/shop', wrap(async (req, res) => {
+  const page = await pageRow(req);
+  if (page.kind !== 'shop') throw new HttpError(400, 'Only shop pages sell things');
+  const discount = req.body.discount === undefined ? page.shop_discount : discountFrom(req.body.discount);
+  let haggle = page.haggle;
+  if (req.body.haggle !== undefined) {
+    const h = req.body.haggle;
+    if (h === null) haggle = null;
+    else {
+      if (!HAGGLE_SKILLS.includes(h?.skill)) throw new HttpError(400, `Haggling uses one of ${HAGGLE_SKILLS.join(', ')}`);
+      haggle = { skill: h.skill, dc: wholeIn(h.dc, 1, 60, 'The DC must be from 1 to 60'), pct: discountFrom(h.pct, { zero: false }) };
+    }
+  }
+  await query('UPDATE world_pages SET shop_discount = $1, haggle = $2 WHERE id = $3', [discount, haggle && JSON.stringify(haggle), page.id]);
+  await replyPage(req, res, page.id);
+}));
+
+// PUT /pages/:pageId/customers/:characterId { discount, permanent }  ->  a discount for one character at this shop
+// A permanent one lasts; otherwise it's used up on their next purchase here.
+campaignWorld.put('/pages/:pageId/customers/:characterId', wrap(async (req, res) => {
+  const page = await pageRow(req);
+  if (page.kind !== 'shop') throw new HttpError(400, 'Only shop pages sell things');
+  const { rows } = await query('SELECT id FROM characters WHERE id = $1 AND campaign_id = $2', [idParam(req.params.characterId), req.campaignId]);
+  if (!rows[0]) throw new HttpError(404, 'That character isn’t in this campaign');
+  await query(
+    `INSERT INTO shop_customers (page_id, character_id, discount, permanent) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (page_id, character_id) DO UPDATE SET discount = $3, permanent = $4`,
+    [page.id, rows[0].id, discountFrom(req.body.discount, { zero: false }), req.body.permanent === true]);
+  await replyPage(req, res, page.id);
+}));
+
+// DELETE /pages/:pageId/customers/:characterId  ->  ends a character's discount here
+campaignWorld.delete('/pages/:pageId/customers/:characterId', wrap(async (req, res) => {
+  const page = await pageRow(req);
+  await query('DELETE FROM shop_customers WHERE page_id = $1 AND character_id = $2', [page.id, idParam(req.params.characterId)]);
+  await replyPage(req, res, page.id);
+}));
+
+// POST /pages/:pageId/haggles/reset  ->  lets everyone haggle over everything in this shop again
+campaignWorld.post('/pages/:pageId/haggles/reset', wrap(async (req, res) => {
+  const page = await pageRow(req);
+  await query('DELETE FROM shop_haggles WHERE stock_id IN (SELECT id FROM shop_items WHERE page_id = $1)', [page.id]);
+  await replyPage(req, res, page.id);
+}));
+
+// PATCH /stock/:stockId { priceCp?, stock?, discount? }  ->  changes the price, a sale on it, or how many are left (null for plenty)
 campaignWorld.patch('/stock/:stockId', wrap(async (req, res) => {
   const s = await stockRow(req);
   const price = req.body.priceCp === undefined ? s.price_cp : wholeIn(req.body.priceCp, 0, 100000000, 'Price must be 0 or more');
   const stock = req.body.stock === undefined ? s.stock
     : req.body.stock === null || req.body.stock === '' ? null : wholeIn(req.body.stock, 0, 9999, 'Stock must be from 0 to 9,999, or blank for plenty');
-  await query('UPDATE shop_items SET price_cp = $1, stock = $2 WHERE id = $3', [price, stock, s.id]);
+  const discount = req.body.discount === undefined ? s.discount : discountFrom(req.body.discount);
+  await query('UPDATE shop_items SET price_cp = $1, stock = $2, discount = $3 WHERE id = $4', [price, stock, discount, s.id]);
   await replyPage(req, res, s.page_id);
 }));
 

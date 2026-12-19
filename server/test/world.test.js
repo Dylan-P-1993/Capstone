@@ -64,3 +64,16 @@ test('core items are described the same way as homebrew ones', () => {
   assert.equal(sword.attackAbility, 'str');
   assert.equal(describeItem(coreEquipment('chain-shirt')), '+4 armor AC, max Dex 4, check −2');
 });
+
+test('deals: the bigger sale counts, personal discounts and haggling add on, up to 80% off', async () => {
+  const { dealPrice, isDiscount, DISCOUNT_STEPS } = await import('../../shared/world.js');
+  assert.deepEqual(dealPrice(1000), { priceCp: 1000, pct: 0, off: [] });
+  assert.equal(dealPrice(1000, { item: 10, shop: 20 }).priceCp, 800);
+  assert.deepEqual(dealPrice(1000, { item: 10, shop: 20 }).off.map((o) => o.label), ['Shop sale']);
+  assert.equal(dealPrice(1000, { item: 25, customer: 10, haggle: 10 }).priceCp, 550);
+  assert.equal(dealPrice(1000, { shop: 80, customer: 20 }).pct, 80);
+  assert.equal(dealPrice(5, { item: 50 }).priceCp, 3);
+  assert.equal(DISCOUNT_STEPS[0], 5);
+  assert.equal(DISCOUNT_STEPS.at(-1), 80);
+  assert.ok(isDiscount(0) && isDiscount(35) && !isDiscount(33) && !isDiscount(85) && !isDiscount(0, { zero: false }));
+});
