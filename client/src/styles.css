@@ -462,7 +462,9 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
   display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--rule);
   background: var(--parchment-light);
 }
-.shelf-monster[data-draggable] { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.shelf-monster[data-draggable] { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: pan-y; }
+/* A monster held long enough to drag lifts off the page. */
+.shelf-monster.picked-up { background: rgba(201, 163, 90, 0.35); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); transform: scale(1.02); transition: transform 0.1s; }
 .shelf-monster[data-draggable]:hover { background: rgba(201, 163, 90, 0.18); }
 .shelf-monster[data-draggable] .shelf-grip { touch-action: none; }
 body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; user-select: none; }

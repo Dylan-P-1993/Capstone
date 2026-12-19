@@ -11,6 +11,8 @@ const PAGE_SIZE = 30;
 const DRAG_START_PX = 6;
 // Dragging this close to the top or bottom of the screen scrolls the page, so a phone can reach the fight below.
 const EDGE_PX = 70;
+// On a touch screen, holding a monster this long picks it up; a quicker swipe scrolls the page instead.
+const HOLD_MS = 250;
 
 /** The fight under the pointer: anything marked data-drop="fight", or null. */
 const fightAt = (x, y) => document.elementFromPoint(x, y)?.closest('[data-drop="fight"]') ?? null;
@@ -18,6 +20,8 @@ const fightAt = (x, y) => document.elementFromPoint(x, y)?.closest('[data-drop="
 /**
  * Dragging with the mouse, a finger or a pen, done by following the pointer ourselves.
  * A card with the monster's name follows the pointer, and letting go over the fight adds it.
+ * With a finger, the grip picks a monster up straight away; anywhere else on its row, press and hold for a moment,
+ * so a quick swipe still scrolls the list.
  */
 function usePointerDrag({ onDrop, onDragChange, onOverChange }) {
   const [ghost, setGhost] = useState(null);
@@ -29,8 +33,22 @@ function usePointerDrag({ onDrop, onDragChange, onOverChange }) {
     // Stops the press from selecting text.
     e.preventDefault();
     const start = { x: e.clientX, y: e.clientY };
+    const row = e.currentTarget;
+    const touch = e.pointerType === 'touch' && !e.target.closest('.shelf-grip');
+    // A mouse or the grip is ready at once; a finger elsewhere has to hold still first.
+    let ready = !touch;
     let dragging = false;
     let over = false;
+    const hold = touch && setTimeout(() => {
+      ready = true;
+      row.classList.add('picked-up');
+      navigator.vibrate?.(15);
+    }, HOLD_MS);
+    // Once a monster is picked up, the finger moves it instead of scrolling the page.
+    const noScroll = (ev) => {
+      if (ready) ev.preventDefault();
+    };
+    window.addEventListener('touchmove', noScroll, { passive: false });
     let lastY = start.y;
     let scroller = 0;
     // Keeps scrolling while the pointer rests near an edge.
@@ -42,6 +60,11 @@ function usePointerDrag({ onDrop, onDragChange, onOverChange }) {
 
     const move = (ev) => {
       if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_START_PX) return;
+      // A finger that moves before it's held long enough is scrolling, so this isn't a drag after all.
+      if (!ready) {
+        end(ev);
+        return;
+      }
       if (!dragging) {
         dragging = true;
         document.body.classList.add('dragging-monster');
@@ -57,9 +80,12 @@ function usePointerDrag({ onDrop, onDragChange, onOverChange }) {
       }
     };
     const end = (ev) => {
+      clearTimeout(hold);
+      row.classList.remove('picked-up');
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', end);
       window.removeEventListener('pointercancel', end);
+      window.removeEventListener('touchmove', noScroll);
       if (!dragging) return;
       cancelAnimationFrame(scroller);
       // The click that follows letting go shouldn't open the monster's link.
@@ -145,7 +171,7 @@ export default function MonsterShelf({ onAdd, onDragChange, onOverChange, bestia
             : 'First make a new fight or pick one on the right page. Then drag monsters into it.'}
         </p>
       ) : (
-        <p className="muted small">Drag a monster onto the fight, or press Add.</p>
+        <p className="muted small">Drag a monster onto the fight, or press Add. On a touch screen, press and hold a monster to pick it up.</p>
       )}
       <div className="shelf-filters">
         <input

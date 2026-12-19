@@ -40,6 +40,8 @@ export default function RuleMenu() {
     // Phones without a right-click: press and hold.
     const onDown = (e) => {
       if (e.pointerType !== 'touch') return;
+      // In the monster shelf, press and hold picks a monster up to drag it instead.
+      if (e.target.closest?.('[data-draggable]')) return;
       const target = e.target.closest?.(RULE_TARGETS);
       if (!target) return;
       const { clientX, clientY } = e;
