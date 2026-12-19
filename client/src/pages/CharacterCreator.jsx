@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Spread } from '../components/Book.jsx';
 import { characterPath } from '../paths.js';
 import { api } from '../api.js';
@@ -85,8 +85,8 @@ export const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
   alignment: b.alignment || null,
 });
 
-/** The character creator, for a new character or for changing an existing one's build. */
-export default function CharacterCreator() {
+/** The character creator, for a new character or for changing an existing one's build. npc makes an NPC for the world book. */
+export default function CharacterCreator({ npc = false }) {
   // In a campaign's book the campaign is :id; in a player's own book there is none.
   const { id: campaignId, characterId: id } = useParams();
   const options = useApi('/rules/character-options');
@@ -128,12 +128,15 @@ export default function CharacterCreator() {
       options={options.data}
       character={character}
       campaignId={character ? character.campaignId : campaignId ? Number(campaignId) : null}
+      npc={npc}
     />
   );
 }
 
-function Creator({ options, character, campaignId }) {
+function Creator({ options, character, campaignId, npc }) {
   const navigate = useNavigate();
+  // An NPC goes on a new page in a world book tab, or onto a page that already exists.
+  const [params] = useSearchParams();
   const [build, setBuild] = useState(() => (character ? buildFromCharacter(character) : EMPTY_BUILD));
   const [step, setStep] = useState(0);
   const [saveError, setSaveError] = useState(null);
@@ -161,6 +164,12 @@ function Creator({ options, character, campaignId }) {
     setSaveError(null);
     try {
       const body = toServer(build);
+      if (npc) {
+        const where = params.get('page') ? { pageId: Number(params.get('page')) } : { tabId: Number(params.get('tab')) };
+        const { page } = await api(`/campaigns/${campaignId}/world/npcs`, { method: 'POST', body: { ...body, ...where } });
+        navigate(`/campaigns/${campaignId}/world/${page.id}`);
+        return;
+      }
       const { character: saved } = character
         ? await api(`/characters/${character.id}`, { method: 'PUT', body })
         : await api(campaignId ? `/campaigns/${campaignId}/characters` : '/characters', { method: 'POST', body });
@@ -177,11 +186,12 @@ function Creator({ options, character, campaignId }) {
   const [label, StepView] = steps[at];
   const back = character
     ? <Link to={characterPath(character)}>Back to {character.name}</Link>
+    : npc ? <Link to={`/campaigns/${campaignId}/world`}>Back to the world book</Link>
     : campaignId ? <Link to={`/campaigns/${campaignId}`}>Back to the campaign</Link> : <Link to="/play">Back to your characters</Link>;
   const left = (
     <div className="creator">
       <p className="eyebrow">{back}</p>
-      <h1 className="title small">{character ? `Change ${character.name}’s build` : 'Create a character'}</h1>
+      <h1 className="title small">{character ? `Change ${character.name}’s build` : npc ? 'Make an NPC' : 'Create a character'}</h1>
 
       <nav aria-label="Creator steps">
         <ol className="creator-steps">

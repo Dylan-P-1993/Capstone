@@ -19,6 +19,7 @@ import CharacterCreator from './pages/CharacterCreator.jsx';
 import LevelUp from './pages/LevelUp.jsx';
 import EncountersPage from './pages/EncountersPage.jsx';
 import MapPage from './pages/MapPage.jsx';
+import WorldPage from './pages/WorldPage.jsx';
 import PreparedEncounters from './pages/PreparedEncounters.jsx';
 import BestiaryPage from './pages/BestiaryPage.jsx';
 import NotesPage from './pages/NotesPage.jsx';
@@ -98,6 +99,10 @@ export default function App() {
               <Route path="characters/:characterId/level-up" element={<LevelUp />} />
               <Route path="combat" element={<EncountersPage />} />
               <Route path="map" element={<MapPage />} />
+              <Route path="world" element={<WorldPage />} />
+              <Route path="world/items" element={<WorldPage library />} />
+              <Route path="world/npc/new" element={<CharacterCreator npc />} />
+              <Route path="world/:pageId" element={<WorldPage />} />
               <Route path="bestiary" element={<BestiaryPage />} />
               <Route path="notes" element={<NotesPage />} />
               {rulesRoutes}

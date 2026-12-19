@@ -13,6 +13,7 @@ const PLAYER_TABS = [
   ['party', 'Party'],
   ['combat', 'Initiative'],
   ['map', 'Map'],
+  ['world', 'World'],
   ['rules', 'Rules'],
   ['notes', 'Notes'],
 ];
@@ -20,6 +21,7 @@ const GM_TABS = [
   ['party', 'Party'],
   ['combat', 'Encounters'],
   ['map', 'Map'],
+  ['world', 'World'],
   ['bestiary', 'Bestiary'],
   ['rules', 'Rules'],
   ['notes', 'Notes'],
