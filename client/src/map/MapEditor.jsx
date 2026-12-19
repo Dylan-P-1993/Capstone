@@ -262,6 +262,13 @@ export default function MapEditor({ campaignId, initial, fights }) {
     s.last = cell;
   };
 
+  // A second finger landed to scroll the map, so the stroke the first one started is taken back.
+  const onCancel = () => {
+    const s = stroke.current;
+    stroke.current = null;
+    if (s) show(s.before);
+  };
+
   const onEnd = () => {
     const s = stroke.current;
     stroke.current = null;
@@ -369,7 +376,7 @@ export default function MapEditor({ campaignId, initial, fights }) {
             {buildTool === 'shape' && 'Click to place the shape. Q and E change shape, R turns it. '}
             {buildTool === 'paint' && 'Click and drag to paint floor. '}
             {buildTool === 'erase' && 'Click and drag to erase. '}
-            Right-click and drag erases with any tool.
+            Right-click and drag erases with any tool. On a touch screen, drag with one finger and scroll the map with two.
             <button type="button" className="link-button" onClick={() => window.confirm('Clear the whole map? You can undo this.') && oneChange((next) => {
               next.floor.clear();
               next.things.clear();
@@ -462,6 +469,7 @@ export default function MapEditor({ campaignId, initial, fights }) {
           onStart={onStart}
           onMove={onMove}
           onEnd={onEnd}
+          onCancel={onCancel}
           onHover={setHover}
           label={`Dungeon map: ${map.floor.size} floor squares, ${revealedCount} revealed to players`}
         />
