@@ -1076,3 +1076,12 @@ body.has-ad-bar { padding-bottom: 104px; }
 .item-bonuses select { width: auto; }
 .item-library section h2 { font-size: 1.25rem; margin: 1.2rem 0 0.3rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Shop deals: sales, haggling and customer discounts. */
+.shop-deals { display: grid; gap: 0.45rem; margin: 0 0 0.9rem; padding: 0.5rem 0.7rem; border: 1px solid var(--rule-dark); border-radius: var(--radius); background: rgba(255, 252, 240, 0.55); }
+.deal-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.deal-row select { width: auto; }
+.deal-label { font-family: var(--caps); color: var(--ink-soft); min-width: 6.5rem; }
+.deal-row label.inline { display: inline-flex; align-items: center; gap: 0.3rem; font-family: var(--caps); color: var(--ink-soft); }
+.deal-row .chip { display: inline-flex; align-items: center; gap: 0.2rem; }
+.sale-note { color: var(--green); font-style: italic; }
+.shop-table select { width: auto; }
