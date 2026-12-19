@@ -297,12 +297,13 @@ export const SIZE = {
   Medium: { acAttack: 0, cmb: 0, stealth: 0, fly: 0 },
 };
 
-/** Final ability scores after racial adjustments. `race` is a race's numbers, or a race id. */
+/** Final ability scores after racial adjustments. `race` is a race's numbers, or a race id. `chosenBonus` is one ability or a list. */
 export function applyRace(raceOrId, base, chosenBonus) {
   const race = typeof raceOrId === 'string' ? RACES[raceOrId] : raceOrId;
   const out = { ...base };
   if (!race) return out;
   for (const [ab, n] of Object.entries(race.abilities || {})) out[ab] += n;
-  if (race.chooseBonus && chosenBonus) out[chosenBonus] += 2;
+  const picks = [...new Set([].concat(chosenBonus).filter((ab) => ab in out))];
+  if (race.chooseBonus) for (const ab of picks.slice(0, race.secondBonus ? 2 : 1)) out[ab] += 2;
   return out;
 }

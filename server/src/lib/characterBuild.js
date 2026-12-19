@@ -1,6 +1,7 @@
 // Checks a build from the character creator and saves it to the database.
 import { checkBuild, classFromEntry } from '../../../shared/pf1e/build.js';
 import { RACES } from '../../../shared/pf1e/races.js';
+import { alternatesFor, heritagesFor } from '../../../shared/pf1e/racialTraits.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
@@ -52,11 +53,19 @@ let raceCache = null;
 /** Every race in the race table that's in the rules library, with its summary for the creator. */
 export async function loadRaces(db) {
   if (!raceCache) {
-    const { rows } = await db.query('SELECT id, summary FROM rule_entries WHERE id = ANY($1)', [Object.keys(RACES)]);
+    const altIds = Object.keys(RACES).flatMap((id) => alternatesFor(id).map((a) => a.id));
+    const { rows } = await db.query('SELECT id, summary, body_html FROM rule_entries WHERE id = ANY($1)', [[...Object.keys(RACES), ...altIds]]);
     const summaries = Object.fromEntries(rows.map((r) => [r.id, r.summary]));
+    // Alternate traits have no summary, but their whole rules text is short.
+    const texts = Object.fromEntries(rows.map((r) => [r.id, plainText(r.body_html)]));
     raceCache = Object.entries(RACES)
       .filter(([id]) => id in summaries)
-      .map(([id, race]) => ({ id, ...race, summary: summaries[id] }))
+      .map(([id, race]) => ({
+        id, ...race, summary: summaries[id],
+        // Alternate racial traits and heritages the creator can offer, with what each says.
+        alternates: alternatesFor(id).filter((a) => a.id in texts).map((a) => ({ ...a, summary: texts[a.id] })),
+        heritages: heritagesFor(id),
+      }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
   return raceCache;
@@ -66,6 +75,15 @@ export async function loadRaces(db) {
 export const racesById = async (db) => Object.fromEntries((await loadRaces(db)).map((r) => [r.id, r]));
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ', times: '×', ndash: '–', mdash: '—', frac12: '½' };
+
+/** Rules HTML as plain words, with tags dropped and entities like &times; turned into ×. */
+const plainText = (html) => html
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+  .replace(/&([a-z0-9]+);/gi, (m, name) => ENTITIES[name.toLowerCase()] ?? m)
+  .replace(/\s+/g, ' ')
+  .replace(/ ([.,;])/g, '$1')
+  .trim();
 
 /** Rules text as plain words: entities like &times; turned into ×, and cut after about 230 characters at a word, with "…". */
 function shortText(html) {

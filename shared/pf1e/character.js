@@ -1,6 +1,7 @@
 // Works out the numbers on a Pathfinder character sheet. It doesn't use the database,
 // so both the server and the browser can run it.
 import { RACES, SIZE, applyRace } from './races.js';
+import { raceWithOptions } from './racialTraits.js';
 import { sumConditions } from './conditions.js';
 import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
 import { featInfo } from './feats.js';
@@ -190,9 +191,10 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}) {
  * @param {object} [c.spellSlotsUsed] spontaneous casters' slots used today: { classId: { level: used } }
  */
 export function computeCharacter(c) {
-  const race = c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 };
-  const size = SIZE[race.size] || SIZE.Medium;
   const choices = c.choices || {};
+  // The race with any heritage and alternate racial traits worked in (see racialTraits.js).
+  const race = raceWithOptions(c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 }, c.raceId, choices);
+  const size = SIZE[race.size] || SIZE.Medium;
   const warnings = [];
   const situational = [];
   const note = (target, text, source) => situational.push({ target, text, source });
@@ -218,7 +220,7 @@ export function computeCharacter(c) {
   }
 
   // Ability scores: base, then race, then conditions such as fatigued.
-  const racial = applyRace(race, c.abilities, c.racialBonus);
+  const racial = applyRace(race, c.abilities, [c.racialBonus, race.secondBonus ? choices.racialBonus2 : null]);
   // Mythic tiers add +2 to a chosen ability at every even tier.
   const boosts = mythicBoosts(choices.mythic);
   if (race.chooseBonus && !c.racialBonus) warnings.push(`${race.name}: choose an ability for the +2 racial bonus.`);
@@ -298,7 +300,7 @@ export function computeCharacter(c) {
   };
   // Initiative is a Dexterity check, so fear and sickness lower it like any ability check.
   const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + cond.abilityChecks
-    + (mythic?.initiativeBonus || 0) + fx('initiative');
+    + (mythic?.initiativeBonus || 0) + (race.initiative || 0) + fx('initiative');
 
   // Combat maneuvers. Monks use their monk level for CMB, and Agile Maneuvers uses Dex if it's better.
   const monkBab = features.monkLevels ? babFor('3/4', features.monkLevels) : 0;
@@ -315,7 +317,8 @@ export function computeCharacter(c) {
   const weight = armor ? armorWeight(armor) : 'none';
   const slowed = !race.armorDoesNotSlow
     && ((weight === 'medium' && training < 1) || (weight === 'heavy' && training < 2));
-  let speed = slowed ? slowedSpeed(race.speed) : race.speed;
+  const raceSpeed = race.speed + (race.speedBonus || 0);
+  let speed = slowed ? slowedSpeed(raceSpeed) : raceSpeed;
   if (features.fastMovement && weight !== 'heavy') speed += features.fastMovement;
   if (features.monkSpeed && !armor && !shield) speed += features.monkSpeed;
   if (hasFeat('fleet') && (weight === 'none' || weight === 'light')) speed += 5;
@@ -439,6 +442,8 @@ export function computeCharacter(c) {
 
   return {
     race: race.name,
+    // Heritage and alternate racial traits taken: [{ id, name, replaces, description }]
+    racialTraits: race.chosenTraits || [],
     size: race.size,
     speed,
     otherSpeeds,

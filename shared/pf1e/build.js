@@ -2,6 +2,7 @@
 // The server and the browser both check builds here, so the preview and the server always agree.
 import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js';
 import { RACES } from './races.js';
+import { raceOptionProblems, raceWithOptions } from './racialTraits.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
@@ -80,9 +81,15 @@ export function checkBuild(build, classesById, racesById = RACES) {
   else if (b.name.trim().length > 80) problems.push('The name must be 80 characters or fewer.');
   if (b.alignment && !ALIGNMENTS.includes(b.alignment)) problems.push('Unknown alignment.');
 
-  const race = racesById[b.raceId];
+  const raceChoices = b.choices && typeof b.choices === 'object' ? b.choices : {};
+  // The race as it is after alternate racial traits, which can take away picks like Obsessive or Multitalented.
+  const race = racesById[b.raceId] && raceWithOptions(racesById[b.raceId], b.raceId, raceChoices);
   if (!race) problems.push('Choose a race.');
-  else if (race.chooseBonus && !ABILITIES.includes(b.racialBonus)) problems.push(`${race.name}: choose an ability for the +2 racial bonus.`);
+  else {
+    if (race.chooseBonus && !ABILITIES.includes(b.racialBonus)) problems.push(`${race.name}: choose an ability for the +2 racial bonus.`);
+    problems.push(...raceOptionProblems(b.raceId, raceChoices));
+    if (race.secondBonus && raceChoices.racialBonus2 === b.racialBonus) problems.push('Dual Talent: pick two different abilities.');
+  }
 
   const abilities = b.abilities || {};
   if (ABILITIES.some((ab) => !whole(abilities[ab]) || abilities[ab] < 1 || abilities[ab] > 40)) {
@@ -163,7 +170,7 @@ export function checkBuild(build, classesById, racesById = RACES) {
 
   const input = {
     raceId: b.raceId,
-    race,
+    race: racesById[b.raceId],
     racialBonus: race.chooseBonus ? b.racialBonus : null,
     abilities: Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab]])),
     gestalt: Boolean(b.gestalt),
@@ -174,6 +181,9 @@ export function checkBuild(build, classesById, racesById = RACES) {
       favored: favored.map((f) => ({ classId: f.classId, bonus: f.bonus })),
       raceSkills,
       raceSkillFocus: race.skillFocusChoice ? choices.raceSkillFocus || null : null,
+      altTraits: Array.isArray(choices.altTraits) ? choices.altTraits : [],
+      heritage: choices.heritage || null,
+      racialBonus2: race.secondBonus ? choices.racialBonus2 : null,
       weaponTraining: groups,
       // Mythic picks still being made show in the preview; their problems are added below.
       mythic: cleanMythic(choices.mythic, totalLevels(classes, 1)),
