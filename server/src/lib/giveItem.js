@@ -1,12 +1,13 @@
 // Puts items on a character: loot from the GM, things bought in shops. Homebrew and core items go in the same way.
 import { HttpError, idParam } from './http.js';
 import { cleanItem, coreEquipment, coreUsable } from '../../../shared/pf1e/homebrew.js';
+import { magicItem } from '../../../shared/pf1e/magicItems.js';
 
 export const MAX_ITEMS = 100;
 
 /**
  * Works out which item a request means: { homebrewId } from the campaign's library, { useId } for a core potion or wand,
- * { equipmentKey, material } for core armor or a weapon, or { item } for one made on the spot.
+ * { equipmentKey, material } for core armor or a weapon, { magicKey } for a core worn magic item, or { item } for one made on the spot.
  */
 export async function itemFromRequest(db, campaignId, body) {
   if (body.homebrewId != null) {
@@ -17,6 +18,11 @@ export async function itemFromRequest(db, campaignId, body) {
   if (body.useId != null) {
     const item = coreUsable(String(body.useId));
     if (!item) throw new HttpError(400, 'Unknown item');
+    return item;
+  }
+  if (body.magicKey != null) {
+    const item = magicItem(String(body.magicKey));
+    if (!item) throw new HttpError(400, 'Unknown magic item');
     return item;
   }
   if (body.equipmentKey != null) {

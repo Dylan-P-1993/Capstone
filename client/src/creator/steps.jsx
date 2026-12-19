@@ -10,6 +10,8 @@ import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.
 import { featChoice } from '../../../shared/pf1e/feats.js';
 import { FINESSE, GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
 import MaterialSelect from '../items/MaterialSelect.jsx';
+import { MAGIC_GROUPS, MAGIC_ITEMS, magicItem } from '../../../shared/pf1e/magicItems.js';
+import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
@@ -633,8 +635,21 @@ export function GearStep({ build, update, options }) {
   const addGear = (e) => {
     e.preventDefault();
     if (!gearName.trim()) return;
-    setItems([...build.items, { name: gearName.trim(), category: 'gear', equipped: true }]);
+    // A magic item typed by name, like "cloak of resistance +1", goes in with its bonuses.
+    const typed = Object.values(MAGIC_ITEMS).find((m) => m.name.toLowerCase() === gearName.trim().toLowerCase());
+    setItems([...build.items, typed ? magicFor(typed.key) : { name: gearName.trim(), category: 'gear', equipped: true }]);
     setGearName('');
+  };
+  const [magicKey, setMagicKey] = useState('');
+  // Only what a build saves: no price or library fields.
+  const magicFor = (key) => {
+    const { priceCp: _p, enhancement: _e, description: _d, unknownName: _u, ...item } = magicItem(key);
+    return item;
+  };
+  const addMagic = () => {
+    if (!magicKey) return;
+    setItems([...build.items, magicFor(magicKey)]);
+    setMagicKey('');
   };
 
   return (
@@ -738,17 +753,34 @@ export function GearStep({ build, update, options }) {
       </fieldset>
 
       <fieldset>
-        <legend>Other gear</legend>
+        <legend>Magic items and other gear</legend>
         <ul className="chosen-list">
           {gear.map(({ item, index }) => (
             <li key={index}>
               {item.name}
+              {item.bonuses?.length > 0 && <small className="muted"> · {describeBonuses(item.bonuses)}</small>}
               <button type="button" className="link-button" onClick={() => removeItem(index)} aria-label={`Remove ${item.name}`}>
                 Remove
               </button>
             </li>
           ))}
         </ul>
+        <div className="add-row">
+          <label className="inline-label">
+            Add a magic item
+            <select value={magicKey} onChange={(e) => setMagicKey(e.target.value)}>
+              <option value="">Choose…</option>
+              {MAGIC_GROUPS.map(([group, items]) => (
+                <optgroup key={group} label={group}>
+                  {items.map((i) => <option key={i.key} value={i.key}>{i.name} ({i.price.toLocaleString('en-US')} gp)</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="button small" onClick={addMagic} disabled={!magicKey}>
+            Add
+          </button>
+        </div>
         <form className="add-row" onSubmit={addGear}>
           <label className="inline-label">
             Add gear

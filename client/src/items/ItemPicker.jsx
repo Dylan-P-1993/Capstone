@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import ItemForm from './ItemForm.jsx';
 import { USABLE_GROUPS } from '../../../shared/pf1e/items.js';
 import { GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
+import { MAGIC_GROUPS } from '../../../shared/pf1e/magicItems.js';
 import { formatCoins } from '../../../shared/money.js';
 import { findEquipment } from '../../../shared/pf1e/equipment.js';
 import MaterialSelect from './MaterialSelect.jsx';
@@ -13,6 +14,7 @@ function sourceOf(value) {
   if (kind === 'lib') return { homebrewId: Number(id) };
   if (kind === 'use') return { useId: id };
   if (kind === 'eq') return { equipmentKey: value.slice(3) };
+  if (kind === 'magic') return { magicKey: id };
   return null;
 }
 
@@ -60,6 +62,11 @@ export default function ItemPicker({ campaignId, library, onLibraryChange, onSub
           {USABLE_GROUPS.map((g) => (
             <optgroup key={g.group} label={g.group}>
               {g.items.map((i) => <option key={i.id} value={`use:${i.id}`}>{i.name} ({i.price.toLocaleString('en-US')} gp)</option>)}
+            </optgroup>
+          ))}
+          {MAGIC_GROUPS.map(([group, items]) => (
+            <optgroup key={group} label={`Magic items: ${group.toLowerCase()}`}>
+              {items.map((i) => <option key={i.key} value={`magic:${i.key}`}>{i.name} ({i.price.toLocaleString('en-US')} gp)</option>)}
             </optgroup>
           ))}
           {[...GEAR_GROUPS.armor, ...GEAR_GROUPS.shield, ...GEAR_GROUPS.weapon].map(([label, list]) => (
