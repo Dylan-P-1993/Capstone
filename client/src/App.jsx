@@ -28,12 +28,15 @@ import NotFound from './pages/NotFound.jsx';
 import { PrivacyPage, TermsPage } from './pages/Legal.jsx';
 import ToolsBook, { EncounterCalculator, PointBuyCalculator, ToolsHome } from './pages/Tools.jsx';
 import Footer from './components/Footer.jsx';
+import RuleMenu from './components/RuleMenu.jsx';
+import RuleFinder from './rules/RuleFinder.jsx';
 
 // The rules library appears in every book, so its two pages are listed once here.
 const rulesRoutes = (
   <>
     <Route path="rules" element={<RulesSearch />} />
     <Route path="rules/entry/*" element={<RuleEntry />} />
+    <Route path="rules/find" element={<RuleFinder />} />
   </>
 );
 
@@ -122,6 +125,7 @@ export default function App() {
       </main>
       <Footer />
       <AdBar />
+      <RuleMenu />
     </>
   );
 }
@@ -177,7 +181,8 @@ function useMainFocus() {
       return;
     }
     ref.current?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    // An address with #part-of-the-page scrolls there instead, like a class feature in its class's rules.
+    if (!window.location.hash) window.scrollTo(0, 0);
   }, [pathname]);
   return ref;
 }

@@ -1,6 +1,7 @@
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
+import { ruleProps } from '../rules/ruleRef.js';
 
 /**
  * Spells and potions working on the character right now, already added into the numbers above,
@@ -28,7 +29,7 @@ export default function ActiveEffects({ ch, onCharacter }) {
           <ul className="effect-list">
             {effects.map((e) => (
               <li key={e.id}>
-                <strong>{e.name}</strong>{' '}
+                <strong {...ruleProps({ kind: 'spell', name: e.name })}>{e.name}</strong>{' '}
                 <span className="small">
                   {[describeBonuses(e.bonuses), e.note].filter(Boolean).join('; ')}
                 </span>

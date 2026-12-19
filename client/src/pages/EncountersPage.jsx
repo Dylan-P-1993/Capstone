@@ -10,6 +10,7 @@ import Tracker from '../combat/Tracker.jsx';
 import MonsterShelf from '../combat/MonsterShelf.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
 import { encounterDifficulty } from '../../../shared/pf1e/encounter.js';
+import { ruleProps } from '../rules/ruleRef.js';
 
 export const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
 
@@ -81,7 +82,7 @@ function PlayerCombat({ campaignId }) {
                   <span>
                     {c.conditions.length
                       ? c.conditions.map((k) => (
-                          <span className="chip" key={k.id}>
+                          <span className="chip" key={k.id} {...ruleProps({ kind: 'condition', name: k.name })}>
                             {k.name}
                             {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
                           </span>

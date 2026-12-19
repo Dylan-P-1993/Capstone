@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { CR_CHOICES, CREATURE_TYPES } from '../../../shared/pf1e/monster.js';
+import { ruleProps } from '../rules/ruleRef.js';
 
 const PAGE_SIZE = 30;
 // A press that moves this many pixels becomes a drag instead of a click.
@@ -206,7 +207,7 @@ export default function MonsterShelf({ onAdd, onDragChange, onOverChange, bestia
               <span className="shelf-grip" aria-hidden="true">⠿</span>
               <span className="shelf-cr" title="Challenge rating">CR {m.cr ?? '—'}</span>
               <span className="shelf-main">
-                <Link to={`${bestiaryPath}?entry=${encodeURIComponent(m.id)}`} className="shelf-name" draggable={false}>
+                <Link to={`${bestiaryPath}?entry=${encodeURIComponent(m.id)}`} className="shelf-name" draggable={false} {...ruleProps({ id: m.id })}>
                   {m.name}
                 </Link>
                 <span className="small muted">

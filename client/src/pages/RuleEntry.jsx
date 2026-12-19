@@ -43,6 +43,17 @@ function EntryView({ entry, onBookmarked }) {
   const rows = useMemo(() => statRows(entry), [entry]);
   const levels = useMemo(() => featuresByLevel(entry), [entry]);
   const body = useMemo(() => prepareBody(entry.body_html), [entry.body_html]);
+  // An address ending in #weapon-training scrolls to that part of the text, like a class feature, and marks it.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    const spot = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (!spot) return;
+    const heading = spot.previousElementSibling?.matches('h1, h2, h3, h4, h5, h6') ? spot.previousElementSibling : spot;
+    heading.scrollIntoView({ block: 'start' });
+    heading.classList.add('rule-spot');
+    spot.classList.add('rule-spot');
+  }, [hash, body]);
   // The browser tab shows the rule's name.
   useEffect(() => {
     document.title = `${entry.name} · Rules · Grimoire`;

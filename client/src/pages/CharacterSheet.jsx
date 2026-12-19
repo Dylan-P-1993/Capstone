@@ -6,6 +6,7 @@ import { characterPath, homeFor } from '../paths.js';
 import { api, saveCharacterRulesAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
+import { ruleProps } from '../rules/ruleRef.js';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import DiceTray from '../components/DiceTray.jsx';
@@ -170,7 +171,10 @@ export default function CharacterSheet() {
         <div>
           <h1 className="sheet-name" id="sheet-name">{ch.name}</h1>
           <p className="muted">
-            {s.race} {ch.classes.map((c) => `${c.name} ${c.levels}`).join(' / ')}
+            <span {...ruleProps({ id: ch.raceId })}>{s.race}</span>{' '}
+            {ch.classes.map((c, i) => (
+              <span key={c.id}>{i > 0 && ' / '}<span {...ruleProps({ id: c.id })}>{c.name} {c.levels}</span></span>
+            ))}
             {ch.alignment && ` · ${ch.alignment}`}
             {s.mythic && ` · ${s.mythic.pathName} tier ${s.mythic.tier}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
           </p>
@@ -253,7 +257,7 @@ export default function CharacterSheet() {
           <p className="conditions">
             Conditions:{' '}
             {s.conditions.map((c) => (
-              <span className="chip" key={c}>
+              <span className="chip" key={c} {...ruleProps({ kind: 'condition', name: c })}>
                 {c}
               </span>
             ))}
@@ -287,7 +291,7 @@ export default function CharacterSheet() {
                       ●
                     </span>
                   )}{' '}
-                  {k.name} <span className="muted small">{k.ability}</span>
+                  <span {...ruleProps({ kind: 'skill', name: k.name })}>{k.name}</span> <span className="muted small">{k.ability}</span>
                 </td>
                 <td>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
                 <td>{k.ranks || ''}</td>
@@ -323,7 +327,7 @@ export default function CharacterSheet() {
           <tbody>
             {s.attacks.map((a) => (
               <tr key={a.name}>
-                <td>{a.name}</td>
+                <td><span {...ruleProps({ id: ch.items.find((i) => i.name === a.name && i.category === 'weapon')?.entryId })}>{a.name}</span></td>
                 <td>{a.attacks}</td>
                 <td>{a.damage ?? '—'}</td>
                 <td>{a.crit ?? '—'}</td>
@@ -340,6 +344,7 @@ export default function CharacterSheet() {
           </tbody>
         </table>
       </section>
+      <ClassFeatures ch={ch} />
       <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
       <Inventory ch={ch} party={party} onCharacter={replace} />
       <section>
@@ -469,6 +474,40 @@ function LevelCorner({ ch, progress }) {
         ch.campaignId && <p className="small muted level-reason">{p.reason}</p>
       ))}
     </div>
+  );
+}
+
+/**
+ * What each class has given the character so far. Repeats show once: Bonus feat ×3, and only the latest Bravery.
+ * Right-click one and choose View to read it in the class's rules.
+ */
+function ClassFeatures({ ch }) {
+  const groups = (ch.classFeatures || []).map((c) => {
+    const byBase = new Map();
+    for (const f of c.features) {
+      const base = f.name.replace(/\s+(\+?\d+(d\d+)?|\(.*\))$/, '');
+      const seen = byBase.get(base);
+      byBase.set(base, { name: f.name, level: seen?.level ?? f.level, count: (seen?.count ?? 0) + (seen && seen.name !== f.name ? 0 : 1) });
+    }
+    return { ...c, list: [...byBase.values()] };
+  }).filter((c) => c.list.length);
+  if (!groups.length) return null;
+  return (
+    <section className="class-features">
+      <h2>Class features <span className="muted small">(right-click one to read it)</span></h2>
+      {groups.map((c) => (
+        <p key={c.classId} className="feature-line">
+          <strong {...ruleProps({ id: c.classId })}>{c.className}:</strong>{' '}
+          {c.list.map((f, i) => (
+            <span key={f.name}>
+              {i > 0 && ', '}
+              <span className="feature-name" {...ruleProps({ kind: 'class-feature', name: f.name, classId: c.classId })}>{f.name}</span>
+              {f.count > 1 && <span className="muted small"> ×{f.count}</span>}
+            </span>
+          ))}
+        </p>
+      ))}
+    </section>
   );
 }
 

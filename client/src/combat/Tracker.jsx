@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { ErrorNote } from '../components/Loading.jsx';
 import { CONDITION_NAMES } from '../../../shared/pf1e/conditions.js';
+import { ruleProps } from '../rules/ruleRef.js';
 
 /**
  * The initiative order for one encounter. The GM can change everyone;
@@ -136,7 +137,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
         )}
         <span className="combatant-name">
           {acting && <span className="turn-marker" aria-hidden="true">▶ </span>}
-          {c.characterId ? <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`}>{c.name}</Link> : c.name}
+          {c.characterId ? <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`}>{c.name}</Link> : <span {...ruleProps({ id: c.monsterId })}>{c.name}</span>}
           {c.owner && <span className="muted small"> · {c.owner}</span>}
           {acting && <span className="visually-hidden"> (acting now)</span>}
         </span>
@@ -176,13 +177,13 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
         <div className="combatant-conditions">
           {/* Spells and potions on a character, counting down at the end of their turn. */}
           {(c.effects || []).map((f) => (
-            <span className="chip effect-chip" key={`fx${f.id}`} title="A spell or potion working on them">
+            <span className="chip effect-chip" key={`fx${f.id}`} title="A spell or potion working on them" {...ruleProps({ kind: 'spell', name: f.name })}>
               {f.name}
               {f.roundsLeft ? ` (${f.roundsLeft} ${f.roundsLeft === 1 ? 'round' : 'rounds'})` : ''}
             </span>
           ))}
           {c.conditions.map((k) => (
-            <span className="chip" key={k.id}>
+            <span className="chip" key={k.id} {...ruleProps({ kind: 'condition', name: k.name })}>
               {k.name}
               {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
               {canEdit && (

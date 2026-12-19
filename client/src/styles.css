@@ -1085,3 +1085,18 @@ body.has-ad-bar { padding-bottom: 104px; }
 .deal-row .chip { display: inline-flex; align-items: center; gap: 0.2rem; }
 .sale-note { color: var(--green); font-style: italic; }
 .shop-table select { width: auto; }
+
+/* Right-click View: a small menu by the pointer, and things that have rules show a dotted underline on hover. */
+.rule-menu {
+  position: fixed; z-index: 1000; min-width: 190px; padding: 0.35rem; border: 1px solid var(--gold); border-radius: var(--radius);
+  background: var(--parchment-light); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.rule-menu-label { margin: 0.1rem 0.4rem 0.3rem; font-family: var(--caps); font-size: 0.85rem; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+.rule-menu button {
+  display: block; width: 100%; padding: 0.35rem 0.6rem; border: 0; border-radius: 3px; text-align: left;
+  font-family: var(--body); font-size: 1rem; color: var(--ink); background: none; cursor: pointer;
+}
+.rule-menu button:hover, .rule-menu button:focus-visible { background: rgba(201, 163, 90, 0.25); outline: none; }
+[data-rule]:hover, [data-rule-name]:hover { text-decoration: underline dotted var(--rule-dark); text-underline-offset: 3px; cursor: context-menu; }
+.rule-spot { background: rgba(226, 194, 122, 0.35); scroll-margin-top: 1rem; }
+.class-features .feature-line { margin: 0.25rem 0; }

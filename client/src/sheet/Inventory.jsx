@@ -8,6 +8,7 @@ import { copperToGold, formatCoins, goldToCopper } from '../../../shared/money.j
 import ItemPicker from '../items/ItemPicker.jsx';
 import { ActionNote, TargetChooser } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
+import { ruleProps } from '../rules/ruleRef.js';
 
 const ORDER = { weapon: 0, armor: 1, shield: 2, gear: 3 };
 const byKind = (a, b) => ORDER[a.category] - ORDER[b.category] || a.name.localeCompare(b.name);
@@ -113,7 +114,7 @@ function ItemLine({ item, ch, party, act, busy }) {
   return (
     <li className="item-line">
       <div className="item-main">
-        <span className="item-name">{item.name}</span>
+        <span className="item-name" {...ruleProps(item.entryId ? { id: item.entryId } : { kind: 'spell', name: known?.spell?.replace(/-/g, ' ') })}>{item.name}</span>
         {item.quantity > 1 && <span className="item-count"> ×{item.quantity}</span>}
         {item.charges != null && <span className="muted small"> · {empty ? 'empty' : `${item.charges} charge${item.charges === 1 ? '' : 's'}`}</span>}
         {wearable && <span className="muted small"> · {item.equipped ? (item.category === 'weapon' ? 'ready' : 'worn') : 'carried'}</span>}
