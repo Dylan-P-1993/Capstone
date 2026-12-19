@@ -12,13 +12,14 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **A player's book:** Characters, Campaigns, Notes, Rules and Dice. Players can make characters before they're in any campaign, then bring one along when they join with an invite code, or move one in or out later from its sheet.
 - **A GM's book:** Campaigns, Encounters, Bestiary, Notes, Rules and Dice. GMs can prepare fights before session night and move one into a campaign when it's time to run it.
 - **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
-- **Campaign books:** players get Character, Party, Initiative, Rules and Notes ribbons; the GM gets Party, Encounters, Bestiary, Rules and Notes.
+- **Campaign books:** players get Character, Party, Initiative, Map, Rules and Notes ribbons; the GM gets Party, Encounters, Map, Bestiary, Rules and Notes.
 - **Character creator:** six steps (concept, abilities, classes, skills, feats, gear, plus a Mythic step for mythic characters) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
 - **Leveling up:** a Level up button in the corner of the sheet. The player picks which class gains the level (or a new class, to multiclass), sees everything the level gives (class features from the class table, HP, attack, saves, skill ranks, feats, spells and mythic powers) and makes only that level's choices, including the +1 ability score every 4th level. Mythic characters tick whether they gained a tier (and get just that tier's picks), and anyone can become mythic at a level-up. Gestalt characters pick a class for each set.
 - **The GM's leveling rules:** each campaign uses milestones or experience points (the Core Rulebook's slow, medium or fast table). The GM decides whether players level up on their own; if not, **Level up the party** hands every character their next level to take. In an XP game the GM awards XP to the party (split or to each) or to one character, and players see it on their sheet within seconds.
 - **Mythic:** tick Mythic in the Classes step, then tick each level where the character gained a mythic tier (up to 10). A Mythic step appears for the path (Archmage, Champion, Guardian, Hierophant, Marshal or Trickster), its 1st-tier feature, a path ability per tier and +2 to an ability at even tiers. The sheet adds path HP, Amazing Initiative and mythic feat slots, and shows mythic power with a Spend button, the surge die, Hard to Kill's death point and every tier ability.
 - **Character sheets:** every number is worked out from the rules data: ability modifiers, HP, AC (touch and flat-footed), BAB, saves, initiative, CMB and CMD, attacks, skills and spells per day. Damage comes off temporary HP first. Ability scores are locked until the owner unlocks the sheet, and the server enforces that too.
 - **Encounters:** the GM adds monsters from the bestiary or the party, initiative is rolled, and HP and conditions are tracked. Players see the fight refresh every 3 seconds and can end their own turn. Hidden monster HP shows as words like "Bloodied".
+- **Dungeon maps:** the GM draws on a blank parchment grid: stamp ready-made rooms and corridors (Q and E change shape, R turns it), paint or erase squares, and put in doors, secret doors, stairs, pillars, statues, chests, altars, traps, numbered notes and fight markers linked to the campaign's encounters. Fog of war hides everything from players until the GM reveals it, a room at a time (up to its doors) or square by square. Players see the shown map update within seconds, and the server only ever sends them the squares and things they're allowed to see.
 - **Rules library:** search names and rule text, filter by kind, book, spell list and spell level, follow links between entries, and bookmark favorites. **Anyone can use it without an account.**
 - **Notes:** private notes in each campaign, plus personal notes in your own book. Even the GM can't read a player's notes.
 - **Dice roller:** d4 to d100, plus one-tap rolls for a character's attacks, saves, skills and initiative.
@@ -148,6 +149,7 @@ A bad connection at the table shouldn't stop anyone from looking up a rule or th
 ## Project layout
 
 ```
+shared/dungeon.js       dungeon map rules: cleaning a saved map, finding a room, and what players may see
 shared/pf1e/            Pathfinder math shared by the server and the client: races, classes, feats,
                         conditions, equipment, point buy, dice, monsters, mythic tiers, XP and leveling up,
                         and the character sheet itself
@@ -159,7 +161,7 @@ server/
     db/                 connection pool, migrations, rules loader, start-up setup, SQL files
     lib/                character build checks, sheet loader, invite codes, email, HTTP helpers
     middleware/auth.js  requireUser, optionalUser, requireAccount, requireMember, requireGM
-    routes/             auth, campaigns, characters, encounters, notes, rules, bookmarks
+    routes/             auth, campaigns, characters, encounters, maps, notes, rules, bookmarks
   test/                 node:test suites
 client/
   public/               icons, app manifest, service worker
@@ -170,6 +172,7 @@ client/
     components/Book.jsx the open book, its two-page spread and the cover
     campaign/           the campaign book: ribbon tabs and the combat strip
     combat/             the initiative and HP tracker
+    map/                the dungeon map board, its room shapes and the GM's editor
     creator/            the character creator's steps
     offline/            saved copies and the offline banner's state
     pages/              one file per screen
@@ -270,6 +273,19 @@ Each person only ever sees their own notes. The same four routes work at `/notes
 | POST | `/campaigns/:id/notes` | Member | `{ title, body? }` | `201 { note }` |
 | PATCH | `/campaigns/:id/notes/:noteId` | Member | `{ title?, body? }` | `{ note }` |
 | DELETE | `/campaigns/:id/notes/:noteId` | Member | | `204` |
+
+### Dungeon maps
+
+A map's squares are names like `"3,4"` on a 48 by 32 grid. `data` is `{ floor, features, revealed }`: floor squares, things (`{ x, y, kind, label?, encounterId? }`) and the squares players can see.
+
+| Method | Path | Who | Body | Returns |
+|---|---|---|---|---|
+| GET | `/campaigns/:id/maps/shown?since=<version>` | Member | | `{ map, version }` for the map the GM is showing (or `map: null`); **304** if nothing changed. Players get only revealed squares, the things they may see, and `openings` (hidden floor next to revealed floor) |
+| GET | `/campaigns/:id/maps` | GM | | `{ maps }` without their squares, newest first |
+| POST | `/campaigns/:id/maps` | GM | `{ name }` | `201 { map }`, blank |
+| GET | `/campaigns/:id/maps/:mapId` | GM | | `{ map }` |
+| PATCH | `/campaigns/:id/maps/:mapId` | GM | `{ name?, data?, shown? }` | `{ map }`. `shown: true` stops showing any other map. Fight markers keep only fights in this campaign |
+| DELETE | `/campaigns/:id/maps/:mapId` | GM | | `204` |
 
 ### Rules library
 
