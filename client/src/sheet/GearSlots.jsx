@@ -5,6 +5,7 @@ import { materialName } from '../../../shared/pf1e/materials.js';
 import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
 import { ruleProps } from '../rules/ruleRef.js';
+import ItemTweak from '../items/ItemTweak.jsx';
 
 // The slot boxes down each side of the figure, and the point on the body each one points at (in the figure's 0–100 box).
 const LEFT = ['head', 'headband', 'eyes', 'neck', 'shoulders', 'armor', 'wrists', 'main-hand'];
@@ -132,6 +133,7 @@ function WornLine({ item, where, ch, act, busy }) {
       </div>
       {ch.canEdit && (
         <div className="item-actions">
+          <ItemTweak item={item} act={act} busy={busy} />
           {item.category === 'weapon' && (!item.wornAt || item.wornAt === READY) && spotsFor(item).length > 0 && (
             <button type="button" className="button small ghost" disabled={busy} onClick={() => act(`/items/${item.id}/equip`, { body: { equipped: true } })}>
               Draw

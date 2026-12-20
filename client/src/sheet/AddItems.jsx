@@ -4,6 +4,7 @@ import { formatCoins } from '../../../shared/money.js';
 import { SLOT_KINDS } from '../../../shared/pf1e/slots.js';
 import ItemForm from '../items/ItemForm.jsx';
 import MaterialSelect from '../items/MaterialSelect.jsx';
+import EnhancementPick from '../items/EnhancementPick.jsx';
 
 /** Which item a catalog result means, in the shape the server wants. */
 function sourceOf(ref) {
@@ -83,11 +84,12 @@ function CatalogSearch({ act, busy, gm }) {
 function CatalogResult({ item, act, busy, gm }) {
   const [quantity, setQuantity] = useState('1');
   const [material, setMaterial] = useState(null);
+  const [enhancement, setEnhancement] = useState(0);
   const [mystery, setMystery] = useState(false);
   const core = item.ref.startsWith('eq:');
   const add = async () => {
     const count = Math.min(999, Math.max(1, Number.parseInt(quantity, 10) || 1));
-    const body = { ...sourceOf(item.ref), quantity: count, ...(core && material && { material }), ...(mystery && { identified: false }) };
+    const body = { ...sourceOf(item.ref), quantity: count, ...(core && material && { material }), ...(core && enhancement && { enhancement }), ...(mystery && { identified: false }) };
     if (await act('/loot', { body })) {
       setQuantity('1');
       setMystery(false);
@@ -103,6 +105,7 @@ function CatalogResult({ item, act, busy, gm }) {
         </small>
       </div>
       <div className="add-row">
+        {core && <EnhancementPick value={enhancement} onChange={setEnhancement} />}
         {core && <MaterialSelect category={item.category} value={material} onChange={setMaterial} />}
         <input type="number" min="1" max="999" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label={`How many ${item.name}`} className="count" />
         {gm && <label className="check small"><input type="checkbox" checked={mystery} onChange={(e) => setMystery(e.target.checked)} /> Unidentified</label>}

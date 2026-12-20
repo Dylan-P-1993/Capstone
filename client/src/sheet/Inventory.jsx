@@ -6,6 +6,7 @@ import { describeItem, usableOf } from '../../../shared/pf1e/homebrew.js';
 import { copperToGold, formatCoins, goldToCopper } from '../../../shared/money.js';
 import ItemPicker from '../items/ItemPicker.jsx';
 import AddItems from './AddItems.jsx';
+import ItemTweak from '../items/ItemTweak.jsx';
 import { SLOTLESS, spotLabel, spotsFor } from '../../../shared/pf1e/slots.js';
 import { ActionNote, TargetChooser } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
@@ -152,6 +153,7 @@ function ItemLine({ item, ch, party, act, busy }) {
               {[...new Set(spots)].map((s) => <option key={s} value={s}>{s === SLOTLESS ? 'Slotless' : spotLabel(s)}</option>)}
             </select>
           )}
+          <ItemTweak item={item} act={act} busy={busy} />
           {known && (
             <button type="button" className="button small" disabled={busy || empty} onClick={() => (others.length ? setChoosing(true) : use(null))}>
               {known.verb}

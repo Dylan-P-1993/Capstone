@@ -7,6 +7,7 @@ import { MAGIC_GROUPS } from '../../../shared/pf1e/magicItems.js';
 import { formatCoins } from '../../../shared/money.js';
 import { findEquipment } from '../../../shared/pf1e/equipment.js';
 import MaterialSelect from './MaterialSelect.jsx';
+import EnhancementPick from './EnhancementPick.jsx';
 
 /** Which item a choice in the list means, in the shape the server wants. */
 function sourceOf(value) {
@@ -26,6 +27,7 @@ function sourceOf(value) {
 export default function ItemPicker({ campaignId, library, onLibraryChange, onSubmit, submitLabel, busy, children }) {
   const [pick, setPick] = useState('');
   const [material, setMaterial] = useState(null);
+  const [enhancement, setEnhancement] = useState(0);
   // Core weapons and armor can be made of a special material, like adamantine.
   const core = pick.startsWith('eq:') ? findEquipment(pick.slice(3)) : null;
   const [keep, setKeep] = useState(true);
@@ -51,7 +53,7 @@ export default function ItemPicker({ campaignId, library, onLibraryChange, onSub
   return (
     <div className="item-picker">
       <div className="add-row">
-        <select value={pick} onChange={(e) => { setPick(e.target.value); setMaterial(null); }} aria-label="Which item">
+        <select value={pick} onChange={(e) => { setPick(e.target.value); setMaterial(null); setEnhancement(0); }} aria-label="Which item">
           <option value="">Pick an item…</option>
           <option value="new">Make a new item…</option>
           {library.length > 0 && (
@@ -75,10 +77,11 @@ export default function ItemPicker({ campaignId, library, onLibraryChange, onSub
             </optgroup>
           ))}
         </select>
+        {core && <EnhancementPick value={enhancement} onChange={setEnhancement} />}
         {core && <MaterialSelect category={core.category} value={material} onChange={setMaterial} />}
         {children}
         {pick && pick !== 'new' && (
-          <button type="button" className="button small" disabled={busy} onClick={() => send({ ...sourceOf(pick), ...(core && material && { material }) })}>{submitLabel}</button>
+          <button type="button" className="button small" disabled={busy} onClick={() => send({ ...sourceOf(pick), ...(core && material && { material }), ...(core && enhancement && { enhancement }) })}>{submitLabel}</button>
         )}
       </div>
       {pick === 'new' && (

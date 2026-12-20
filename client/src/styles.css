@@ -1174,3 +1174,4 @@ body.has-ad-bar { padding-bottom: 104px; }
 .skills-section h2 .link-button { margin-left: 0.5rem; font-family: var(--body); }
 .rank-input { width: 4.2rem; padding: 0.1rem 0.3rem; }
 .skill-edit { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
+.item-tweak { flex-basis: 100%; margin: 0.2rem 0 0; }
