@@ -150,6 +150,7 @@ export function readFeature(text, name = '') {
   let last = null; // the last value read, so "this bonus increases by 1 every 4 levels" knows what to grow
   let lastDice = null;
   let lastTimes = null;
+  let lastBonuses = []; // every bonus in the last sentence that had any, for "these bonuses increase"
   const startOf = (s) => num(new RegExp(`^at ${ORD} level`, 'i').exec(s)?.[1]) || null;
   let featureStart = null;
 
@@ -160,6 +161,7 @@ export function readFeature(text, name = '') {
     let s = raw;
     let m;
     let pendingTimes = false;
+    const firstVal = vals.length;
 
     // Growth, in any order: "This bonus increases by +1 at 7th level and every 4 levels thereafter (to a maximum of +5)",
     // "At 5th level and every 2 levels thereafter, the damage increases by 1d6", "one additional time per day at 6th level".
@@ -167,7 +169,8 @@ export function readFeature(text, name = '') {
     const by = /\bincreases? (?:by )?(?:an additional |another |a further )?\+?(\d+d\d+|\d+|one|two)\b/i.exec(s)
       || /\bby (?:an additional |another )?\+?(\d+d\d+|\d+)\b/i.exec(s);
     const moreUses = /\b(?:one |an )?additional (?:time|use)s? (?:per|each) day\b/i.test(s);
-    if (every && (by || moreUses) && /\b(increas\w*|additional|improv\w*|another)\b/i.test(s)) {
+    const unit = by && /^\s+(?:spell |caster )?(?:levels?|feet|foot|ft|rounds?|minutes?|hours?|squares?|miles?|steps?|size|categor)/i.test(s.slice(by.index + by[0].length));
+    if (every && (by || moreUses) && !unit && /\b(increas\w*|additional|improv\w*|another)\b/i.test(s)) {
       const dice = !moreUses && /d/.test(by[1]);
       const target = moreUses ? lastTimes : dice ? lastDice : last;
       if (target != null) {
@@ -175,10 +178,10 @@ export function readFeature(text, name = '') {
         const fromLevel = new RegExp(`at ${ORD} level,? and every`, 'i').exec(s);
         const beyond = new RegExp(`(?:beyond|after|above) ${ORD}`, 'i').exec(s);
         const from = fromLevel ? Number(fromLevel[1]) : beyond ? Number(beyond[1]) + step : (at || featureStart) + step;
-        const f = vals[target];
-        if (step) (f.steps ||= []).push({ at: from, every: step, by: moreUses ? 1 : dice ? num(by[1].split('d')[0]) : num(by[1]) });
+        const grows = /\b(?:these|both|all|the) (?:bonuses|penalties)\b/i.test(s) && !moreUses && !dice && lastBonuses.length > 1 ? lastBonuses : [target];
+        for (const g of grows) if (step) (vals[g].steps ||= []).push({ at: from, every: step, by: moreUses ? 1 : dice ? num(by[1].split('d')[0]) : num(by[1]) });
         const cap = /maximum (?:of |total of )?\+?(\d+)(?:d\d+)?/i.exec(s);
-        if (cap) f.max = Number(cap[1]);
+        if (cap) for (const g of grows) vals[g].max = Number(cap[1]);
         continue;
       }
     }
@@ -230,6 +233,17 @@ export function readFeature(text, name = '') {
       lastDice = i;
       return `${plus}{${i}}`;
     });
+    // "The damage is 1d6 at 4th level, and increases by 1d6 for every 2 levels thereafter (to a maximum of 9d6 at 20th
+    // level)": a value and how it grows in one sentence.
+    s = s.replace(new RegExp(`\\{(\\d+)\\}( at ${ORD} level)?,? and increases by (?:an additional )?\\{(\\d+)\\} (?:for )?every (\\w+) levels? thereafter(?: \\(to a maximum of \\{(\\d+)\\}(?: at ${ORD} level)?\\))?`, 'gi'),
+      (all, a, atText, from, b, every, most) => {
+        const step = num(every);
+        const f = vals[a];
+        if (!step || !f) return all;
+        (f.steps ||= []).push({ at: Number(from || at || featureStart) + step, every: step, by: vals[b].c });
+        if (most) f.max = vals[most].c;
+        return `{${a}}`;
+      });
     // Bonuses and penalties: "+2", "–1".
     s = s.replace(/(^|[\s(])([+–−-])(\d+)(?![\d/d])/g, (all, pre, sign, n) => {
       const i = add({ c: (sign === '+' ? 1 : -1) * Number(n), sign: true });
@@ -241,6 +255,16 @@ export function readFeature(text, name = '') {
       last = i;
       return `${pre}{${i}}`;
     });
+    // "once per day at 1st level, plus one additional time per day for every three levels beyond 1st, to a maximum of
+    // seven times per day": the uses and how they grow in one sentence.
+    s = s.replace(new RegExp(`\\b(once|twice|three times|(\\d+) times) per day(?: at (?:1st|${ORD}) level)?,? plus (?:one|1) additional (?:time|use)s? per day (?:for every (\\w+) (?:[\\w-]+ )?levels?(?: attained| gained)? (?:beyond|after|above) ${ORD}(?: level)?|at ${ORD} level,? and (?:for )?every (\\w+) levels? thereafter)(?:,? \\(?to a maximum of (\\w+) times per day(?: at ${ORD} level)?\\)?)?(?: \\(\\d/day[^)]*\\))?`, 'gi'),
+      (all, word, n, _start, every1, beyond, at2, every2, most) => {
+        const step = num(every1 || every2);
+        const f = { c: n ? Number(n) : num(word.split(' ')[0]) || 1, times: true, steps: [{ at: every1 ? Number(beyond) + step : Number(at2), every: step, by: 1 }] };
+        if (most) f.max = num(most);
+        lastTimes = add(f);
+        return `{${lastTimes}} per day`;
+      });
     // Uses per day: "once per day", "3 times per day".
     s = s.replace(/\b(once|twice|three times|(\d+) times)( per day| each day| a day)/gi, (all, word, n, rest) => {
       const i = add({ c: n ? Number(n) : num(word.split(' ')[0]) || 1, times: true });
@@ -251,7 +275,7 @@ export function readFeature(text, name = '') {
     // "1 additional point of damage for every 2 levels": a plain number that grows gets a hole too.
     s = s.replace(/\b(\d+)(?= (?:additional |extra |more )?(?:points?|rounds?|minutes?|hours?|feet|foot|times|hit points|uses?|targets?|creatures?)\b[^{}.;]{0,60}?\b(?:for every|per) \w+ (?:[\w-]+ )?levels?)/g, (all, n) => `{${add({ c: Number(n) })}}`);
     // The multiplied number stands on its own, so "for every 2 levels" comes out of the text.
-    s = s.replace(new RegExp(`(\\{(\\d+)\\}[^{}.;]{0,90}?)\\s*\\b(?:for every|per) (\\w+) ((?:[\\w-]+ )?)levels?(?: (?:beyond|after|above) ${ORD})?(?: (?:he|she|it|they) (?:has|have|possesses|possess))?`, 'gi'), (all, before, i, word, middle, beyond) => {
+    s = s.replace(new RegExp(`(\\{(\\d+)\\}[^{}.;]{0,90}?)\\s*\\b(?:for every|per) (\\w+) ((?:[\\w-]+ )?)levels?(?: attained| gained)?(?: (?:beyond|after|above) ${ORD})?(?: (?:he|she|it|they|the [\\w-]+) (?:has |have )?(?:attained|gained|has|have|possesses|possess))?`, 'gi'), (all, before, i, word, middle, beyond) => {
       const fm = vals[i];
       if (fm.lv || fm.ab || fm.per || fm.die === undefined && fm.sign === undefined && fm.times === undefined && fm.c == null) return all;
       const step = num(word);
@@ -278,6 +302,10 @@ export function readFeature(text, name = '') {
         stats.push({ stat: `resist:${(r[1] || r[4]).toLowerCase()}`, type: 'untyped', v: Number(r[2] || r[3]), at });
       }
     }
+    // Growth the reader didn't follow would leave wrong numbers, so that sentence keeps the book's words.
+    if (/\{\d+\}/.test(s) && /\bthereafter\b|\b(?:beyond|after) \d+(?:st|nd|rd|th)\b|\bfor every \w+ (?:[\w-]+ )?levels?\b/i.test(s)) s = raw;
+    const signedHere = vals.slice(firstVal).flatMap((v, k) => (v.sign ? [firstVal + k] : []));
+    if (signedHere.length) lastBonuses = signedHere;
     lines.push(at ? { at, text: s } : { text: s });
   }
 
@@ -313,8 +341,13 @@ const countAt = (list, level) => (list || []).reduce((n, b) => n + (level < b.at
  */
 export function featureAt(fx, level, mods = {}) {
   if (!fx) return null;
-  const fill = (t) => t.replace(/\{(\d+)\}/g, (_, i) => show(fx.vals[i], level, mods));
-  const text = (fx.lines || []).filter((l) => !l.at || l.at <= level).map((l) => fill(l.text)).join(' ');
+  const fill = (t) => t.replace(/\{(\d+)\}/g, (_, i, at) => {
+    const v = show(fx.vals[i], level, mods);
+    return at === 0 ? v.charAt(0).toUpperCase() + v.slice(1) : v;
+  });
+  // "5 round" reads "5 rounds" once a number has grown.
+  const text = (fx.lines || []).filter((l) => !l.at || l.at <= level).map((l) => fill(l.text)).join(' ')
+    .replace(/\b([2-9]|\d{2,}) (round|minute|hour|point|creature|target|use)\b(?!s)/g, '$1 $2s');
   const bonuses = (fx.stats || []).filter((b) => !b.at || b.at <= level)
     .map((b) => ({ stat: b.stat, type: b.type, value: valueAt(fx.vals[b.v], level, mods) }));
   return {

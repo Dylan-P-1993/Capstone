@@ -29,6 +29,24 @@ test('growth written in other orders, die sizes and penalties', () => {
   assert.equal(featureAt(per, 9).text, 'In addition, she gains a +2 bonus on damage rolls with improvised weapons.');
   const uses = readFeature('Once per day, you can gain a glimpse into your future. At 5th level, and every four levels thereafter, you can use this ability one additional time per day.');
   assert.match(featureAt(uses, 9).text, /^3 times per day/);
+  const challenge = readFeature('The samurai can use this ability once per day at 1st level, plus one additional time per day for every three levels beyond 1st, to a maximum of seven times per day at 19th level.');
+  assert.equal(featureAt(challenge, 7).text, 'The samurai can use this ability 3 times per day.');
+  assert.equal(featureAt(challenge, 20).text, 'The samurai can use this ability 7 times per day.');
+  const tactician = readFeature('The cavalier can use this ability once per day at 1st level, plus one additional time per day at 5th level and for every 5 levels thereafter.');
+  assert.equal(featureAt(tactician, 1).text, 'The cavalier can use this ability once per day.');
+  assert.equal(featureAt(tactician, 10).text, 'The cavalier can use this ability 3 times per day.');
+  const banner = readFeature('Allies receive a +2 morale bonus on saving throws against fear and a +1 morale bonus on attack rolls made as part of a charge. At 10th level, and every five levels thereafter, these bonuses increase by +1.');
+  assert.equal(featureAt(banner, 15).text, 'Allies receive a +4 morale bonus on saving throws against fear and a +3 morale bonus on attack rolls made as part of a charge.');
+  const call = readFeature('A shadowdancer can use this ability once per day at 4th level, plus one additional time per day for every two levels attained beyond 4th (2/day at 6th level, 3/day at 8th level, and 4/day at 10th level).');
+  assert.equal(featureAt(call, 8).text, 'A shadowdancer can use this ability 3 times per day.');
+  const strike = readFeature('The damage is 1d6 at 4th level, and increases by 1d6 for every 2 levels thereafter (to a maximum of 9d6 at 20th level).');
+  assert.equal(featureAt(strike, 10).text, 'The damage is 4d6.');
+  assert.equal(featureAt(readFeature('Allies keep it for 3 rounds plus 1 round for every two levels the cavalier possesses.'), 10).text, 'Allies keep it for 3 rounds plus 5 rounds.');
+  assert.equal(featureAt(readFeature('Once per day, the skald can take 20.'), 7).text, 'Once per day, the skald can take 20.');
+  // Growth it can't follow keeps the book's words rather than a wrong number.
+  const odd = 'It deals 1d6 damage, rising with every odd level beyond 3rd.';
+  assert.equal(featureAt(readFeature(odd), 9).text, odd);
+  assert.match(featureAt(readFeature('At 3rd level, and every 2 levels thereafter, the power of this ability increases by one spell level. He can use it a number of times per day equal to 3 + his Charisma modifier.'), 9, { cha: 2 }).text, /equal to 5\./);
   // Only your own level counts: "equal to the spell’s level" stays as written.
   assert.match(featureAt(readFeature('The target gains fast healing 2 for a number of rounds equal to the spell’s level.'), 9).text, /the spell’s level/);
 });
