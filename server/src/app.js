@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import morgan from 'morgan';
 import { existsSync } from 'node:fs';
@@ -23,6 +24,8 @@ const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+// Zips answers, so big ones like the creator's classes and archetypes load fast.
+app.use(compression());
 if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN }));
 // Stripe's signature covers the exact bytes it sent, so this one route skips the JSON parser.
 app.post('/api/billing/webhook', express.raw({ type: 'application/json', limit: '1mb' }), stripeWebhook);
