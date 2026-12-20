@@ -9,6 +9,8 @@ const CLERIC = 'pf1e:crb:classes/cleric';
 const UM = 'pf1e:um:rules/spellcasting-class-options';
 const UC = 'pf1e:uc:rules/class-archetypes';
 const APG = 'pf1e:apg:rules/core-classes';
+// Options from Paizo's other books, added from data/pf1e-class-options.ndjson.gz (see seedRules.js).
+const extra = (list, minLevel) => ({ under: `pf1e:extra:class-options/${list}`, ...(minLevel && { minLevel }) });
 const every = (from, step, to = 20) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
 // Mercies and cruelties come in tiers: a condition can be picked once the paladin reaches its level.
@@ -35,54 +37,55 @@ const DRUID_DOMAINS = ['Air Domain', 'Animal Domain', 'Earth Domain', 'Fire Doma
 // bundle (a set of entries that together make one option), made (written here). Each group is one kind of choice;
 // slots are the class levels a pick comes at (a table name is read from the class table).
 const RAGE_POWERS = [{ page: ['Rage Powers'], of: 'pf1e:crb:classes/barbarian' }, { under: `${APG}/barbarian/rage-powers` },
-  { under: `${UC}/barbarian/rage-powers` }, { under: 'pf1e:acg:abilities/rage-power' }];
+  { under: `${UC}/barbarian/rage-powers` }, { under: 'pf1e:acg:abilities/rage-power' }, extra('rage-powers')];
 const ROGUE_TALENTS = [{ page: ['Rogue Talents'], of: 'pf1e:crb:classes/rogue' }, { under: `${APG}/rogue/rogue-talents` },
-  { under: `${UC}/rogue/rogue-talents` }];
+  { under: `${UC}/rogue/rogue-talents` }, extra('rogue-talents')];
 const ADVANCED_TALENTS = [{ page: ['Advanced Talents'], of: 'pf1e:crb:classes/rogue' }, { under: `${APG}/rogue/advanced-rogue-talents` },
-  { under: `${UC}/rogue/advanced-rogue-talents` }].map((s) => ({ ...s, minLevel: 10 }));
-const CLERIC_DOMAINS = [{ page: ['Domains'], of: CLERIC }, { under: `${APG}/cleric/subdomains` }];
+  { under: `${UC}/rogue/advanced-rogue-talents` }, extra('rogue-talents-level-10')].map((s) => ({ ...s, minLevel: 10 }));
+const CLERIC_DOMAINS = [{ page: ['Domains'], of: CLERIC }, { under: `${APG}/cleric/subdomains` }, extra('cleric-domains')];
 const CAVALIER_ORDERS = [{ page: ['Cavalier Orders'], of: 'pf1e:apg:classes/cavalier' }, { under: `${UC}/cavalier/cavalier-orders` },
   { bundle: 'pf1e:acg:abilities/order-of-the-beast', name: 'Order of the Beast' },
   { bundle: 'pf1e:oa:abilities/order-of-the-eastern-star', name: 'Order of the Eastern Star' },
   { bundle: 'pf1e:oa:abilities/order-of-the-shroud', name: 'Order of the Shroud' },
-  { bundle: 'pf1e:uw:abilities/order-of-the-green', name: 'Order of the Green' }];
+  { bundle: 'pf1e:uw:abilities/order-of-the-green', name: 'Order of the Green' }, extra('cavalier-orders')];
 
 // Rage powers work while raging and aspects while assumed, so their bonuses are shown, not added to the sheet.
 export const OPTION_GROUPS = {
   alchemist: [{ key: 'discovery', label: 'Discoveries', slots: /^discovery/i, from: [{ page: ['Discovery'] },
-    { under: `${UM}/alchemist/discoveries` }, { under: `${UC}/alchemist/discoveries` }] }],
+    { under: `${UM}/alchemist/discoveries` }, { under: `${UC}/alchemist/discoveries` }, extra('alchemist-discoveries'), extra('alchemist-discoveries-level-20', 20)] }],
   barbarian: [{ key: 'ragePower', label: 'Rage powers', slots: /^rage power/i, situational: true, from: RAGE_POWERS }],
-  'barbarian-unchained': [{ key: 'ragePower', label: 'Rage powers', slots: /^rage power/i, situational: true, from: [{ under: 'pf1e:pu:abilities/unchained-rage-power' }, ...RAGE_POWERS] }],
+  'barbarian-unchained': [{ key: 'ragePower', label: 'Rage powers', slots: /^rage power/i, situational: true, from: [{ under: 'pf1e:pu:abilities/unchained-rage-power' }, extra('unchained-rage-powers'), ...RAGE_POWERS] }],
   skald: [{ key: 'ragePower', label: 'Rage powers', slots: every(3, 3, 18), situational: true, from: RAGE_POWERS }],
   cavalier: [{ key: 'order', label: 'Order', path: true, slots: [1], feature: 'order', from: CAVALIER_ORDERS }],
   samurai: [{ key: 'order', label: 'Order', path: true, slots: [1], feature: 'order', from: [{ page: ['Samurai Orders'] }, ...CAVALIER_ORDERS] }],
   cleric: [{ key: 'domain', label: 'Domains', path: true, slots: [1, 1], feature: 'domains', from: CLERIC_DOMAINS }],
   druid: [{ key: 'natureBond', label: 'Nature bond', path: true, slots: [1], feature: 'nature bond', from: [
     { made: [{ name: 'Animal companion', text: 'You gain an animal companion: a loyal animal that fights beside you and grows stronger as your druid level rises. Your druid level is your effective level for the companion.' }] },
-    { page: ['Domains'], of: CLERIC, only: DRUID_DOMAINS }, { under: `${UM}/druid/animal-and-terrain-domains` }] }],
+    { page: ['Domains'], of: CLERIC, only: DRUID_DOMAINS }, { under: `${UM}/druid/animal-and-terrain-domains` }, extra('druid-domains')] }],
   inquisitor: [{ key: 'domain', label: 'Domain or inquisition', path: true, slots: [1], feature: 'domain', from: [
-    ...CLERIC_DOMAINS, { under: `${UM}/inquisitor/inquisitions` }, { under: `${UC}/inquisitor/inquisitions` }] }],
-  magus: [{ key: 'arcana', label: 'Magus arcana', slots: /^magus arcana/i, from: [{ page: ['Magus Arcana'] }, { under: `${UC}/magus/magus-arcana` }] }],
-  ninja: [{ key: 'trick', label: 'Ninja tricks', slots: /^ninja trick/i, from: [{ page: ['Ninja Tricks'] }, { page: ['Master Tricks'], minLevel: 10 }] }],
+    ...CLERIC_DOMAINS, { under: `${UM}/inquisitor/inquisitions` }, { under: `${UC}/inquisitor/inquisitions` }, extra('inquisitions')] }],
+  magus: [{ key: 'arcana', label: 'Magus arcana', slots: /^magus arcana/i, from: [{ page: ['Magus Arcana'] }, { under: `${UC}/magus/magus-arcana` }, extra('magus-arcana')] }],
+  ninja: [{ key: 'trick', label: 'Ninja tricks', slots: /^ninja trick/i, from: [{ page: ['Ninja Tricks'] }, { page: ['Master Tricks'], minLevel: 10 }, extra('ninja-tricks'), extra('ninja-tricks-level-10', 10)] }],
   oracle: [
-    { key: 'mystery', label: 'Mystery', path: true, slots: [1], feature: 'mystery', from: [{ page: ['Mysteries'] }, { under: `${UM}/oracle/mysteries` }],
+    { key: 'mystery', label: 'Mystery', path: true, slots: [1], feature: 'mystery', from: [{ page: ['Mysteries'] }, { under: `${UM}/oracle/mysteries` }, extra('oracle-mysteries')],
       sub: { key: 'revelation', label: 'Revelations', match: /^revelations$/i, slots: /^revelation/i } },
-    { key: 'curse', label: 'Curse', path: true, slots: [1], feature: "oracle's curse", from: [{ page: ["Oracle's Curse"] }, { under: `${UM}/oracle/curses` }] },
+    { key: 'curse', label: 'Curse', path: true, slots: [1], feature: "oracle's curse", from: [{ page: ["Oracle's Curse"] }, { under: `${UM}/oracle/curses` }, extra('oracle-curses')] },
   ],
-  paladin: [{ key: 'mercy', label: 'Mercies', slots: /^mercy/i, levels: CONDITION_LEVELS, from: [{ page: ['Mercy'] }] }],
+  paladin: [{ key: 'mercy', label: 'Mercies', slots: /^mercy/i, levels: CONDITION_LEVELS, from: [{ page: ['Mercy'] },
+    extra('paladin-mercies'), extra('paladin-mercies-level-6', 6), extra('paladin-mercies-level-9', 9), extra('paladin-mercies-level-12', 12)] }],
   antipaladin: [{ key: 'cruelty', label: 'Cruelties', slots: every(3, 3, 18), levels: CONDITION_LEVELS,
     from: [{ under: `${APG}/paladin/antipaladin/class-features/cruelty` }] }],
   ranger: [
     { key: 'favoredEnemy', label: 'Favored enemies', slots: [1, 5, 10, 15, 20], from: [{ made: made(ENEMIES, (n) => `You gain a +2 bonus on Bluff, Knowledge, Perception, Sense Motive, and Survival checks against ${n.toLowerCase()} creatures, and a +2 bonus on weapon attack and damage rolls against them. Each time you gain a new favored enemy, the bonus against one of your favored enemies (your choice) goes up by 2.`) }] },
-    { key: 'combatStyle', label: 'Combat style', slots: [2], from: [{ page: ['Combat Style Feat'] }, { under: `${APG}/ranger/new-combat-styles` }] },
+    { key: 'combatStyle', label: 'Combat style', slots: [2], from: [{ page: ['Combat Style Feat'] }, { under: `${APG}/ranger/new-combat-styles` }, extra('ranger-combat-styles')] },
     { key: 'favoredTerrain', label: 'Favored terrains', slots: [3, 8, 13, 18], from: [{ made: made(TERRAINS, () => 'While in this terrain you gain a +2 bonus on initiative checks and on Knowledge (geography), Perception, Stealth, and Survival checks, and you leave no trail. Each time you gain a new favored terrain, the bonus in one of your favored terrains (your choice) goes up by 2.') }] },
   ],
   rogue: [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i, from: [...ROGUE_TALENTS, ...ADVANCED_TALENTS] }],
   'rogue-unchained': [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i,
-    from: [{ under: 'pf1e:pu:abilities/unchained-rogue-talent' }, ...ROGUE_TALENTS, ...ADVANCED_TALENTS] }],
+    from: [{ under: 'pf1e:pu:abilities/unchained-rogue-talent' }, extra('unchained-rogue-talents'), extra('unchained-rogue-talents-level-10', 10), ...ROGUE_TALENTS, ...ADVANCED_TALENTS] }],
   shadowdancer: [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i, from: ROGUE_TALENTS }],
   sorcerer: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', from: [{ page: ['Sorcerer Bloodlines'] },
-    { under: `${APG}/sorcerer/bloodlines` }, { under: 'pf1e:mc:rules/ghouls/new-rules/ghoul-sorcerer-bloodline' }] }],
+    { under: `${APG}/sorcerer/bloodlines` }, { under: 'pf1e:mc:rules/ghouls/new-rules/ghoul-sorcerer-bloodline' }, extra('sorcerer-bloodlines')] }],
   // Not in the rules library, so added from data/pf1e-class-options.ndjson.gz. Bloodline powers work while bloodraging
   // and blessings when called on, so they're shown, not added.
   bloodrager: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', situational: true, ladder: [1, 4, 8, 12, 16, 20],
@@ -91,52 +94,53 @@ export const OPTION_GROUPS = {
     from: [{ under: 'pf1e:extra:class-options/warpriest-blessings' }] }],
   'stalwart-defender': [{ key: 'power', label: 'Defensive powers', slots: /^defensive power/i, from: [{ page: ['Defensive Powers'] }] }],
   witch: [
-    { key: 'patron', label: 'Patron', path: true, slots: [1], feature: 'patron', from: [{ page: ['Patron Spells'] }, { under: `${UM}/witch/witch-patron-themes` }] },
+    { key: 'patron', label: 'Patron', path: true, slots: [1], feature: 'patron', from: [{ page: ['Patron Spells'] }, { under: `${UM}/witch/witch-patron-themes` }, extra('witch-patrons'), extra('witch-unique-patrons')] },
     { key: 'hex', label: 'Hexes', slots: /^hex/i, from: [{ page: ['Hex'] }, { under: `${UM}/witch/hexes` },
       { page: ['Major Hex'], minLevel: 10 }, { under: `${UM}/witch/major-hexes`, minLevel: 10 },
-      { page: ['Grand Hex'], minLevel: 18 }, { under: `${UM}/witch/grand-hexes`, minLevel: 18 }] },
+      { page: ['Grand Hex'], minLevel: 18 }, { under: `${UM}/witch/grand-hexes`, minLevel: 18 },
+      extra('witch-hexes'), extra('witch-hexes-level-10', 10), extra('witch-hexes-level-18', 18)] },
   ],
   wizard: [{ key: 'school', label: 'Arcane school', path: true, slots: [1], feature: 'arcane school', from: [{ page: ['Arcane Schools'] },
-    { under: `${APG}/wizard/elemental-arcane-schools` }, { under: `${APG}/wizard/focused-arcane-schools` }] }],
-  arcanist: [{ key: 'exploit', label: 'Arcanist exploits', slots: every(1, 2), from: [{ under: 'pf1e:acg:class-features/arcanist-exploit' }] }],
-  investigator: [{ key: 'talent', label: 'Investigator talents', slots: every(3, 2), from: [{ under: 'pf1e:acg:class-features/investigator', talents: true }] }],
+    { under: `${APG}/wizard/elemental-arcane-schools` }, { under: `${APG}/wizard/focused-arcane-schools` }, extra('wizard-schools')] }],
+  arcanist: [{ key: 'exploit', label: 'Arcanist exploits', slots: every(1, 2), from: [{ under: 'pf1e:acg:class-features/arcanist-exploit' }, extra('arcanist-exploits'), extra('arcanist-exploits-level-11', 11)] }],
+  investigator: [{ key: 'talent', label: 'Investigator talents', slots: every(3, 2), from: [{ under: 'pf1e:acg:class-features/investigator', talents: true }, extra('investigator-talents')] }],
   slayer: [{ key: 'talent', label: 'Slayer talents', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/slayer-talent' },
-    { under: 'pf1e:acg:class-features/slayer', talents: true }] }],
+    { under: 'pf1e:acg:class-features/slayer', talents: true }, extra('slayer-talents')] }],
   shaman: [
-    { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }] },
-    { key: 'hex', label: 'Hexes', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }] },
+    { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')] },
+    { key: 'hex', label: 'Hexes', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }, extra('shaman-hexes')] },
   ],
   kineticist: [
-    { key: 'element', label: 'Element', path: true, slots: [1], feature: 'elemental focus', from: [{ under: 'pf1e:oa:class-features/kineticist-primary-element' }] },
-    { key: 'infusion', label: 'Infusions', slots: [1, 3, 5, 9, 11, 13, 17, 19], from: [{ under: 'pf1e:oa:abilities/wild-talent', type: /infusion/i }] },
-    { key: 'utility', label: 'Utility wild talents', slots: every(2, 2), from: [{ under: 'pf1e:oa:abilities/wild-talent', type: /utility/i }] },
+    { key: 'element', label: 'Element', path: true, slots: [1], feature: 'elemental focus', from: [{ under: 'pf1e:oa:class-features/kineticist-primary-element' }, extra('kineticist-elements')] },
+    { key: 'infusion', label: 'Infusions', slots: [1, 3, 5, 9, 11, 13, 17, 19], from: [{ under: 'pf1e:oa:abilities/wild-talent', type: /infusion/i }, { ...extra('wild-talents'), type: /infusion/i }] },
+    { key: 'utility', label: 'Utility wild talents', slots: every(2, 2), from: [{ under: 'pf1e:oa:abilities/wild-talent', type: /utility/i }, { ...extra('wild-talents'), type: /utility/i }] },
   ],
   mesmerist: [{ key: 'trick', label: 'Mesmerist tricks', slots: [1, ...every(2, 2)], from: [{ under: 'pf1e:oa:class-features/mesmerist-trick' },
-    { under: 'pf1e:oa:abilities/masterful-trick', minLevel: 12 }] }],
+    { under: 'pf1e:oa:abilities/masterful-trick', minLevel: 12 }, extra('mesmerist-tricks')] }],
   occultist: [
-    { key: 'implement', label: 'Implement schools', slots: [1, 1, 2, 6, 10, 14, 18], from: [{ under: 'pf1e:oa:abilities/base-focus-power', school: true }] },
+    { key: 'implement', label: 'Implement schools', slots: [1, 1, 2, 6, 10, 14, 18], from: [{ under: 'pf1e:oa:abilities/base-focus-power', school: true }, extra('occultist-implements')] },
     { key: 'focusPower', label: 'Focus powers', slots: every(1, 2), from: [{ under: 'pf1e:oa:abilities/implement-school-focus-power' }] },
   ],
   psychic: [
-    { key: 'discipline', label: 'Psychic discipline', path: true, slots: [1], feature: 'psychic discipline', from: [{ under: 'pf1e:oa:class-features/psychic-discipline' }] },
+    { key: 'discipline', label: 'Psychic discipline', path: true, slots: [1], feature: 'psychic discipline', from: [{ under: 'pf1e:oa:class-features/psychic-discipline' }, extra('psychic-disciplines')] },
     { key: 'amplification', label: 'Phrenic amplifications', slots: [1, ...every(3, 4)], from: [{ under: 'pf1e:oa:abilities/phrenic-amplification' },
-      { under: 'pf1e:oa:abilities/major-amplification', minLevel: 11 }] },
+      { under: 'pf1e:oa:abilities/major-amplification', minLevel: 11 }, extra('phrenic-amplifications')] },
   ],
-  spiritualist: [{ key: 'focus', label: 'Emotional focus', path: true, slots: [1], feature: 'phantom', from: [{ under: 'pf1e:oa:abilities/emotional-focus', parts: 'pf1e:oa:abilities/emotional-focus-' }] }],
+  spiritualist: [{ key: 'focus', label: 'Emotional focus', path: true, slots: [1], feature: 'phantom', from: [{ under: 'pf1e:oa:abilities/emotional-focus', parts: 'pf1e:oa:abilities/emotional-focus-' }, extra('phantom-emotional-focus')] }],
   vigilante: [
     { key: 'specialization', label: 'Specialization', path: true, slots: [1], feature: 'vigilante specialization', from: [{ under: 'pf1e:ui:class-features/vigilante-specialization' }] },
-    { key: 'social', label: 'Social talents', slots: every(1, 2), from: [{ under: 'pf1e:ui:abilities/social-talent' }] },
-    { key: 'talent', label: 'Vigilante talents', slots: every(2, 2), from: [{ under: 'pf1e:ui:class-features/vigilante-talent' }] },
+    { key: 'social', label: 'Social talents', slots: every(1, 2), from: [{ under: 'pf1e:ui:abilities/social-talent' }, extra('vigilante-social-talents')] },
+    { key: 'talent', label: 'Vigilante talents', slots: every(2, 2), from: [{ under: 'pf1e:ui:class-features/vigilante-talent' }, extra('vigilante-talents')] },
   ],
   shifter: [{ key: 'aspect', label: 'Aspects', slots: [1, 5, 10, 15, 20], situational: true, from: [{ page: ['Aspects'] }] }],
   'monk-unchained': [
-    { key: 'kiPower', label: 'Ki powers', slots: /^ki power/i, from: [{ under: 'pf1e:pu:abilities/unchained-ki-power' }] },
-    { key: 'styleStrike', label: 'Style strikes', slots: /^style strike/i, from: [{ under: 'pf1e:pu:abilities/unchained-style-strike' }] },
+    { key: 'kiPower', label: 'Ki powers', slots: /^ki power/i, from: [{ under: 'pf1e:pu:abilities/unchained-ki-power' }, extra('unchained-ki-powers')] },
+    { key: 'styleStrike', label: 'Style strikes', slots: /^style strike/i, from: [{ under: 'pf1e:pu:abilities/unchained-style-strike' }, extra('unchained-style-strikes')] },
   ],
 };
 
 // Sections of an option that aren't abilities to show, like an order's edicts or a mystery's deities.
-const SKIP = /^(edicts|deities|associated domains?|subdomains?|associated deities|table: .*)$/i;
+const SKIP = /^(edicts|deities|associated domains?(?:\(s\))?|subdomains?|associated deities|table: .*)$/i;
 // Headings that only introduce the abilities under them.
 const INTRO = /^(bloodline powers|order abilities|revelations|replacement power|powers|abilities|.* abilities)$/i;
 const MOST = 1500;
@@ -207,6 +211,7 @@ const allText = (node) => shortText([node.html, ...node.children.map((c) => `<p>
 /** The lowest class level an option can be picked at, from text like "You must be at least 8th level to select this". */
 function minLevelOf(text, name, levels) {
   if (levels) return levels[name.toLowerCase()] || null;
+  if (/\bthis is a masterful trick\b/i.test(text)) return 12;
   const m = /\bmust be (?:at least )?(\d+)(?:st|nd|rd|th)[ -]level\b/i.exec(text)
     || /\bprerequisites?(?:\(s\))?\s*:?[^.]{0,60}?\b(\d+)(?:st|nd|rd|th) level\b/i.exec(text)
     || /^Element\(s\) [^;]+; Type [^;]+; Level (\d+)/.exec(text);
@@ -242,7 +247,7 @@ function pathOption(node, id, group) {
     for (const c of children) {
       if (SKIP.test(c.name)) continue;
       // A subdomain swaps one power of its domain: "replaces the holy lance power of the Good domain".
-      const swap = /replaces the (.+?) (?:granted )?power of the (.+?) domain/i.exec(plain(c.html));
+      const swap = /replaces the (.+?) (?:granted )?(?:power|ability) of the (.+?) domain/i.exec(plain(c.html));
       if (/^replacement power$/i.test(c.name) && swap) replaces = { power: swap[1], domain: swap[2] };
       if (group.sub && group.sub.match.test(c.name)) {
         sub[group.sub.key] = c.children.map((d) => talentOption(d, d.id || `${id}#${slug(d.name)}`, group.sub, {})).filter(Boolean);
@@ -332,7 +337,7 @@ function unique(options) {
 function withDomains(options) {
   return options.map((o) => {
     if (!o.replaces) return o;
-    const parent = options.find((p) => p.name.toLowerCase() === `${o.replaces.domain.toLowerCase()} domain`);
+    const parent = options.find((p) => [`${o.replaces.domain.toLowerCase()} domain`, o.replaces.domain.toLowerCase()].includes(p.name.toLowerCase()));
     if (!parent) return o;
     const swapped = featureNameKey(o.replaces.power);
     const own = o.features.filter((f) => !/spells/i.test(f.name));

@@ -206,3 +206,37 @@ test('bloodrager bloodlines and warpriest blessings are added to the rules libra
   assert.deepEqual(b.options.find((o) => o.name === 'War').features.map((f) => [f.name, f.level]), [['War Mind (minor)', 1], ['Battle Lust (major)', 10]]);
   assert.deepEqual(b.options.find((o) => o.name === 'Cooperation (Community)').features.map((f) => f.name), ['Team Effort (minor)', 'Fight as One (major)']);
 });
+
+test('every class option from the other books is added and can be picked', async () => {
+  const { readRuleBatches, RULES_FILE, CLASS_OPTIONS_FILE } = await import('../src/db/seedRules.js');
+  const { classOptionsFor } = await import('../src/lib/classOptions.js');
+  const { readFileSync } = await import('node:fs');
+  const section15 = JSON.parse(readFileSync(new URL('../data/pf1e-section15.json', import.meta.url), 'utf8'));
+  const rows = [];
+  for (const file of [RULES_FILE, CLASS_OPTIONS_FILE]) {
+    for await (const batch of readRuleBatches(file)) rows.push(...batch.map((r) => ({ id: r.id, name: r.name, body_html: r.bodyHtml, data: r.data, source: r.source })));
+  }
+  const extra = rows.filter((r) => r.id.startsWith('pf1e:extra:class-options/'));
+  assert.ok(extra.length > 1600, `${extra.length} entries`);
+  assert.ok(extra.every((r) => section15[r.source.book]), 'every book has its Section 15 notice');
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const db = { query: async (sql, [arg]) => (/LIKE ANY/.test(sql)
+    ? { rows: rows.filter((r) => arg.some((p) => r.id.startsWith(p.replace(/%$/, '').replace(/\\(.)/g, '$1')))) }
+    : { rows: arg.map((id) => byId.get(id)).filter(Boolean) }) };
+  const ids = ['pf1e:crb:classes/sorcerer', 'pf1e:crb:classes/cleric', 'pf1e:apg:classes/oracle', 'pf1e:crb:classes/rogue', 'pf1e:apg:classes/witch', 'pf1e:crb:classes/ranger'];
+  const all = await classOptionsFor(db, ids);
+  const group = (cls, key) => all[ids.find((id) => id.endsWith(`/${cls}`))].find((g) => g.key === key);
+  // As many as Archives of Nethys lists.
+  assert.ok(group('sorcerer', 'bloodline').options.length >= 51);
+  assert.ok(group('oracle', 'mystery').options.length >= 34 && group('oracle', 'curse').options.length >= 41);
+  assert.ok(group('rogue', 'talent').options.length >= 212 && group('witch', 'hex').options.length >= 104);
+  assert.ok(group('ranger', 'combatStyle').options.some((o) => o.name === 'Faithful (god of battle)'));
+  // A subdomain from another book swaps its domain's power.
+  const saurian = group('cleric', 'domain').options.find((o) => o.name === 'Saurian Subdomain');
+  assert.ok(saurian.features.some((f) => f.name === 'Dinosaur Companion') && !saurian.features.some((f) => f.name === 'Serpent Companion'));
+  // Major and grand hexes from other books wait for their levels.
+  assert.ok(group('witch', 'hex').options.filter((o) => o.id.includes('witch-hexes-level-10/')).every((o) => o.minLevel === 10));
+  // A new mystery's revelations are picked with it, and setting names are gone.
+  const fiveLaws = group('oracle', 'mystery').options.find((o) => o.name === 'Five Laws');
+  assert.ok(fiveLaws.sub.revelation.some((r) => r.name === 'Boon of Valor'));
+});
