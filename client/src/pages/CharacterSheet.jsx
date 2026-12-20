@@ -479,7 +479,7 @@ function ClassFeatures({ ch }) {
     return { ...c, list: [...byBase.values()] };
   }).filter((c) => c.list.length);
   if (!groups.length) return null;
-  // Class abilities first, then archetype ones, each labelled with where it comes from.
+  // Class abilities first, then archetype ones and picked options (a bloodline, rage powers), each labelled with where it comes from.
   const worked = [...(ch.sheet?.classAbilities || []).map((f) => ({ ...f, from: f.className })),
     ...(ch.sheet?.archetypeFeatures || []).map((f) => ({ ...f, from: f.archetype }))];
   return (
@@ -495,6 +495,14 @@ function ClassFeatures({ ch }) {
               {i > 0 && ', '}
               <span className="feature-name" {...(f.entryId ? ruleProps({ id: f.entryId }) : ruleProps({ kind: 'class-feature', name: f.name, classId: c.classId }))}>{f.name}</span>
               {f.count > 1 && <span className="muted small"> ×{f.count}</span>}
+            </span>
+          ))}
+          {c.choices?.map((g) => (
+            <span key={g.label} className="feature-choice">
+              <br /><span className="muted">{g.label}:</span>{' '}
+              {g.options.map((o, i) => (
+                <span key={`${o.id}-${i}`}>{i > 0 && ', '}<span className="feature-name" {...ruleProps({ id: o.id.split('#')[0] })}>{o.name}</span></span>
+              ))}
             </span>
           ))}
         </p>

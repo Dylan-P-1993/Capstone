@@ -4,6 +4,7 @@ import { Spread } from '../components/Book.jsx';
 import { characterPath } from '../paths.js';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
+import { useClassOptions } from '../hooks/useClassOptions.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { checkBuild } from '../../../shared/pf1e/build.js';
 import { pointsSpent } from '../../../shared/pf1e/pointBuy.js';
@@ -142,7 +143,9 @@ function Creator({ options, character, campaignId, npc }) {
   const [saveError, setSaveError] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  const classesById = useMemo(() => Object.fromEntries(options.classes.map((c) => [c.id, c])), [options.classes]);
+  const baseClasses = useMemo(() => Object.fromEntries(options.classes.map((c) => [c.id, c])), [options.classes]);
+  // The chosen classes' choices (bloodlines, rage powers) load once a class is added.
+  const { classesById, loading: optionsLoading } = useClassOptions(baseClasses, build.classes.map((c) => c.id));
   const racesById = useMemo(() => Object.fromEntries(options.races.map((r) => [r.id, r])), [options.races]);
   const update = (changes) => setBuild((b) => ({ ...b, ...changes }));
 
@@ -214,7 +217,7 @@ function Creator({ options, character, campaignId, npc }) {
         <h2 id="step-heading">
           {at + 1}. {label}
         </h2>
-        <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} />
+        <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} optionsLoading={optionsLoading} />
         <div className="step-buttons">
           <button type="button" className="button ghost" disabled={at === 0} onClick={() => setStep(at - 1)}>
             Back

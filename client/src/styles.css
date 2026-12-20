@@ -1193,3 +1193,15 @@ body.has-ad-bar { padding-bottom: 104px; }
 .class-list .archetype-list > ul > li { padding: 0.4rem 0.6rem; border: 1px solid rgba(110, 85, 45, 0.25); }
 .class-list .archetype-list > ul > li.chosen { border-color: var(--gold); }
 .archetype-features li { margin: 0.1rem 0; list-style: disc; }
+
+/* Class choices in the creator and on the Level up page: a bloodline, an order, rage powers. */
+.class-choices { flex-basis: 100%; display: grid; gap: 0.5rem; }
+.class-choice { margin: 0; padding: 0.4rem 0.6rem; border: 1px solid rgba(110, 85, 45, 0.25); border-radius: 4px; }
+.class-choice legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
+.choice-slot { padding: 0.2rem 0; }
+.choice-slot.fresh { background: rgba(226, 194, 122, 0.18); border-radius: 4px; padding: 0.3rem; }
+.choice-slot select { max-width: 100%; }
+.picked-option { margin: 0.2rem 0 0.3rem 0.5rem; }
+.picked-option p { margin: 0.2rem 0; }
+.class-list .class-choices li { display: list-item; padding: 0; border: 0; }
+.feature-choice .muted { font-family: var(--caps); }

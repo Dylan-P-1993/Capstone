@@ -16,6 +16,7 @@ import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
 import ArchetypePicker from './archetypes.jsx';
+import ClassChoices from './classChoices.jsx';
 
 const ALIGNMENT_NAMES = {
   LG: 'Lawful good', NG: 'Neutral good', CG: 'Chaotic good',
@@ -245,7 +246,7 @@ export function AbilitiesStep({ build, update, options }) {
 }
 
 /** Step 3: one or more classes and their levels, with a second set for gestalt. */
-export function ClassesStep({ build, update, options, classesById }) {
+export function ClassesStep({ build, update, options, classesById, optionsLoading }) {
   const tracks = build.gestalt ? [1, 2] : [1];
 
   const base = options.races.find((r) => r.id === build.raceId);
@@ -273,6 +274,7 @@ export function ClassesStep({ build, update, options, classesById }) {
           classesById={classesById}
           onChange={setClasses}
           update={update}
+          optionsLoading={optionsLoading}
         />
       ))}
       <MythicLevels build={build} update={update} />
@@ -282,7 +284,7 @@ export function ClassesStep({ build, update, options, classesById }) {
   );
 }
 
-function ClassTrack({ track, label, build, options, classesById, onChange, update }) {
+function ClassTrack({ track, label, build, options, classesById, onChange, update, optionsLoading }) {
   const [adding, setAdding] = useState('');
   const mine = build.classes.filter((c) => (c.track ?? 1) === track);
   const total = mine.reduce((s, c) => s + c.levels, 0);
@@ -336,6 +338,7 @@ function ClassTrack({ track, label, build, options, classesById, onChange, updat
                 Remove
               </button>
               <ArchetypePicker cls={info} build={build} update={update} />
+              <ClassChoices cls={info} levels={c.levels} build={build} update={update} loading={optionsLoading} />
             </li>
           );
         })}

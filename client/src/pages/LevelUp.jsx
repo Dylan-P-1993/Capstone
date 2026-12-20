@@ -16,6 +16,8 @@ import { WeaponTraining } from '../creator/choices.jsx';
 import { MythicStep, NewTierPicks, buildLevel } from '../creator/mythic.jsx';
 import { ABILITY_NAMES, signed } from '../creator/format.js';
 import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
+import { useClassOptions } from '../hooks/useClassOptions.js';
+import ClassChoices from '../creator/classChoices.jsx';
 
 const ORDINAL = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
@@ -83,7 +85,7 @@ function withPicks(classes, picks) {
 
 function LevelUpForm({ ch, options }) {
   const navigate = useNavigate();
-  const classesById = useMemo(() => Object.fromEntries(options.classes.map((c) => [c.id, c])), [options.classes]);
+  const baseClasses = useMemo(() => Object.fromEntries(options.classes.map((c) => [c.id, c])), [options.classes]);
   const racesById = useMemo(() => Object.fromEntries(options.races.map((r) => [r.id, r])), [options.races]);
   const start = useMemo(() => buildFromCharacter(ch), [ch]);
   const level = buildLevel(start);
@@ -93,6 +95,8 @@ function LevelUpForm({ ch, options }) {
   // The player's own edits (skills, feats, mythic picks) live in build; the class, ability and tier picks are applied on top.
   const [build, setBuild] = useState(start);
   const [picks, setPicks] = useState({ 1: '', ...(start.gestalt && { 2: '' }) });
+  // Each class's choices (bloodlines, rage powers), for the classes the character has and the one picked.
+  const { classesById, loading: optionsLoading } = useClassOptions(baseClasses, [...start.classes.map((c) => c.id), ...Object.values(picks)]);
   const [boost, setBoost] = useState('');
   const [tierNow, setTierNow] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -191,6 +195,16 @@ function LevelUpForm({ ch, options }) {
             </section>
           )}
           <WeaponTraining build={final} update={update} />
+          {Object.entries(picks).filter(([, id]) => id).map(([track, id]) => {
+            const c = final.classes.find((k) => k.id === id && (k.track ?? 1) === Number(track));
+            const info = classesById[id];
+            if (!c || !info) return null;
+            return (
+              <section key={track} className="level-choice">
+                <ClassChoices cls={info} levels={c.levels} build={final} update={update} fresh={c.levels} loading={optionsLoading} />
+              </section>
+            );
+          })}
           {tierNow && (
             <section className="level-choice">
               <h2>{mythic ? `Mythic tier ${newTier}` : 'Becoming mythic'}</h2>
