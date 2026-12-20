@@ -1754,5 +1754,881 @@
     "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
     "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
     "Pathfinder Adventure Path #2: The Skinsaw Murders © 2007, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Isles of the Shackles": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Isles of the Shackles © 2012, Paizo Publishing, LLC; Author: Mike Shel."
+  ],
+  "Pathfinder #96: Shadow of the Storm Tyrant": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #96: Shadow of the Storm Tyrant © 2015, Paizo Publishing, LLC; Author: Tito Leati."
+  ],
+  "Distant Worlds": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Distant Worlds © 2012, Paizo Publishing, LLC; Author: James L. Sutter."
+  ],
+  "Pathfinder #142: Gardens of Gallowspire": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #142: Gardens of Gallowspire © 2019, Paizo Inc.; Author: Crystal Frasier."
+  ],
+  "Tears at Bitter Manor": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Tears at Bitter Manor © 2014, Paizo Publishing, LLC; Author: Steven Helt."
+  ],
+  "The Witchwar Legacy": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "The Witchwar Legacy © 2010, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Pathfinder #60: From Hell's Heart": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #60: From Hell's Heart © 2012, Paizo Publishing, LLC; Author: Jason Nelson."
+  ],
+  "Pathfinder #137: The City Outside of Time": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #137: The City Outside of Time © 2018, Paizo Inc.; Authors: Amanda Hamon, Mikko Kallio, Gregory Hanigan, and John Compton."
+  ],
+  "Pathfinder #138: Rise of New Thassilon": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #138: Rise of New Thassilon © 2019, Paizo Inc.; Author: Greg A. Vaughan."
+  ],
+  "Occult Bestiary": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Occult Bestiary © 2015, Paizo Publishing, LLC; Authors: Josh Colon, John Compton, Paris Crenshaw, Adam Daigle, Eleanor Ferron, James Jacobs, Joe Homes, Mikko Kallio, Mike Kimmel, Ron Lundeen, Kate Marshall, Kalervo Oikarinen, Stephen Radney-MacFarland, and F. Wesley Schneider."
+  ],
+  "Heart of the Jungle": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Heart of the Jungle © 2010, Paizo Publishing, LLC; Authors: Amber Stewart, Tim Hitchcock, and Amber E. Scott."
+  ],
+  "Magnimar, City of Monuments": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Magnimar, City of Monuments © 2012, Paizo Publishing, LLC; Authors: Adam Daigle, and James Jacobs."
+  ],
+  "Pathfinder #57: Tempest Rising": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #57: Tempest Rising © 2012, Paizo Publishing, LLC; Author: Matthew Goodall."
+  ],
+  "Belkzen, Hold of the Orc Hordes": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Belkzen, Hold of the Orc Hordes © 2015, Paizo Publishing, LLC; Authors: Tyler Beck, Jason Garrett, Alex Greenshields, and David Schwartz."
+  ],
+  "Pathfinder #98: Turn of the Torrent": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #98: Turn of the Torrent © 2015, Paizo Publishing, LLC; Author: Mike Shel."
+  ],
+  "Inner Sea Bestiary": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea Bestiary © 2012, Paizo Publishing, LLC; Authors: Jim Groves, James Jacobs, Robert G. McCreary, Erik Mona, Jason Nelson, Patrick Renie, James L. Sutter, Russ Taylor, Greg A. Vaughan, and F. Wesley Schneider."
+  ],
+  "Numeria, Land of Fallen Stars": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Numeria, Land of Fallen Stars © 2014, Paizo Publishing, LLC; Authors: Jim Groves, James Jacobs, and Russ Taylor."
+  ],
+  "Pathfinder #3: The Hook Mountain Massacre": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #3: The Hook Mountain Massacre © 2007, Paizo Publishing, LLC; Author: Nicolas Logue."
+  ],
+  "Pathfinder #44: Trial of the Beast": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #44: Trial of the Beast © 2011, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Pathfinder #27: What Lies in Dust": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #27: What Lies in Dust © 2009, Paizo Publishing, LLC; Author: Michael Kortes."
+  ],
+  "Pathfinder #51: The Hungry Storm": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #51: The Hungry Storm © 2011, Paizo Publishing, LLC; Author: Jason Nelson."
+  ],
+  "Pathfinder #112: The Whisper Out of Time": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #112: The Whisper Out of Time © 2016, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Pathfinder #106: For Queen and Empire": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #106: For Queen and Empire © 2016, Paizo Publishing, LLC; Author: Stephen Radney-MacFarland."
+  ],
+  "Taldor, the First Empire": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Taldor, the First Empire © 2017, Paizo Publishing, LLC; Author: Mark Moreland."
+  ],
+  "Pathfinder #141: Last Watch": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #141: Last Watch © 2019, Paizo Inc.; Author: Larry Wilhelm."
+  ],
+  "Pathfinder #136: Temple of the Peacock Spirit": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #136: Temple of the Peacock Spirit © 2018, Paizo Inc.; Authors: Jason Keeley, John Compton, James Jacobs, Luis Loza, Dan Cascone, and Nathan King."
+  ],
+  "Pathfinder #9: Escape from Old Korvosa": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #9: Escape from Old Korvosa © 2008, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Pathfinder #49: The Brinewall Legacy": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #49: The Brinewall Legacy © 2011, Paizo Publishing, LLC; Author: James Jacobs."
+  ],
+  "Pathfinder #38: Racing to Ruin": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #38: Racing to Ruin © 2010, Paizo Publishing, LLC; Author: Tim Hitchcock."
+  ],
+  "Pathfinder #94: Ice Tomb of the Giant Queen": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #94: Ice Tomb of the Giant Queen © 2015, Paizo Publishing, LLC; Author: Jim Groves."
+  ],
+  "Fey Revisited": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Fey Revisited © 2013, Paizo Publishing, LLC; Authors: Savannah Broadway, Amanda Hamon, Tim Hitchcock, Levi Miles, Ray Vallese, and Jerome Virnich."
+  ],
+  "Pathfinder #23: The Impossible Eye": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #23: The Impossible Eye © 2009, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Pathfinder #129: The Twilight Child": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #129: The Twilight Child © 2018, Paizo Inc.; Author: Ron Lundeen."
+  ],
+  "Pathfinder #122: Into the Shattered Continent": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #122: Into the Shattered Continent © 2017, Paizo Publishing, LLC; Author: Robert Brookes."
+  ],
+  "Feast of Ravenmoor": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Feast of Ravenmoor © 2011, Paizo Publishing, LLC; Author: Brandon Hodge."
+  ],
+  "Pathfinder #33: The Varnhold Vanishing": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #33: The Varnhold Vanishing © 2010, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Blood of Dragonscar": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Blood of Dragonscar © 2009, Paizo Publishing, LLC; Author: Keith Baker."
+  ],
+  "Pathfinder #121: The Lost Outpost": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #121: The Lost Outpost © 2017, Paizo Publishing, LLC; Author: Jim Groves."
+  ],
+  "Pathfinder #37: Souls for Smuggler's Shiv": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #37: Souls for Smuggler's Shiv © 2010, Paizo Publishing, LLC; Author: James Jacobs."
+  ],
+  "Pathfinder #59: The Price of Infamy": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #59: The Price of Infamy © 2012, Paizo Publishing, LLC; Author: Tim Hitchcock."
+  ],
+  "Pathfinder #34: Blood for Blood": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #34: Blood for Blood © 2010, Paizo Publishing, LLC; Author: Neil Spicer."
+  ],
+  "Pathfinder #10: A History of Ashes": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #10: A History of Ashes © 2008, Paizo Publishing, LLC; Author: Michael Kortes."
+  ],
+  "The Emerald Spire Superdungeon": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: The Emerald Spire Superdungeon © 2014, Paizo Publishing, LLC; Authors: Keith Baker, Richard Baker, Wolfgang Baur, Jason Bulmahn, Ed Greenwood, Tim Hitchcock, James Jacobs, Nicolas Logue, Frank Mentzer, Erik Mona, Chris Pramas, Sean K Reynolds, F. Wesley Schneider, Michael A. Stackpole, Lisa Stevens, and James L. Sutter."
+  ],
+  "Pathfinder #92: The Hill Giant's Pledge": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #92: The Hill Giant's Pledge © 2015, Paizo Publishing, LLC; Author: Larry Wilhelm."
+  ],
+  "Gallows of Madness": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Gallows of Madness © 2016, Paizo Publishing, LLC; Authors: Mikko Kallio, Mike Kimmel, and Benjamin Bruck."
+  ],
+  "Bestiary 4": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Bestiary 4 © 2013, Paizo Publishing, LLC; Authors: Dennis Baker, Jesse Benner, Savannah Broadway, Ross Byers, Adam Daigle, Tim Hitchcock, Tracy Hurley, James Jacobs, Matt James, Robert G. McCreary, Jason Nelson, Tom Phillips, Stephen Radney-MacFarland, Sean K Reynolds, F. Wesley Schneider, Tork Shaw, and Russ Taylor."
+  ],
+  "Pathfinder #31: Stolen Land": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #31: Stolen Land © 2010, Paizo Publishing, LLC; Author: Tim Hitchcock."
+  ],
+  "Pathfinder #20: House of the Beast": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #20: House of the Beast © 2009, Paizo Publishing, LLC; Author: Tim Hitchcock."
+  ],
+  "Pathfinder #118: Siege of Stone": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #118: Siege of Stone © 2017, Paizo Publishing, LLC; Author: Thurston Hillman."
+  ],
+  "Pathfinder #103: The Hellfire Compact": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #103: The Hellfire Compact © 2016, Paizo Publishing, LLC; Author: F. Wesley Schneider."
+  ],
+  "Heaven Unleashed": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Heaven Unleashed © 2016, Paizo Publishing, LLC; Authors: Judy Bauer, Crystal Frasier, Jim Groves, Amanda Hamon, Jenny Jarzabski, Jason Keeley, Luis Loza, Ron Lundeen, and Jessica Price."
+  ],
+  "The Demon Within": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "The Demon Within © 2008, Paizo Publishing, LLC; Authors: Stephen S. Greer, and Tim Hitchcock."
+  ],
+  "Daughters of Fury": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Daughters of Fury © 2015, Paizo Publishing, LLC; Author: Victoria Jaczko."
+  ],
+  "Pathfinder #43: Haunting of Harrowstone": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #43: Haunting of Harrowstone © 2011, Paizo Publishing, LLC; Author: Michael Kortes."
+  ],
+  "Pathfinder #53: Tide of Honor": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #53: Tide of Honor © 2012, Paizo Publishing, LLC; Author: Tito Leati."
+  ],
+  "Pathfinder #63: The Asylum Stone": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #63: The Asylum Stone © 2012, Paizo Publishing, LLC; Author: James L. Sutter."
+  ],
+  "Pathfinder #125: Tower of the Drowned Dead": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #125: Tower of the Drowned Dead © 2017, Paizo Publishing, LLC; Author: Ron Lundeen."
+  ],
+  "Down the Blighted Path": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Down the Blighted Path © 2016, Paizo Publishing, LLC; Author: Monica Marlowe."
+  ],
+  "Pathfinder #6: Spires of Xin-Shalast": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #6: Spires of Xin-Shalast © 2008, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Tower of the Last Baron": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Tower of the Last Baron © 2008, Paizo Publishing, LLC; Author: Stephen S. Greer."
+  ],
+  "Hangman's Noose": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Hangman's Noose © 2008, Paizo Publishing, LLC; Author: Nicolas Logue."
+  ],
+  "Pathfinder #133: Secrets of Roderic's Cove": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #133: Secrets of Roderic's Cove © 2018, Paizo Inc.; Authors: Adam Daigle, James Jacobs, Mikko Kallio, Luis Loza, Jacob W. Michaels, and Conor J. Owens."
+  ],
+  "No Response from Deepmar": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: No Response from Deepmar © 2012, Paizo Publishing, LLC; Author: Stephen S. Greer."
+  ],
+  "Pathfinder #13: Shadow in the Sky": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #13: Shadow in the Sky © 2008, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Cradle of Night": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Cradle of Night © 2018, Paizo Inc.; Authors: James Jacobs, F. Wesley Schneider, Neil Spicer, and Greg A. Vaughan."
+  ],
+  "Carnival of Tears": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Carnival of Tears © 2007, Paizo Publishing, LLC; Authors: Tim Hitchcock, and Nicolas Logue."
+  ],
+  "Pathfinder #46: Wake of the Watcher": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #46: Wake of the Watcher © 2011, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Pathfinder #58: Island of Empty Eyes": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #58: Island of Empty Eyes © 2012, Paizo Publishing, LLC; Author: Neil Spicer."
+  ],
+  "Misfit Monsters Redeemed": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Misfit Monsters Redeemed © 2010, Paizo Publishing, LLC; Authors: Colin McComb, Robert G. McCreary, and James L. Sutter."
+  ],
+  "The Worldwound": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: The Worldwound © 2013, Paizo Publishing, LLC; Authors: James Jacobs, Jonathan H. Keith, Jason Nelson, Amber Stewart, and Tanith Tyrr."
+  ],
+  "Seers of the Drowned City": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Seers of the Drowned City © 2016, Paizo Publishing, LLC; Author: Nicholas Wasko."
+  ],
+  "Mythical Monsters Revisited": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Mythical Monsters Revisited © 2012, Paizo Publishing, LLC; Authors: Jonathan H. Keith, Jason Nelson, and Anthony Pryor."
+  ],
+  "Pathfinder #52: Forest of Spirits": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #52: Forest of Spirits © 2011, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Pathfinder #100: A Song of Silver": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #100: A Song of Silver © 2015, Paizo Publishing, LLC; Author: James Jacobs."
+  ],
+  "The House on Hook Street": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: The House on Hook Street © 2015, Paizo Publishing, LLC; Author: Brandon Hodge."
+  ],
+  "Pathfinder #109: In Search of Sanity": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #109: In Search of Sanity © 2016, Paizo Publishing, LLC; Author: F. Wesley Schneider."
+  ],
+  "Pathfinder #75: Demon's Heresy": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #75: Demon's Heresy © 2013, Paizo Publishing, LLC; Author: Jim Groves."
+  ],
+  "Pathfinder #36: Sound of a Thousand Screams": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #36: Sound of a Thousand Screams © 2010, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Ire of the Storm": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Ire of the Storm © 2016, Paizo Publishing, LLC; Author: Thurston Hillman."
+  ],
+  "Pathfinder #83: The Slave Trenches of Hakotep": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #83: The Slave Trenches of Hakotep © 2014, Paizo Publishing, LLC; Author: Michael Kortes."
+  ],
+  "Pathfinder #21: The Jackal's Price": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #21: The Jackal's Price © 2009, Paizo Publishing, LLC; Author: Darrin Drader."
+  ],
+  "Pathfinder #127: Crownfall": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #127: Crownfall © 2018, Paizo Inc.; Author: Thurston Hillman."
+  ],
+  "River into Darkness": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "River into Darkness © 2008, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Pathfinder #126: Beyond the Veiled Past": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #126: Beyond the Veiled Past © 2018, Paizo Inc.; Authors: Thurston Hillman, Robert Brookes, Eleanor Ferron, Crystal Malarsky, and Scott Sharplin."
+  ],
+  "Crown of the Kobold King": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Crown of the Kobold King © 2007, Paizo Publishing, LLC; Author: Nicolas Logue."
+  ],
+  "Pathfinder #111: Dreams of the Yellow King": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #111: Dreams of the Yellow King © 2016, Paizo Publishing, LLC; Author: Ron Lundeen."
+  ],
+  "Pathfinder #48: Shadows of Gallowspire": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #48: Shadows of Gallowspire © 2011, Paizo Publishing, LLC; Author: Brandon Hodge."
+  ],
+  "Pathfinder #128: Songbird, Scion, Saboteur": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #128: Songbird, Scion, Saboteur © 2018, Paizo Inc.; Authors: Crystal Frasier, and Richard Pett."
+  ],
+  "Pathfinder #97: In Hell's Bright Shadow": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #97: In Hell's Bright Shadow © 2015, Paizo Publishing, LLC; Author: Crystal Frasier."
+  ],
+  "Pathfinder #50: Night of Frozen Shadows": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #50: Night of Frozen Shadows © 2011, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Academy of Secrets": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Academy of Secrets © 2011, Paizo Publishing, LLC; Author: Brian Cortijo."
+  ],
+  "The Pact Stone Pyramid": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "The Pact Stone Pyramid © 2008, Paizo Publishing, LLC; Author: Michael Kortes."
+  ],
+  "Pathfinder #108: Hell Comes to Westcrown": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #108: Hell Comes to Westcrown © 2016, Paizo Publishing, LLC; Author: Ron Lundeen."
+  ],
+  "City of Golden Death": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "City of Golden Death © 2010, Paizo Publishing, LLC; Author: Joshua J. Frost."
+  ],
+  "Seven Swords of Sin": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Seven Swords of Sin © 2007, Paizo Publishing, LLC; Author: James L. Sutter."
+  ],
+  "Pathfinder #79: The Half-Dead City": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #79: The Half-Dead City © 2014, Paizo Publishing, LLC; Author: Jim Groves."
+  ],
+  "Pathfinder #73: The Worldwound Incursion": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #73: The Worldwound Incursion © 2013, Paizo Publishing, LLC; Author: Amber E. Scott."
+  ],
+  "Nidal, Land of Shadows": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Nidal, Land of Shadows © 2018, Paizo Inc.; Author: Liane Merciel."
+  ],
+  "Flight of the Red Raven": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Flight of the Red Raven © 2008, Paizo Publishing, LLC; Author: David Schwartz."
+  ],
+  "Pathfinder #47: Ashes at Dawn": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #47: Ashes at Dawn © 2011, Paizo Publishing, LLC; Author: Neil Spicer."
+  ],
+  "Pathfinder #40: Vaults of Madness": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #40: Vaults of Madness © 2010, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Plunder & Peril": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Plunder & Peril © 2014, Paizo Publishing, LLC; Authors: Matthew Goodall, Alex Greenshields, Steven Helt, and Ben McFarland."
+  ],
+  "Pathfinder #41: The Thousand Fangs Below": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #41: The Thousand Fangs Below © 2011, Paizo Publishing, LLC; Author: Graeme Davis."
+  ],
+  "Pathfinder #120: Vault of the Onyx Citadel": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #120: Vault of the Onyx Citadel © 2017, Paizo Publishing, LLC; Author: Larry Wilhelm."
+  ],
+  "Pathfinder #87: The Choking Tower": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #87: The Choking Tower © 2014, Paizo Publishing, LLC; Author: Ron Lundeen."
+  ],
+  "Pathfinder #76: The Midnight Isles": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #76: The Midnight Isles © 2013, Paizo Publishing, LLC; Authors: James Jacobs, and Greg A. Vaughan."
+  ],
+  "Pathfinder #66: The Dead Heart of Xin": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #66: The Dead Heart of Xin © 2013, Paizo Publishing, LLC; Author: Brandon Hodge."
+  ],
+  "Masks of the Living God": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Masks of the Living God © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn."
+  ],
+  "Pathfinder #17: A Memory of Darkness": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #17: A Memory of Darkness © 2009, Paizo Publishing, LLC; Author: JD Wiker."
+  ],
+  "Pathfinder #99: Dance of the Damned": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #99: Dance of the Damned © 2015, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "The Harrowing": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "The Harrowing © 2011, Paizo Publishing, LLC; Author: Crystal Frasier."
+  ],
+  "Entombed with the Pharaohs": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Entombed with the Pharaohs © 2007, Paizo Publishing, LLC; Author: Michael Kortes."
+  ],
+  "Murder's Mark": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Murder's Mark © 2012, Paizo Publishing, LLC; Author: Jim Groves."
+  ],
+  "Pathfinder #32: Rivers Run Red": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #32: Rivers Run Red © 2010, Paizo Publishing, LLC; Author: Robert G. McCreary."
+  ],
+  "The Godsmouth Heresy": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "The Godsmouth Heresy © 2010, Paizo Publishing, LLC; Author: Robert G. McCreary."
+  ],
+  "Pathfinder #101: The Kintargo Contract": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #101: The Kintargo Contract © 2016, Paizo Publishing, LLC; Author: Jim Groves."
+  ],
+  "Gallery of Evil": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Gallery of Evil © 2007, Paizo Publishing, LLC; Author: Stephen S. Greer."
+  ],
+  "The Ruby Phoenix Tournament": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: The Ruby Phoenix Tournament © 2012, Paizo Publishing, LLC; Author: Tim Hitchcock."
+  ],
+  "Pathfinder #4: Fortress of the Stone Giants": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #4: Fortress of the Stone Giants © 2007, Paizo Publishing, LLC; Author: Wolfgang Baur."
+  ],
+  "Lost Cities of Golarion": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Lost Cities of Golarion © 2011, Paizo Publishing, LLC; Authors: Tim Hitchcock, Michael Kortes, and Jason Nelson."
+  ],
+  "Pathfinder #11: Skeletons of Scarwall": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #11: Skeletons of Scarwall © 2008, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Darklands Revisited": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Darklands Revisited © 2016, Paizo Publishing, LLC; Author: Thurston Hillman."
+  ],
+  "Pathfinder #70: The Frozen Stars": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #70: The Frozen Stars © 2013, Paizo Publishing, LLC; Author: Matthew Goodall."
+  ],
+  "Pathfinder #54: The Empty Throne": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #54: The Empty Throne © 2012, Paizo Publishing, LLC; Author: Neil Spicer."
+  ],
+  "Into the Haunted Forest": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Into the Haunted Forest © 2007, Paizo Publishing, LLC; Author: Greg A. Vaughan."
+  ],
+  "Inner Sea NPC Codex": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea NPC Codex © 2013, Paizo Publishing, LLC; Authors: John Compton, Paris Crenshaw, Adam Daigle, Josh Foster, Robert G. McCreary, Mark Moreland, and Russ Taylor."
+  ],
+  "NPC Codex": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: NPC Codex © 2012, Paizo Publishing, LLC; Author: Jason Bulmahn."
+  ],
+  "Castles of the Inner Sea": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Castles of the Inner Sea © 2013, Paizo Publishing, LLC; Authors: Tim Hitchcock, and Alyssa Faden."
+  ],
+  "Pathfinder #1: Burnt Offerings": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #1: Burnt Offerings © 2007, Paizo Publishing, LLC; Author: James Jacobs."
+  ],
+  "Doom Comes to Dustpawn": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Doom Comes to Dustpawn © 2013, Paizo Publishing, LLC; Author: Mike Welham."
+  ],
+  "Treasure of Chimera Cove": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Treasure of Chimera Cove © 2008, Paizo Publishing, LLC; Author: Anson Caralya."
+  ],
+  "Ultimate Equipment": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Ultimate Equipment © 2012, Paizo Publishing, LLC; Authors: Jason Bulmahn, Stephen Radney-MacFarland, and Sean K Reynolds."
+  ],
+  "The Moonscar": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: The Moonscar © 2012, Paizo Publishing, LLC; Author: Richard Pett."
+  ],
+  "Pathfinder RPG Bestiary": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game Bestiary © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams."
+  ],
+  "Bestiary 2": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game Bestiary 2 © 2010, Paizo Publishing, LLC; Authors: Wolfgang Baur, Jason Bulmahn, Adam Daigle, Graeme Davis, Crystal Frasier, Joshua J. Frost, Tim Hitchcock, Brandon Hodge, James Jacobs, Steve Kenson, Hal MacLean, Martin Mason, Rob McCreary, Erik Mona, Jason Nelson, Patrick Renie, Sean K Reynolds, F. Wesley Schneider, Owen K.C. Stephens, James L. Sutter, Russ Taylor, and Greg A. Vaughan, based on material by Jonathan Tweet, Monte Cook, and Skip Williams."
+  ],
+  "Bestiary 3": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game Bestiary 3 © 2011, Paizo Publishing, LLC; Authors: Jesse Benner, Jason Bulmahn, Adam Daigle, James Jacobs, Michael Kenway, Rob McCreary, Patrick Renie, Chris Sims, F. Wesley Schneider, James L. Sutter, and Russ Taylor, based on material by Jonathan Tweet, Monte Cook, and Skip Williams."
+  ],
+  "GameMastery Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game GameMastery Guide © 2010, Paizo Publishing, LLC; Authors: Cam Banks, Wolfgang Baur, Jason Bulmahn, Jim Butler, Eric Cagle, Graeme Davis, Adam Daigle, Joshua J. Frost, James Jacobs, Kenneth Hite, Steven Kenson, Robin Laws, Tito Leati, Rob McCreary, Hal Maclean, Colin McComb, Jason Nelson, David Noonan, Richard Pett, Rich Redman, Sean K Reynolds, F. Wesley Schneider, Amber Scott, Doug Seacat, Mike Selinker, Lisa Stevens, James L. Sutter, Russ Taylor, Penny Williams, Skip Williams, and Teeuwynn Woodruff."
+  ],
+  "Feast of Dust": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Feast of Dust © 2015, Paizo Inc.; Author: Nicolas Logue."
+  ],
+  "Cheliax, the Infernal Empire": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Cheliax, the Infernal Empire © 2015, Paizo Inc.; Authors: Amanda Hamon, Ron Lundeen, and Mark Moreland."
+  ],
+  "Fangwood Keep": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Fangwood Keep © 2013, Paizo Publishing, LLC; Author: Alex Greenshields."
+  ],
+  "Irrisen - Land of Eternal Winter": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Irrisen, Land of Eternal Winter © 2013, Paizo Publishing, LLC; Author: Mike Shel."
+  ],
+  "Book of the Damned - Volume 1: Princes of Darkness": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Chronicles: Book of the Damned, Volume 1: Princes of Darkness © 2009, Paizo Publishing, LLC; Author: F. Wesley Schneider."
+  ],
+  "Tomb of the Iron Medusa": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Module: Tomb of the Iron Medusa © 2011, Paizo Publishing, LLC; Author: Mike Shel."
+  ],
+  "Pathfinder #71: Rasputin must Die!": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path #71: Rasputin Must Die! © 2013, Paizo Publishing, LLC; Author: Brandon Hodge."
+  ],
+  "Pathfinder: Worldscape #2": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder: Worldscape #2 © 2016, Dynamite Entertainment and Paizo Inc."
+  ],
+  "Paizo Blog: The Gauntlet Will Be Ours!": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Paizo Blog: The Gauntlet Will Be Ours! © Paizo Inc."
   ]
 }
