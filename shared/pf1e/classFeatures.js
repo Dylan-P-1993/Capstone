@@ -101,9 +101,57 @@ const CORE_CLASSES = {
   wizard: () => ({}),
 };
 
-/** The class-feature effects for one class, or null if it isn't one of the Core Rulebook classes. */
-export function classFeatures(classId, levels) {
+// What each class feature puts on the sheet, so an archetype that replaces it can take it away:
+// field names to clear, and the start of the notes it adds.
+const PARTS = {
+  barbarian: {
+    'fast movement': ['fastMovement'], 'uncanny dodge': ['uncannyDodge'], rage: [/^Rage/], 'trap sense': [/^Trap sense/],
+    'damage reduction': [/^Damage reduction/],
+  },
+  bard: {
+    'bardic knowledge': ['knowledgeBonus', 'knowledgeUntrained'], 'jack of all trades': ['allUntrained', 'allClassSkills'],
+    'jack-of-all-trades': ['allUntrained', 'allClassSkills'], 'inspire courage': [/^Inspire courage/], 'well-versed': [/^Well-versed/],
+  },
+  cleric: { 'channel energy': [/^Channel energy/] },
+  druid: { 'nature sense': ['skills'], "resist nature's lure": [/^Resist nature/], 'venom immunity': [/^Venom immunity/] },
+  fighter: { bravery: [/^Bravery/] },
+  monk: {
+    'ac bonus': ['monkAc'], 'fast movement': ['monkSpeed'], 'maneuver training': ['maneuverTraining'], 'unarmed strike': ['unarmed'],
+    'flurry of blows': [/^Flurry/], 'still mind': [/^Still mind/], 'high jump': [/^High jump/], 'purity of body': [/^Purity of body/],
+    'diamond body': [/^Diamond body/], 'diamond soul': [/^Spell resistance/],
+  },
+  paladin: {
+    'divine grace': ['divineGrace'], 'smite evil': [/^Smite evil/], 'lay on hands': [/^Lay on hands/], 'aura of courage': [/^Aura of courage/],
+    'divine health': [/^Divine health/], 'aura of resolve': [/^Aura of resolve/],
+  },
+  ranger: { 'favored enemy': [/^Favored enemy/], track: [/^Track/], 'favored terrain': [/^Favored terrain/] },
+  rogue: { trapfinding: ['skills', /^Trapfinding/], 'uncanny dodge': ['uncannyDodge'], 'sneak attack': [/^Sneak attack/], 'trap sense': [/^Trap sense/] },
+};
+// Features that come in ranks, like armor training 1 to 4: [field, first level, levels between ranks, most ranks].
+const RANKED = { fighter: { 'armor training': ['armorTraining', 3, 4, 4], 'weapon training': ['weaponTraining', 5, 4, 4] } };
+
+/**
+ * The class-feature effects for one class, or null if it isn't one of the Core Rulebook classes.
+ * replaced is the features an archetype takes away, as { base, rank } (see archetypes.js).
+ */
+export function classFeatures(classId, levels, replaced = []) {
   const m = /:crb:classes\/([a-z]+)$/.exec(String(classId));
   const fn = m && CORE_CLASSES[m[1]];
-  return fn ? { name: m[1], ...fn(levels) } : null;
+  if (!fn) return null;
+  const out = { name: m[1], ...fn(levels) };
+  for (const r of replaced) {
+    for (const part of PARTS[m[1]]?.[r.base] || []) {
+      if (part instanceof RegExp) out.notes = (out.notes || []).filter(([, text]) => !part.test(text));
+      else if (part === 'monkAc') out.monkAc = null;
+      else delete out[part];
+    }
+  }
+  // A ranked feature loses only the ranks replaced, so an archetype that swaps armor training 1 keeps 2, 3 and 4.
+  for (const [base, [field, start, step, most]] of Object.entries(RANKED[m[1]] || {})) {
+    const reached = Math.min(most, every(levels, start, step));
+    const gone = replaced.filter((r) => r.base === base);
+    if (!gone.length) continue;
+    out[field] = gone.some((r) => r.rank == null) ? 0 : Math.max(0, reached - gone.filter((r) => r.rank <= reached).length);
+  }
+  return out;
 }

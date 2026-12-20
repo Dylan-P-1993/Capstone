@@ -2,6 +2,7 @@
 // so both the server and the browser can run it.
 import { RACES, SIZE, applyRace } from './races.js';
 import { raceWithOptions } from './racialTraits.js';
+import { pickedArchetypes, replacedBy } from './archetypes.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
 import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
@@ -91,14 +92,15 @@ function trackTotals(classes) {
 }
 
 /** Adds up every class's features (see classFeatures.js). */
-function allClassFeatures(classes) {
+/** Every class's features added up. choices.archetypes says which archetypes each class took (see archetypes.js). */
+function allClassFeatures(classes, choices = {}) {
   const f = {
     skills: {}, knowledgeBonus: 0, knowledgeUntrained: false, allUntrained: false, allClassSkills: false,
     fastMovement: 0, monkSpeed: 0, monkAc: null, monkLevels: 0, armorTraining: 0, weaponTraining: 0,
     uncannyDodge: false, divineGrace: false, maneuverTraining: false, unarmed: null, notes: [],
   };
   for (const c of classes) {
-    const e = classFeatures(c.id, c.levels);
+    const e = classFeatures(c.id, c.levels, replacedBy(pickedArchetypes(c, choices)));
     if (!e) continue;
     for (const [name, n] of Object.entries(e.skills || {})) f.skills[name] = (f.skills[name] || 0) + n;
     f.knowledgeBonus += e.knowledgeBonus || 0;
@@ -209,7 +211,7 @@ export function computeCharacter(c) {
   const level = best('levels');
   const bab = best('bab');
   const perLevel = (key) => Array.from({ length: level }, (_, i) => Math.max(...tracks.map((t) => t[key][i] ?? 0)));
-  const features = allClassFeatures(classes);
+  const features = allClassFeatures(classes, choices);
 
   // Conditions. Uncanny dodge keeps Dex to AC when flat-footed.
   const conditions = c.conditions || [];

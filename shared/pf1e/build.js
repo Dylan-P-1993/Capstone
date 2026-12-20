@@ -5,6 +5,7 @@ import { RACES } from './races.js';
 import { raceOptionProblems, raceWithOptions } from './racialTraits.js';
 import { isMaterialFor } from './materials.js';
 import { READY, SLOT_KINDS, spotsFor } from './slots.js';
+import { archetypeProblems } from './archetypes.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
@@ -160,6 +161,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
   }
   if (new Set(raceSkills).size !== raceSkills.length) problems.push('Pick different skills.');
   if (choices.raceSkillFocus != null && (!race?.skillFocusChoice || !isKnownSkill(choices.raceSkillFocus))) problems.push('That racial Skill Focus choice isn’t valid.');
+  // Archetypes: { classId: [archetype ids] }, checked against each class's list (see archetypes.js).
+  problems.push(...archetypeProblems(classes.map((c) => ({ ...classesById[c?.id], id: c?.id })).filter((c) => c.name), choices));
   const groups = Array.isArray(choices.weaponTraining) ? choices.weaponTraining : [];
   if (groups.some((g) => !(g in WEAPON_GROUP_NAMES)) || new Set(groups).size !== groups.length) problems.push('Weapon training groups must be different known groups.');
 
@@ -187,6 +190,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
       raceSkills,
       raceSkillFocus: race.skillFocusChoice ? choices.raceSkillFocus || null : null,
       altTraits: Array.isArray(choices.altTraits) ? choices.altTraits : [],
+      // Only archetypes for classes the character has.
+      archetypes: Object.fromEntries(Object.entries(choices.archetypes || {}).filter(([id, list]) => classes.some((c) => c.id === id) && list?.length)),
       heritage: choices.heritage || null,
       racialBonus2: race.secondBonus ? choices.racialBonus2 : null,
       weaponTraining: groups,

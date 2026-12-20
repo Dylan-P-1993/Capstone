@@ -1,7 +1,8 @@
 // Loads a character from the database and works out their sheet.
 import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
-import { racesById, borrowedTables, withSpellTable } from './characterBuild.js';
+import { racesById, borrowedTables, withSpellTable, loadClasses } from './characterBuild.js';
+import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
 
@@ -43,6 +44,7 @@ export async function loadCharacter(db, id) {
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft" FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
   ]);
   const tables = await borrowedTables(db);
+  const archetypesOf = Object.fromEntries((await loadClasses(db)).map((k) => [k.id, k.archetypes]));
 
   const input = {
     raceId: ch.race_id,
@@ -53,6 +55,7 @@ export async function loadCharacter(db, id) {
     choices: ch.choices,
     classes: classes.rows.map((c) => ({
       ...withSpellTable(classFromEntry({ id: c.class_id, name: c.name, data: c.data }), tables),
+      archetypes: archetypesOf[c.class_id] || [],
       levels: c.levels,
       track: c.track,
     })),
@@ -104,11 +107,13 @@ export async function loadCharacter(db, id) {
     feats: feats.rows,
     items: input.items,
     unidentified: items.rows.filter((i) => !i.identified).map(itemFromRow),
-    // What each class has given so far, from its class table, like Bonus feat at 1st and Bravery +1 at 2nd.
-    classFeatures: classes.rows.map((c) => ({
-      classId: c.class_id, className: c.name,
-      features: (c.data?.progression?.features || []).filter((f) => f.level <= c.levels),
-    })),
+    // What each class has given so far, from its class table, like Bonus feat at 1st and Bravery +1 at 2nd,
+    // with any archetype's features in place of the ones they replace.
+    classFeatures: input.classes.map((c) => {
+      const picked = pickedArchetypes(c, ch.choices || {});
+      const table = classes.rows.find((r) => r.class_id === c.id)?.data?.progression?.features || [];
+      return { classId: c.id, className: c.name, archetypes: picked.map((a) => ({ id: a.id, name: a.name })), features: featuresWithArchetypes(table, c.levels, picked) };
+    }),
     skills: input.skills,
     abilities: input.abilities,
     activeConditions: conds.rows,
