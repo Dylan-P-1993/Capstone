@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { archetypeProblems, covers, featureKey, featuresWithArchetypes } from '../../shared/pf1e/archetypes.js';
-import { replacesOf } from '../src/lib/archetypes.js';
+import { archetypesByClass, classSlug, forgetArchetypes, replacesOf } from '../src/lib/archetypes.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 import { classFeatures } from '../../shared/pf1e/classFeatures.js';
 
@@ -28,6 +28,8 @@ test('reading what a feature replaces', () => {
   assert.deepEqual(replacesOf('This ability replaces armor training 1, 2, 3, and 4.'), ['armor training 1', 'armor training 2', 'armor training 3', 'armor training 4']);
   assert.deepEqual(replacesOf('This ability replaces the trapfinding and trap sense class features.'), ['trapfinding', 'trap sense']);
   assert.deepEqual(replacesOf('This replaces bravery.'), ['bravery']);
+  assert.deepEqual(replacesOf('This ability replaces a samurai’s mount.'), ['mount']);
+  assert.deepEqual(replacesOf('This ability alters weapon expertise and replaces mounted archer.'), ['mounted archer']);
 });
 
 test('two archetypes that replace the same feature can’t be combined', () => {
@@ -61,4 +63,28 @@ test('the sheet uses the archetypes the character took', () => {
   const plain = sheet({});
   const th = sheet({ archetypes: { [fighter.id]: ['th'] } });
   assert.equal(th.ac.total, plain.ac.total - 2, 'armor training 1 and 2 gone: max Dex back to 2');
+});
+
+test('archetypes are found for the right class, once each', async () => {
+  forgetArchetypes();
+  const row = (id, name, body, kind = 'archetype') => ({ id, kind, name, source_book: 'Book', body_html: body });
+  const rows = [
+    // Ultimate Combat files fighter archetypes under "class-archetypes/fighter/fighter-archetypes".
+    row('pf1e:uc:rules/class-archetypes/fighter/fighter-archetypes/armor-master', 'Armor Master', '<p>Intro</p><h4>Deflective Shield (Ex)</h4><p>At 3rd level... This replaces armor training 1.</p>'),
+    row('pf1e:extra:archetypes/samurai/sword-saint', 'Sword Saint', '<p>Intro</p><h4>Iaijutsu Strike (Ex)</h4><p>This ability replaces a samurai’s mount.</p>'),
+    // The same archetype twice: the copy with features wins.
+    row('pf1e:ui:archetypes/rogue/consigliere', 'Consigliere', '<p>Intro only</p>'),
+    row('pf1e:extra:archetypes/rogue/consigliere', 'Consigliere', '<p>Intro</p><h4>Liaison (Ex)</h4><p>This replaces trapfinding.</p>'),
+  ];
+  const db = { query: async () => ({ rows }) };
+  const classes = ['pf1e:crb:classes/fighter', 'pf1e:uc:classes/samurai', 'pf1e:crb:classes/rogue', 'pf1e:pu:classes/rogue-unchained'].map((id) => ({ id }));
+  const by = await archetypesByClass(db, classes);
+  assert.equal(classSlug('pf1e:uc:rules/class-archetypes/fighter/fighter-archetypes/armor-master'), 'fighter');
+  assert.deepEqual(by['pf1e:crb:classes/fighter'].map((a) => a.name), ['Armor Master']);
+  assert.deepEqual(by['pf1e:uc:classes/samurai'][0].features, [{ name: 'Iaijutsu Strike', level: null, replaces: ['mount'] }]);
+  assert.equal(by['pf1e:crb:classes/rogue'].length, 1);
+  assert.equal(by['pf1e:crb:classes/rogue'][0].id, 'pf1e:extra:archetypes/rogue/consigliere');
+  // Unchained rogues use the rogue's archetypes.
+  assert.equal(by['pf1e:pu:classes/rogue-unchained'].length, 1);
+  forgetArchetypes();
 });

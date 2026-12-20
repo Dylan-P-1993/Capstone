@@ -48,8 +48,8 @@ export default function ArchetypePicker({ cls, build, update }) {
                   {a.summary && <p className="small">{a.summary}</p>}
                   {a.features.length > 0 ? (
                     <ul className="archetype-features small">
-                      {a.features.map((f) => (
-                        <li key={f.name}>
+                      {a.features.map((f, i) => (
+                        <li key={`${i}-${f.name}`}>
                           <strong>{f.name}</strong>{f.level ? ` (${ordinal(f.level)})` : ''}
                           {f.replaces.length > 0 && <span className="muted"> · replaces {f.replaces.join(', ')}</span>}
                         </li>

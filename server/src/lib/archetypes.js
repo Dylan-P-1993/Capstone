@@ -23,7 +23,8 @@ export function replacesOf(text) {
     const words = m[1].replace(/\b(the|class features?|abilit(?:y|ies)|feature)\b/gi, ' ').replace(/\s+/g, ' ').trim();
     let base = '';
     for (const part of words.split(/,\s*(?:and\s+)?|\s+and\s+/)) {
-      let p = part.trim().toLowerCase().replace(/^the /, '').replace(/[’‘]/g, "'");
+      // "a samurai's mount" -> "mount".
+      let p = part.trim().toLowerCase().replace(/[’‘]/g, "'").replace(/^(the|an?)\s+/, '').replace(/^[a-z]+'s\s+/, '');
       // "armor training 1, 2 and 3": the numbers after the first belong to the same feature.
       if (/^\d+$/.test(p) && base) p = `${base} ${p}`;
       const ranked = /^(.*?)\s+\d+$/.exec(p);
@@ -35,11 +36,22 @@ export function replacesOf(text) {
 }
 
 /** The class an archetype belongs to, from where it sits in the rules library, as a slug like "fighter". */
-function classSlug(id) {
-  return /\/([a-z-]+)-archetypes\//.exec(id)?.[1] || /:archetypes\/([a-z-]+)\//.exec(id)?.[1] || null;
+// Ultimate Combat's ids read "class-archetypes/fighter/fighter-archetypes/...", so the last match is the class.
+export function classSlug(id) {
+  return [...id.matchAll(/\/([a-z-]+)-archetypes\//g)].pop()?.[1] || /:archetypes\/([a-z-]+)\//.exec(id)?.[1] || null;
 }
 
+// Archetypes filed under the wrong class in the rules library.
+const MOVED = { 'pf1e:uc:rules/class-archetypes/paladin/paladin-archetypes/knight-of-the-sepulcher': 'antipaladin' };
+// Unchained classes with no archetypes of their own take the original class's (Pathfinder Unchained allows most).
+const SHARES = { 'barbarian-unchained': 'barbarian', 'rogue-unchained': 'rogue' };
+
 let cache = null;
+
+/** Drops the saved archetypes, after new ones are loaded. */
+export function forgetArchetypes() {
+  cache = null;
+}
 
 /** Every archetype, grouped by class id: { classId: [{ id, name, book, summary, features: [{ name, level, replaces, id? }] }] }. */
 export async function archetypesByClass(db, classes) {
@@ -50,7 +62,7 @@ export async function archetypesByClass(db, classes) {
   const classBySlug = Object.fromEntries(classes.map((c) => [c.id.split('/').pop(), c.id]));
   const out = {};
   for (const a of rows.filter((r) => r.kind === 'archetype' && !/archetypes\/(companion|familiar)\//.test(r.id))) {
-    const classId = classBySlug[classSlug(a.id)];
+    const classId = classBySlug[MOVED[a.id] || classSlug(a.id)];
     if (!classId) continue;
     // Features linked from the archetype, its own child entries, or headings in its text.
     const linked = [...a.body_html.matchAll(/data-entry-id="([^"]+)"/g)].map((m) => byId.get(m[1])).filter(Boolean);
@@ -72,7 +84,18 @@ export async function archetypesByClass(db, classes) {
       })),
     });
   }
-  for (const list of Object.values(out)) list.sort((x, y) => x.name.localeCompare(y.name));
+  for (const [classId, list] of Object.entries(out)) {
+    // The same archetype can be in two books' data: keep the copy with the most features.
+    const best = new Map();
+    for (const a of list) {
+      const key = a.name.toLowerCase();
+      if (!best.has(key) || a.features.length > best.get(key).features.length) best.set(key, a);
+    }
+    out[classId] = [...best.values()].sort((x, y) => x.name.localeCompare(y.name));
+  }
+  for (const [slug, from] of Object.entries(SHARES)) {
+    if (classBySlug[slug] && !out[classBySlug[slug]]?.length) out[classBySlug[slug]] = out[classBySlug[from]] || [];
+  }
   cache = out;
   return cache;
 }
