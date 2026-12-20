@@ -5,6 +5,7 @@ import { query, transaction } from '../db/index.js';
 import { loadCharacter, itemFromRow } from '../lib/characterSheet.js';
 import { giveItem, itemFromRequest, MAX_ITEMS } from '../lib/giveItem.js';
 import { usableOf } from '../../../shared/pf1e/homebrew.js';
+import { displaced, freeSpot, spotsFor } from '../../../shared/pf1e/slots.js';
 import { syncCombat, changingEffects, addCondition } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
@@ -239,17 +240,21 @@ export function addMagicRoutes(router, loadForUser) {
     if (c.viewerRole !== 'gm') throw new HttpError(403, 'Only the GM can do that');
   };
 
-  // POST /:id/loot { homebrewId | useId | equipmentKey | item, quantity?, identified? }  ->  the GM gives the character an item
-  // identified: false hands it over as a mystery: the player only sees its unknown name until the GM identifies it.
+  // POST /:id/loot { homebrewId | useId | equipmentKey | magicKey | entryId | item, quantity?, identified? }  ->  adds an item
+  // The GM can give anything, including the campaign's homebrew items, and can hand one over as a mystery (identified: false):
+  // the player only sees its unknown name until the GM identifies it. The character's owner can add anything else.
   router.post('/:id/loot', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    gmOnly(c);
-    const quantity = req.body.quantity == null ? 1 : wholeIn(req.body.quantity, 1, 999, 'Give from 1 to 999 at a time');
+    const gm = c.viewerRole === 'gm';
+    if (!gm && req.body.homebrewId != null) throw new HttpError(403, 'Only the GM can give items from the campaign’s library');
+    if (!gm && req.body.identified === false) throw new HttpError(403, 'Only the GM can give unidentified items');
+    const quantity = req.body.quantity == null ? 1 : wholeIn(req.body.quantity, 1, 999, 'Add from 1 to 999 at a time');
     const item = await itemFromRequest({ query }, c.campaignId ?? c.npcOf, req.body);
     const identified = req.body.identified !== false;
     await giveItem({ query }, c.id, item, { quantity, identified });
     const shown = identified ? item.name : `${item.name} (unidentified, shown as “${item.unknownName || 'Unidentified item'}”)`;
-    await reply(req, res, `Gave ${c.name} ${quantity > 1 ? `${quantity} × ` : ''}${shown}.`);
+    const count = quantity > 1 ? `${quantity} × ` : '';
+    await reply(req, res, gm ? `Gave ${c.name} ${count}${shown}.` : `Added ${count}${item.name}.`);
   }));
 
   // POST /:id/items/:itemId/identify  ->  the GM reveals what a mystery item really is
@@ -262,20 +267,45 @@ export function addMagicRoutes(router, loadForUser) {
     await reply(req, res, `Identified: it’s ${item.name}.`);
   }));
 
-  // POST /:id/items/:itemId/equip { equipped }  ->  wears or takes off armor, a shield, a weapon or a worn item
-  // Only one suit of armor and one shield count at a time, so putting one on takes off the other.
+  // POST /:id/items/:itemId/equip { equipped, at? }  ->  puts an item on at a place on the body, or takes it off
+  // at is a spot from slots.js, like "ring2" or "main-hand"; left out, the item goes in the first free spot it fits.
+  // Whatever was in that spot comes off: armor, shields and worn items go back to the pack, and a weapon stays ready
+  // (still on the Attacks list) but out of hand.
   router.post('/:id/items/:itemId/equip', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const item = await anyItemOf(c, idParam(req.params.itemId));
     if (!item.identified) throw new HttpError(409, 'Identify it before using it');
     const equipped = req.body.equipped === true;
+    // Where everything is now, with spots filled in for items saved before there were spots.
+    const placed = c.items;
+    const me = placed.find((i) => i.id === item.id) || item;
+    let message = null;
     await transaction(async (client) => {
-      if (equipped && (item.category === 'armor' || item.category === 'shield')) {
-        await client.query('UPDATE character_items SET equipped = false WHERE character_id = $1 AND category = $2', [c.id, item.category]);
+      for (const i of placed) {
+        await client.query('UPDATE character_items SET worn_at = $1 WHERE id = $2 AND worn_at IS DISTINCT FROM $1', [i.wornAt || null, i.id]);
       }
-      await client.query('UPDATE character_items SET equipped = $1 WHERE id = $2', [equipped, item.id]);
+      if (!equipped) {
+        await client.query('UPDATE character_items SET equipped = false, worn_at = NULL WHERE id = $1', [item.id]);
+        return;
+      }
+      const spots = spotsFor(me);
+      if (!spots.length) throw new HttpError(400, `${item.name} isn’t worn anywhere`);
+      const at = req.body.at == null ? freeSpot(me, placed) : String(req.body.at);
+      if (!spots.includes(at)) throw new HttpError(400, `${item.name} can’t be worn there`);
+      const off = displaced(me, at, placed);
+      for (const o of off) {
+        // A weapon stays ready (on the Attacks list) but out of hand; anything else goes back in the pack.
+        if (o.category === 'weapon') await client.query("UPDATE character_items SET worn_at = 'ready' WHERE id = $1", [o.id]);
+        else await client.query('UPDATE character_items SET equipped = false, worn_at = NULL WHERE id = $1', [o.id]);
+      }
+      // Only one suit of armor counts, wherever it was.
+      if (item.category === 'armor') {
+        await client.query("UPDATE character_items SET equipped = false, worn_at = NULL WHERE character_id = $1 AND category = 'armor' AND id <> $2", [c.id, item.id]);
+      }
+      await client.query('UPDATE character_items SET equipped = true, worn_at = $1 WHERE id = $2', [at, item.id]);
+      if (off.length) message = `${item.name} replaces ${off.map((o) => o.name).join(' and ')}.`;
     });
-    await reply(req, res, null);
+    await reply(req, res, message);
   }));
 
   // PATCH /:id/items/:itemId { quantity }  ->  how many of it the character carries

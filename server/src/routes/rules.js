@@ -3,6 +3,7 @@ import { query } from '../db/index.js';
 import { HttpError, wrap } from '../lib/http.js';
 import { optionalUser } from '../middleware/auth.js';
 import { characterOptions } from '../lib/characterBuild.js';
+import { catalogGroups, searchCatalog } from '../lib/itemCatalog.js';
 import { parseMonster, crValue, CREATURE_TYPES } from '../../../shared/pf1e/monster.js';
 
 const router = Router();
@@ -132,6 +133,13 @@ router.get('/filters', wrap(async (req, res) => {
     filterChoices = { kinds: kinds.rows, books: books.rows, spellLists: spellLists.rows };
   }
   res.json(filterChoices);
+}));
+
+// GET /api/rules/item-catalog?q=&group=  ->  { items, groups }: up to 60 items to add to a sheet, and the groups to filter by
+router.get('/item-catalog', wrap(async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
+  const group = typeof req.query.group === 'string' && req.query.group ? req.query.group : null;
+  res.json({ items: await searchCatalog({ query }, q, { group }), groups: await catalogGroups({ query }) });
 }));
 
 // GET /api/rules/character-options  ->  the races, classes and equipment the character creator offers
