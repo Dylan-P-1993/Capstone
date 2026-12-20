@@ -105,3 +105,26 @@ test('the sheet uses archetype features: class skills, bonuses, feat slots and w
   assert.deepEqual(took.archetypeFeatures.find((f) => f.name === 'Tactical Awareness'),
     { classId: fighter.id, archetype: 'Tactician', name: 'Tactical Awareness', level: 2, text: 'At 2nd level, a tactician gains a +2 bonus on initiative checks.' });
 });
+
+test('growth read from class options: levels you possess, named levels, and each clause its own number', () => {
+  // "+1 for every five wizard levels you possess": +1 at 5th, 10th, 15th and 20th.
+  const smile = readFeature('You gain a +2 enhancement bonus on Bluff, Diplomacy, and Intimidate skill checks. This bonus increases by +1 for every five wizard levels you possess, up to a maximum of +6 at 20th level.');
+  assert.deepEqual([4, 5, 10, 20].map((l) => featureAt(smile, l).bonuses[0].value), [2, 3, 4, 6]);
+  const iron = readFeature('You gain a +1 bonus on Fortitude saves. At 7th level, and again at 14th level, this bonus increases by +1.');
+  assert.deepEqual([1, 7, 14].map((l) => featureAt(iron, l).bonuses[0].value), [1, 2, 3]);
+  const skin = readFeature('At 3rd level, you gain cold resistance 5 and a +1 natural armor bonus to AC. At 9th level, your cold resistance increases to 10 and natural armor bonus increases to +2. At 15th level, your natural armor bonus increases to +4.');
+  assert.match(featureAt(skin, 9).text, /cold resistance 10 and a \+2 natural armor/);
+  assert.match(featureAt(skin, 15).text, /cold resistance 10 and a \+4 natural armor/);
+  assert.deepEqual(featureAt(skin, 15).bonuses, [{ stat: 'resist:cold', type: 'untyped', value: 10 }]);
+});
+
+test('picks and other creatures’ numbers stay off the sheet; class skills and bonus combat feats count', () => {
+  // The player picks the energy, so none is added.
+  assert.deepEqual(readFeature('She is surrounded by a nimbus, granting her resistance 5 to cold, electricity, or fire, respectively.').stats, []);
+  assert.deepEqual(readFeature('When you summon a horse, the creature\'s land speed is increased by 10 feet.').stats, []);
+  assert.deepEqual(readFeature('In addition, you treat Knowledge (nature) as a class skill.').classSkills.add, ['Knowledge (nature)']);
+  assert.deepEqual(readFeature('An order of the cockatrice cavalier adds Appraise (Int) and Perform (Cha) to his list of class skills.').classSkills.add, ['Appraise', 'Perform']);
+  // "Knowledge (any one)" is the player's pick.
+  assert.deepEqual(readFeature('You add Knowledge (any one) to your list of class skills.').classSkills?.add || [], []);
+  assert.deepEqual(readFeature('A rogue that selects this talent gains a bonus combat feat.').bonusFeats, [{ at: 1 }]);
+});

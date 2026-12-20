@@ -77,8 +77,11 @@ const SKILL_RE = new RegExp(`(${SKILL_NAMES.join('|')})(?: \\(([^)]+)\\))?`, 'g'
 function skillsIn(phrase) {
   const out = [];
   for (const m of String(phrase).matchAll(SKILL_RE)) {
-    const kind = m[2]?.toLowerCase();
-    if (!kind || /^(all|any|each|any one|one)/.test(kind)) out.push(m[1] === 'Knowledge' && kind?.startsWith('all') ? 'Knowledge (all)' : m[1]);
+    // "Appraise (Int)" names the skill's ability, not a kind of skill.
+    const kind = /^(str|dex|con|int|wis|cha)$/i.test(m[2] || '') ? undefined : m[2]?.toLowerCase();
+    // "Knowledge (any one)" is the player's pick, so it can't be added for them.
+    if (kind && /^(any one|one)\b/.test(kind)) continue;
+    if (!kind || /^(all|any|each)/.test(kind)) out.push(m[1] === 'Knowledge' && kind?.startsWith('all') ? 'Knowledge (all)' : m[1]);
     else if (/ or |, /.test(kind)) for (const k of kind.split(/,\s*(?:or\s+)?|\s+or\s+/)) out.push(`${m[1]} (${k.trim()})`);
     else out.push(`${m[1]} (${kind})`);
   }
@@ -100,6 +103,8 @@ function readClassSkills(text) {
     }
     if ((m = /\b(?:instead of|in place of|as a replacement for|replacing) (.+?)(?:\.|,|$)/i.exec(s)) && /class skill/i.test(s)) remove.push(...skillsIn(m[1]));
     if ((m = /\bremoves? (.+?) from (?:\w+ )?(?:list of )?class skills/i.exec(s))) remove.push(...skillsIn(m[1]));
+    // "you treat Knowledge (nature) as a class skill"
+    if ((m = /\btreats? (.+?) as (?:a )?class skills?/i.exec(s))) add.push(...skillsIn(m[1]));
     if ((m = /\bdoes not (?:gain|have) (.+?) as (?:a )?class skills?/i.exec(s))) remove.push(...skillsIn(m[1]));
   }
   return { add: [...new Set(add)], remove: [...new Set(remove)], set };
@@ -150,6 +155,8 @@ export function readFeature(text, name = '') {
   let last = null; // the last value read, so "this bonus increases by 1 every 4 levels" knows what to grow
   let lastDice = null;
   let lastTimes = null;
+  let lastResist = null; // the last resistance or damage reduction, and the last +N bonus, for "your cold resistance increases to 10"
+  let lastSigned = null;
   let lastBonuses = []; // every bonus in the last sentence that had any, for "these bonuses increase"
   const startOf = (s) => num(new RegExp(`^at ${ORD} level`, 'i').exec(s)?.[1]) || null;
   let featureStart = null;
@@ -165,6 +172,12 @@ export function readFeature(text, name = '') {
 
     // Growth, in any order: "This bonus increases by +1 at 7th level and every 4 levels thereafter (to a maximum of +5)",
     // "At 5th level and every 2 levels thereafter, the damage increases by 1d6", "one additional time per day at 6th level".
+    // "At 7th level, and again at 14th level, this bonus increases by +1": a step at each level named.
+    const again = new RegExp(`^at ${ORD} level,? and (?:again )?at ${ORD} level,? (?:this|the) (?:bonus|penalty) increases by \\+?(\\d+)`, 'i').exec(s);
+    if (again && last != null) {
+      (vals[last].steps ||= []).push({ at: Number(again[1]), every: 100, by: Number(again[3]) }, { at: Number(again[2]), every: 100, by: Number(again[3]) });
+      continue;
+    }
     const every = new RegExp(`every (\\w+) (?:[\\w-]+ )?levels?`, 'i').exec(s);
     const by = /\bincreases? (?:by )?(?:an additional |another |a further )?\+?(\d+d\d+|\d+|one|two)\b/i.exec(s)
       || /\bby (?:an additional |another )?\+?(\d+d\d+|\d+)\b/i.exec(s);
@@ -177,7 +190,9 @@ export function readFeature(text, name = '') {
         const step = num(every[1]);
         const fromLevel = new RegExp(`at ${ORD} level,? and every`, 'i').exec(s);
         const beyond = new RegExp(`(?:beyond|after|above) ${ORD}`, 'i').exec(s);
-        const from = fromLevel ? Number(fromLevel[1]) : beyond ? Number(beyond[1]) + step : (at || featureStart) + step;
+        // "for every five wizard levels you possess" counts from the class's first level: +1 at 5th, 10th, 15th and 20th.
+        const possess = new RegExp('levels? (?:you|he|she|it|they|the [\\w-]+) (?:possess(?:es)?|has|have)\\b', 'i').test(s) && !/\bthereafter\b/i.test(s);
+        const from = fromLevel ? Number(fromLevel[1]) : beyond ? Number(beyond[1]) + step : possess ? step : (at || featureStart) + step;
         const grows = /\b(?:these|both|all|the) (?:bonuses|penalties)\b/i.test(s) && !moreUses && !dice && lastBonuses.length > 1 ? lastBonuses : [target];
         for (const g of grows) if (step) (vals[g].steps ||= []).push({ at: from, every: step, by: moreUses ? 1 : dice ? num(by[1].split('d')[0]) : num(by[1]) });
         const cap = /maximum (?:of |total of )?\+?(\d+)(?:d\d+)?/i.exec(s);
@@ -189,18 +204,18 @@ export function readFeature(text, name = '') {
     // at 12th level, it increases to 1d8." Each clause can name its own level.
     if (/\b(?:increases?|improves?|becomes) (?:to )?[+–−-]?\d/i.test(s) && /\b(bonus|penalty|damage|dc|reduction|resistance|healing|bleed|dice|die|number|amount)\b/i.test(s)
       && !/\bto \+?\d+(?:d\d+)? (?:rounds?|minutes?|hours?|feet|ft|times|creatures|targets|squares)/i.test(s)) {
-      const clauses = s.split(/;\s*|,? and (?=at \d)|,? and (?:to )?(?=\+?\d)/i);
+      const clauses = s.split(/;\s*|,? and (?=at \d)|,? and (?:to )?(?=\+?\d)|,? and (?=[^,;]*\bincreases? to\b)/i);
       const found = [];
       for (const c of clauses) {
         const v = /(?:to |becomes )?([+–−-]?)(\d+)(?:d(\d+))?/.exec(c.replace(new RegExp(`at ${ORD} level`, 'gi'), ''));
         const lv = new RegExp(`at ${ORD} level`, 'i').exec(c);
-        if (v) found.push({ v: (/[–−-]/.test(v[1]) ? -1 : 1) * Number(v[2]), die: v[3] ? Number(v[3]) : null, at: lv ? Number(lv[1]) : at });
+        if (v) found.push({ v: (/[–−-]/.test(v[1]) ? -1 : 1) * Number(v[2]), die: v[3] ? Number(v[3]) : null, at: lv ? Number(lv[1]) : at, c });
       }
-      const dice = found.some((x) => x.die);
-      const target = dice ? lastDice : last;
-      if (target != null && found.every((x) => x.at)) {
-        const f = vals[target];
-        for (const x of found) (f.to ||= []).push(x.die ? { at: x.at, v: x.v, die: x.die } : { at: x.at, v: x.v });
+      // Each clause grows what it names: "your cold resistance increases to 10 and natural armor bonus increases to +2".
+      const targetOf = (x) => (x.die ? lastDice : /resistance|reduction|\bDR\b/i.test(x.c) && lastResist != null ? lastResist
+        : /\b(bonus|penalty|armor)\b/i.test(x.c) && lastSigned != null ? lastSigned : last);
+      if (found.length && found.every((x) => x.at && targetOf(x) != null)) {
+        for (const x of found) (vals[targetOf(x)].to ||= []).push(x.die ? { at: x.at, v: x.v, die: x.die } : { at: x.at, v: x.v });
         continue;
       }
     }
@@ -248,11 +263,13 @@ export function readFeature(text, name = '') {
     s = s.replace(/(^|[\s(])([+–−-])(\d+)(?![\d/d])/g, (all, pre, sign, n) => {
       const i = add({ c: (sign === '+' ? 1 : -1) * Number(n), sign: true });
       last = i;
+      lastSigned = i;
       return `${pre}{${i}}`;
     });
     s = s.replace(/\b(speed (?:increases|is increased) by |damage reduction |DR |resistance |gains? an? )(\d+)(?=[/ -]| feet)/gi, (all, pre, n) => {
       const i = add({ c: Number(n) });
       last = i;
+      if (/resistance|reduction|DR/i.test(pre)) lastResist = i;
       return `${pre}{${i}}`;
     });
     // "once per day at 1st level, plus one additional time per day for every three levels beyond 1st, to a maximum of
@@ -292,13 +309,15 @@ export function readFeature(text, name = '') {
       if (where) for (const stat of where) stats.push({ stat, type: (m[2] || 'untyped').toLowerCase().replace('natural armor', 'natural'), v: Number(m[1]), at });
     }
     // Speed, damage reduction and energy resistance that always apply.
-    const sometimes = /\b(when|while|if|whenever|as long as|during|against|in (?:a|an|the) |for \d+ rounds?|for 1 (?:round|minute)|allies|ally|mount|companion|familiar|phantom|eidolon)\b/i;
+    const sometimes = /\b(when|while|if|whenever|as long as|during|against|in (?:a|an|the) |for \d+ rounds?|for 1 (?:round|minute)|allies|ally|mount|companion|familiar|phantom|eidolon|creature's|summoned)\b/i;
     if (!sometimes.test(s)) {
       if ((m = /\b(?:base |land )?speed (?:increases|is increased) by \{(\d+)\}/i.exec(s)) || (m = /\bgains? an? \{(\d+)\}[- ]f(?:oo|ee)t (?:enhancement )?bonus to (?:his |her |its )?(?:base |land )?speed/i.exec(s))) {
         stats.push({ stat: 'speed', type: 'untyped', v: Number(m[1]), at });
       }
       if ((m = /\b(?:gains?|has) (?:damage reduction|DR) \{(\d+)\}\/(—|-|cold iron|[a-z]+)/i.exec(s))) stats.push({ stat: 'dr', type: m[2].replace('-', '—'), v: Number(m[1]), at });
-      for (const r of s.matchAll(/\b(acid|cold|electricity|fire|sonic) resistance \{(\d+)\}|\bresistance \{(\d+)\} (?:to|against) (acid|cold|electricity|fire|sonic)/gi)) {
+      // "resistance 5 to cold, electricity, or fire" is the player's pick, so none is added.
+      const pick = /\b(?:to|against) (?:acid|cold|electricity|fire|sonic),? (?:(?:acid|cold|electricity|fire|sonic),? )*or\b/i.test(s);
+      if (!pick) for (const r of s.matchAll(/\b(acid|cold|electricity|fire|sonic) resistance \{(\d+)\}|\bresistance \{(\d+)\} (?:to|against) (acid|cold|electricity|fire|sonic)/gi)) {
         stats.push({ stat: `resist:${(r[1] || r[4]).toLowerCase()}`, type: 'untyped', v: Number(r[2] || r[3]), at });
       }
     }
@@ -321,11 +340,11 @@ export function readFeature(text, name = '') {
   // Bonus feats: "gains a bonus feat at 1st level and every 6 levels thereafter", or named ones.
   const feats = [];
   for (const s of sentences(clean)) {
-    if (!/\bbonus feats?\b/i.test(s) || /\b(?:does not|doesn’t|instead of|replaces?|loses?)\b/i.test(s)) continue;
+    if (!/\bbonus (?:combat |teamwork |metamagic |item creation |style )?feats?\b/i.test(s) || /\b(?:does not|doesn’t|instead of|replaces?|loses?)\b/i.test(s)) continue;
     if ((m = new RegExp(`at ${ORD} level,? and every (\\w+) levels? thereafter`, 'i').exec(s))) feats.push({ at: Number(m[1]), every: num(m[2]) });
     else if ((m = new RegExp(`at ${ORD}(?: level)?(?:,| and) ((?:${ORD}(?: level)?,? (?:and )?)+)`, 'i').exec(s))) {
       for (const l of [m[1], ...[...m[2].matchAll(/(\d+)(?:st|nd|rd|th)/g)].map((x) => x[1])]) feats.push({ at: Number(l) });
-    } else if (/\bgains? (?:a|one) bonus feat\b/i.test(s) || /\bas a bonus feat\b/i.test(s)) feats.push({ at: startOf(s) || featureStart || 1 });
+    } else if (/\bgains? (?:a|one|an additional) bonus (?:combat |teamwork |metamagic |item creation |style )?feat\b/i.test(s) || /\bas a bonus feat\b/i.test(s)) feats.push({ at: startOf(s) || featureStart || 1 });
   }
   if (feats.length) out.bonusFeats = feats;
   const named = [...clean.matchAll(/\bgains? ([A-Z][\w’'-]*(?: [A-Z(][\w’'()-]*)*) as a bonus feat/g)].map((x) => x[1]);
