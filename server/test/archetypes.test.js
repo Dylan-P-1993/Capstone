@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { archetypeProblems, covers, featureKey, featuresWithArchetypes } from '../../shared/pf1e/archetypes.js';
-import { archetypesByClass, classSlug, forgetArchetypes, replacesOf } from '../src/lib/archetypes.js';
+import { archetypesByClass, classSlug, forgetArchetypes, levelOf, replacesOf } from '../src/lib/archetypes.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 import { classFeatures } from '../../shared/pf1e/classFeatures.js';
 
@@ -81,10 +81,16 @@ test('archetypes are found for the right class, once each', async () => {
   const by = await archetypesByClass(db, classes);
   assert.equal(classSlug('pf1e:uc:rules/class-archetypes/fighter/fighter-archetypes/armor-master'), 'fighter');
   assert.deepEqual(by['pf1e:crb:classes/fighter'].map((a) => a.name), ['Armor Master']);
-  assert.deepEqual(by['pf1e:uc:classes/samurai'][0].features, [{ name: 'Iaijutsu Strike', level: null, replaces: ['mount'] }]);
+  assert.deepEqual(by['pf1e:uc:classes/samurai'][0].features.map(({ fx, ...f }) => f), [{ name: 'Iaijutsu Strike', level: null, replaces: ['mount'] }]);
   assert.equal(by['pf1e:crb:classes/rogue'].length, 1);
   assert.equal(by['pf1e:crb:classes/rogue'][0].id, 'pf1e:extra:archetypes/rogue/consigliere');
   // Unchained rogues use the rogue's archetypes.
   assert.equal(by['pf1e:pu:classes/rogue-unchained'].length, 1);
   forgetArchetypes();
+});
+
+test('the level a feature starts at comes from its first sentence', () => {
+  assert.equal(levelOf('At 3rd level, when a two-handed fighter makes a single attack...'), 3);
+  assert.equal(levelOf('A sword saint can strike. His attack deals +1d6 damage. This increases by +1d6 at 3rd level and every two levels thereafter.'), null);
+  assert.equal(levelOf('Starting at 5th level, she gains a bonus.'), 5);
 });

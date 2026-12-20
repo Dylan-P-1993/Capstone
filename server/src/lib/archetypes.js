@@ -1,6 +1,8 @@
 // Reads every class archetype in the rules library: its features, the level each comes at, and which class features
 // it replaces. Older books keep each feature in its own entry, linked from the archetype; newer ones write them inline
 // under headings. Some archetypes only have an introduction, so they're listed with no features to swap.
+import { readFeature } from '../../../shared/pf1e/featureEffects.js';
+
 const ENTITIES = { amp: '&', nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', times: '×' };
 const plain = (html) => String(html || '')
   .replace(/<strike>[\s\S]*?<\/strike>/g, '')
@@ -10,8 +12,15 @@ const plain = (html) => String(html || '')
   .replace(/\s+/g, ' ')
   .trim();
 
-/** "At 3rd level, ..." -> 3, or null. */
-const levelOf = (text) => Number(/\bat (\d+)(?:st|nd|rd|th) level/i.exec(text)?.[1]) || null;
+/**
+ * The level a feature comes at, from its first sentence: "At 3rd level, ..." -> 3, or null for 1st level.
+ * "+1d6 at 3rd level and every two levels thereafter" is how it grows, not when it starts.
+ */
+export function levelOf(text) {
+  const first = String(text).split(/(?<=\.)\s+(?=[A-Z])/)[0];
+  const m = /\b(?:at|beginning at|starting at|upon reaching) (\d+)(?:st|nd|rd|th) level(?!,? and every| and every)/i.exec(first);
+  return m && !/\bthereafter\b/i.test(first.slice(m.index, m.index + 80)) ? Number(m[1]) : null;
+}
 
 /**
  * The class features a feature's text says it replaces: "This ability replaces armor training 1, 2, 3, and 4"
@@ -81,6 +90,8 @@ export async function archetypesByClass(db, classes) {
       summary: intro.length > 240 ? `${intro.slice(0, 230).replace(/\s+\S*$/, '')}…` : intro,
       features: features.filter((f) => f.name).map((f) => ({
         name: f.name.replace(/\s*\((Ex|Su|Sp)\)\s*$/, ''), level: levelOf(f.text), replaces: replacesOf(f.text), ...(f.id && { id: f.id }),
+        // What it does to the sheet, read from its rules text (see shared/pf1e/featureEffects.js).
+        fx: readFeature(f.text, f.name),
       })),
     });
   }

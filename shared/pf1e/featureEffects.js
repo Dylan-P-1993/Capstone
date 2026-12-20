@@ -1,0 +1,336 @@
+// Reads what an archetype feature does from its rules text, so the sheet can work it out at any level.
+// readFeature (run once on the server) turns the text into formulas: bonuses that always apply go straight onto
+// the sheet, and the rest of the text is kept with its numbers (dice, DCs, uses per day) filled in for your level.
+// featureAt (run with the sheet) works those formulas out for a class level and ability scores.
+
+const ABILITY = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha',
+  str: 'str', dex: 'dex', con: 'con', int: 'int', wis: 'wis', cha: 'cha' };
+const AB = '(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma|Str|Dex|Con|Int|Wis|Cha)';
+const WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, once: 1, twice: 2, thrice: 3,
+  second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6 };
+const num = (s) => (s == null ? null : WORDS[String(s).toLowerCase()] ?? Number(String(s).replace(/[^\d-]/g, '')));
+const ORD = '(\\d+)(?:st|nd|rd|th)';
+// "his", "her", "the monk’s", "a ranger’s": whose level or score it is.
+const WHOSE = "(?:(?:his|her|its|their|your|the|an?) )?(?:[\\w-]+ ){0,2}?(?:[\\w-]+(?:’s|'s) )?";
+// "level", "class level", "monk level", "effective druid level".
+const LEVEL = `(?:effective )?(?:[\\w-]+ )?(?:class )?level`;
+
+/** A formula: c + level×num/den + an ability modifier, plus steps every so many levels, capped. */
+export function valueAt(f, level, mods = {}) {
+  if (f == null) return 0;
+  if (typeof f === 'number') return f;
+  // "+1 for every three levels beyond 3rd": the number is multiplied by how many steps you've reached.
+  const base = f.per ? (f.c || 0) * Math.max(0, Math.floor((level - (f.per.from || 0)) / f.per.every)) : f.c || 0;
+  let v = base + (f.lv ? Math.floor((level * f.lv[0]) / f.lv[1]) : 0) + (f.ab ? mods[f.ab] || 0 : 0);
+  for (const s of f.steps || []) if (level >= s.at) v += s.by * (1 + Math.floor((level - s.at) / s.every));
+  for (const t of f.to || []) if (level >= t.at && t.v != null) v = t.v;
+  if (f.max != null) v = Math.min(v, f.max);
+  if (f.min != null) v = Math.max(v, f.min);
+  return v;
+}
+
+const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
+/** How a value reads in the text: dice as "3d6", a bonus as "+2", a count as "5". */
+function show(f, level, mods) {
+  const v = valueAt(f, level, mods);
+  if (f.die) {
+    // "At 8th level, the bleed damage increases to 1d6": the die can grow too.
+    const die = (f.to || []).filter((t) => t.die && level >= t.at).reduce((d, t) => t.die, f.die);
+    return `${Math.max(1, v)}d${die}`;
+  }
+  if (f.sign) return signed(v);
+  if (f.times) return v === 1 ? 'once' : v === 2 ? 'twice' : `${v} times`;
+  return String(v);
+}
+
+/** Terms after "equal to" or "DC 10 +": "1/2 her class level + her Wisdom modifier" -> a formula, or null. */
+function readTerms(s) {
+  const f = { c: 0 };
+  if (/\b(spell|spells|target|creature|eidolon|phantom|companion|familiar|mount|ally|allies|foe|opponent|enemy|summoned|its|their|caster|item|weapon|poison|effect)(?:’s|'s)?\b/i.test(s)) return null;
+  const terms = s.split(/\s+(?:\+|plus)\s+/);
+  for (const raw of terms) {
+    const t = raw.trim().replace(/[.,;)]+$/, '');
+    let m;
+    if ((m = /^(\d+)$/.exec(t))) f.c += Number(m[1]);
+    else if ((m = new RegExp(`^(1/2|half|one-half|1/3|one-third|1/4|one-quarter|twice) (?:of )?${WHOSE}${LEVEL}s?$`, 'i').exec(t))) {
+      f.lv = { '1/2': [1, 2], half: [1, 2], 'one-half': [1, 2], '1/3': [1, 3], 'one-third': [1, 3], '1/4': [1, 4], 'one-quarter': [1, 4], twice: [2, 1] }[m[1].toLowerCase()];
+    } else if (new RegExp(`^${WHOSE}${LEVEL}s?$`, 'i').test(t)) f.lv = [1, 1];
+    else if ((m = new RegExp(`^${WHOSE}${AB}(?: ability)? (?:modifier|bonus|score modifier)$`, 'i').exec(t))) f.ab = ABILITY[m[1].toLowerCase()];
+    else return null;
+  }
+  return f.lv || f.ab || terms.length > 1 ? f : null;
+}
+
+/** Splits rules text into sentences, leaving "1/2", "Fort." and "e.g." alone. */
+const sentences = (text) => text.split(/(?<=[.!?])\s+(?=[A-Z“"(])/).map((s) => s.trim()).filter(Boolean);
+
+// Sentences that only say what the feature replaces, or where it came from.
+const FILLER = /^(?:this (?:ability |class feature |feature )?(?:replaces|alters|modifies|changes)|these (?:abilities )?(?:replace|alter)|source:|this replaces)/i;
+// Book citations in the text, like "(Pathfinder RPG Ultimate Magic 23)".
+const CITATION = /\s*\((?:see )?(?:Pathfinder (?:RPG|Roleplaying Game|Player Companion|Campaign Setting)[^)]*?|[A-Z][\w’' :-]+ \d+)\)/g;
+
+const SKILL_NAMES = ['Acrobatics', 'Appraise', 'Bluff', 'Climb', 'Craft', 'Diplomacy', 'Disable Device', 'Disguise', 'Escape Artist', 'Fly',
+  'Handle Animal', 'Heal', 'Intimidate', 'Knowledge', 'Linguistics', 'Perception', 'Perform', 'Profession', 'Ride', 'Sense Motive',
+  'Sleight of Hand', 'Spellcraft', 'Stealth', 'Survival', 'Swim', 'Use Magic Device'];
+const SKILL_RE = new RegExp(`(${SKILL_NAMES.join('|')})(?: \\(([^)]+)\\))?`, 'g');
+/** Skill names in a phrase: "Knowledge (arcana) and Perform (all)" -> ['Knowledge (arcana)', 'Perform']. */
+function skillsIn(phrase) {
+  const out = [];
+  for (const m of String(phrase).matchAll(SKILL_RE)) {
+    const kind = m[2]?.toLowerCase();
+    if (!kind || /^(all|any|each|any one|one)/.test(kind)) out.push(m[1] === 'Knowledge' && kind?.startsWith('all') ? 'Knowledge (all)' : m[1]);
+    else if (/ or |, /.test(kind)) for (const k of kind.split(/,\s*(?:or\s+)?|\s+or\s+/)) out.push(`${m[1]} (${k.trim()})`);
+    else out.push(`${m[1]} (${kind})`);
+  }
+  return out;
+}
+
+/** Class skills an archetype adds, takes away, or sets outright. */
+function readClassSkills(text) {
+  const add = [];
+  const remove = [];
+  let set = null;
+  for (const s of sentences(text)) {
+    let m;
+    if ((m = /class skills (?:are|is) (.+)$/i.exec(s)) && !/\b(add|gain)/i.test(s.slice(0, m.index))) set = skillsIn(m[1]);
+    else if ((m = /\badds? (.+?) to (?:\w+ )?(?:list of )?class skills/i.exec(s))) add.push(...skillsIn(m[1]));
+    else if ((m = /\bgains? (.+?) as (?:a )?class skills?(?:,? (?:but|and) (?:does not gain|loses|removes) (.+?) as (?:a )?class skills?)?/i.exec(s))) {
+      add.push(...skillsIn(m[1]));
+      if (m[2]) remove.push(...skillsIn(m[2]));
+    }
+    if ((m = /\b(?:instead of|in place of|as a replacement for|replacing) (.+?)(?:\.|,|$)/i.exec(s)) && /class skill/i.test(s)) remove.push(...skillsIn(m[1]));
+    if ((m = /\bremoves? (.+?) from (?:\w+ )?(?:list of )?class skills/i.exec(s))) remove.push(...skillsIn(m[1]));
+    if ((m = /\bdoes not (?:gain|have) (.+?) as (?:a )?class skills?/i.exec(s))) remove.push(...skillsIn(m[1]));
+  }
+  return { add: [...new Set(add)], remove: [...new Set(remove)], set };
+}
+
+// Bonuses that always apply: "+2 bonus on Will saves." "+1 dodge bonus to AC." "+2 bonus on Perception and Stealth checks."
+const BONUS = /\b(?:gains?|receives?|has|gets?|adds?) (?:an? )?(?:additional )?\{(\d+)\} (?:(dodge|insight|natural armor|deflection|competence|morale|sacred|profane|luck|resistance|enhancement|circumstance|racial|trait|shield|armor|alchemical|size|untyped) )?bonus (on|to) (.+?)\.$/i;
+const SAVE_TARGET = /^(?:(?:all|his|her|its|their) )?(?:(fortitude|reflex|will) )?(?:saving throws?|saves?)$|^(?:(?:his|her|its) )?(fortitude|reflex|will)(?: saving throws?| saves?)?$/i;
+
+/** What a bonus applies to, as sheet stats, or null if it only applies sometimes. */
+function bonusTarget(target) {
+  const whole = oneTarget(target);
+  if (whole) return whole;
+  // "Perception checks and Will saves": each part on its own.
+  const parts = target.split(/,? and |, /);
+  if (parts.length < 2) return null;
+  const found = parts.map(oneTarget);
+  return found.every(Boolean) ? found.flat() : null;
+}
+
+function oneTarget(target) {
+  const t = target.replace(/^(?:all |his |her |its |their )/i, '').trim();
+  let m;
+  if ((m = SAVE_TARGET.exec(t))) return [(m[1] || m[2] || 'saves').toLowerCase()];
+  if ((m = /^(fortitude|reflex|will)(?:,| and) (fortitude|reflex|will)(?: saving throws?| saves?)$/i.exec(t))) return [m[1].toLowerCase(), m[2].toLowerCase()];
+  if (/^(?:armor class|ac)$/i.test(t)) return ['ac'];
+  if (/^initiative(?: checks?| rolls?)?$/i.test(t)) return ['initiative'];
+  if (/^(?:cmd|combat maneuver defense)$/i.test(t)) return ['cmd'];
+  if (/^(?:cmb|combat maneuver checks)$/i.test(t)) return ['cmb'];
+  if ((m = /^(.+?) (?:skill )?checks?$/i.exec(t))) {
+    const names = skillsIn(m[1]);
+    const left = m[1].replace(SKILL_RE, '').replace(/[,\s]|and|or/g, '');
+    if (names.length && !left) return names.map((n) => `skill:${n}`);
+  }
+  return null;
+}
+
+/**
+ * Reads a feature's rules text into { lines, vals, stats, classSkills, ranks, bonusFeats, featNames, fewerSpells }:
+ * lines are its sentences with {0}-style holes for the numbers in vals, and stats are bonuses that always apply.
+ */
+export function readFeature(text, name = '') {
+  const vals = [];
+  const add = (f) => (vals.push(f), vals.length - 1);
+  const clean = String(text || '').replace(CITATION, '').replace(/\s+/g, ' ').trim();
+  const lines = [];
+  const stats = [];
+  let last = null; // the last value read, so "this bonus increases by 1 every 4 levels" knows what to grow
+  let lastDice = null;
+  let lastTimes = null;
+  const startOf = (s) => num(new RegExp(`^at ${ORD} level`, 'i').exec(s)?.[1]) || null;
+  let featureStart = null;
+
+  for (const raw of sentences(clean)) {
+    if (FILLER.test(raw)) continue;
+    const at = startOf(raw);
+    featureStart ??= at || 1;
+    let s = raw;
+    let m;
+    let pendingTimes = false;
+
+    // Growth, in any order: "This bonus increases by +1 at 7th level and every 4 levels thereafter (to a maximum of +5)",
+    // "At 5th level and every 2 levels thereafter, the damage increases by 1d6", "one additional time per day at 6th level".
+    const every = new RegExp(`every (\\w+) (?:[\\w-]+ )?levels?`, 'i').exec(s);
+    const by = /\bincreases? (?:by )?(?:an additional |another |a further )?\+?(\d+d\d+|\d+|one|two)\b/i.exec(s)
+      || /\bby (?:an additional |another )?\+?(\d+d\d+|\d+)\b/i.exec(s);
+    const moreUses = /\b(?:one |an )?additional (?:time|use)s? (?:per|each) day\b/i.test(s);
+    if (every && (by || moreUses) && /\b(increas\w*|additional|improv\w*|another)\b/i.test(s)) {
+      const dice = !moreUses && /d/.test(by[1]);
+      const target = moreUses ? lastTimes : dice ? lastDice : last;
+      if (target != null) {
+        const step = num(every[1]);
+        const fromLevel = new RegExp(`at ${ORD} level,? and every`, 'i').exec(s);
+        const beyond = new RegExp(`(?:beyond|after|above) ${ORD}`, 'i').exec(s);
+        const from = fromLevel ? Number(fromLevel[1]) : beyond ? Number(beyond[1]) + step : (at || featureStart) + step;
+        const f = vals[target];
+        if (step) (f.steps ||= []).push({ at: from, every: step, by: moreUses ? 1 : dice ? num(by[1].split('d')[0]) : num(by[1]) });
+        const cap = /maximum (?:of |total of )?\+?(\d+)(?:d\d+)?/i.exec(s);
+        if (cap) f.max = Number(cap[1]);
+        continue;
+      }
+    }
+    // "The bonus increases to +3 at 8th level and to +4 at 10th level." / "At 8th level, the bleed damage increases to 1d6;
+    // at 12th level, it increases to 1d8." Each clause can name its own level.
+    if (/\b(?:increases?|improves?|becomes) (?:to )?[+–−-]?\d/i.test(s) && /\b(bonus|penalty|damage|dc|reduction|resistance|healing|bleed|dice|die|number|amount)\b/i.test(s)
+      && !/\bto \+?\d+(?:d\d+)? (?:rounds?|minutes?|hours?|feet|ft|times|creatures|targets|squares)/i.test(s)) {
+      const clauses = s.split(/;\s*|,? and (?=at \d)|,? and (?:to )?(?=\+?\d)/i);
+      const found = [];
+      for (const c of clauses) {
+        const v = /(?:to |becomes )?([+–−-]?)(\d+)(?:d(\d+))?/.exec(c.replace(new RegExp(`at ${ORD} level`, 'gi'), ''));
+        const lv = new RegExp(`at ${ORD} level`, 'i').exec(c);
+        if (v) found.push({ v: (/[–−-]/.test(v[1]) ? -1 : 1) * Number(v[2]), die: v[3] ? Number(v[3]) : null, at: lv ? Number(lv[1]) : at });
+      }
+      const dice = found.some((x) => x.die);
+      const target = dice ? lastDice : last;
+      if (target != null && found.every((x) => x.at)) {
+        const f = vals[target];
+        for (const x of found) (f.to ||= []).push(x.die ? { at: x.at, v: x.v, die: x.die } : { at: x.at, v: x.v });
+        continue;
+      }
+    }
+
+    // DCs: "DC 10 + 1/2 the monk’s level + the monk’s Wisdom modifier" -> "DC {n}".
+    s = s.replace(/\b(DC|difficulty class)( (?:equals?|equal to|of|is)| =|)? ?10 \+ ((?:[^.;,()]+?))(?=\)|\.|;|,| or | to | for |$)/gi, (all, dc, _, terms) => {
+      const f = readTerms(terms);
+      if (!f) return all;
+      f.c += 10;
+      return `DC {${add(f)}}`;
+    });
+    // "equal to 1/2 her class level", "equal to 3 + her Charisma modifier (minimum 1)".
+    s = s.replace(/\ba number of times per day equal to /gi, (all) => { pendingTimes = true; return all; });
+    s = s.replace(new RegExp(`\\bequal to ((?:(?:\\d+|1/2|half|one-half|1/3|1/4|twice|${WHOSE}[\\w’'-]+)[^.;,()]*?)(?:\\s+(?:\\+|plus)\\s+[^.;,()]+?)*)(\\s*\\(minimum (?:of )?(\\d+)\\))?(?=\\.|;|,|\\)| on | to | for | and | per | when | in | as |$)`, 'gi'), (all, terms, minText, min) => {
+      const f = readTerms(terms);
+      if (!f) return all;
+      if (min) f.min = Number(min);
+      const i = add(f);
+      last = i;
+      if (pendingTimes) { lastTimes = i; pendingTimes = false; }
+      return `equal to {${i}}`;
+    });
+    s = s.replace(/\b(an?) ((?:\w+ )?)bonus equal to \{(\d+)\}/g, (all, a, type, i) => {
+      vals[i].sign = true;
+      return `a {${i}} ${type}bonus`;
+    });
+    // Dice: "+1d6 points of damage" grows later, so each gets a hole.
+    s = s.replace(/(\+?)\b(\d+)d(\d+)\b/g, (all, plus, n, die) => {
+      const i = add({ c: Number(n), die: Number(die) });
+      lastDice = i;
+      return `${plus}{${i}}`;
+    });
+    // Bonuses and penalties: "+2", "–1".
+    s = s.replace(/(^|[\s(])([+–−-])(\d+)(?![\d/d])/g, (all, pre, sign, n) => {
+      const i = add({ c: (sign === '+' ? 1 : -1) * Number(n), sign: true });
+      last = i;
+      return `${pre}{${i}}`;
+    });
+    s = s.replace(/\b(speed (?:increases|is increased) by |damage reduction |DR |resistance |gains? an? )(\d+)(?=[/ -]| feet)/gi, (all, pre, n) => {
+      const i = add({ c: Number(n) });
+      last = i;
+      return `${pre}{${i}}`;
+    });
+    // Uses per day: "once per day", "3 times per day".
+    s = s.replace(/\b(once|twice|three times|(\d+) times)( per day| each day| a day)/gi, (all, word, n, rest) => {
+      const i = add({ c: n ? Number(n) : num(word.split(' ')[0]) || 1, times: true });
+      lastTimes = i;
+      return `{${i}}${rest}`;
+    });
+
+    // "1 additional point of damage for every 2 levels": a plain number that grows gets a hole too.
+    s = s.replace(/\b(\d+)(?= (?:additional |extra |more )?(?:points?|rounds?|minutes?|hours?|feet|foot|times|hit points|uses?|targets?|creatures?)\b[^{}.;]{0,60}?\b(?:for every|per) \w+ (?:[\w-]+ )?levels?)/g, (all, n) => `{${add({ c: Number(n) })}}`);
+    // The multiplied number stands on its own, so "for every 2 levels" comes out of the text.
+    s = s.replace(new RegExp(`(\\{(\\d+)\\}[^{}.;]{0,90}?)\\s*\\b(?:for every|per) (\\w+) ((?:[\\w-]+ )?)levels?(?: (?:beyond|after|above) ${ORD})?(?: (?:he|she|it|they) (?:has|have|possesses|possess))?`, 'gi'), (all, before, i, word, middle, beyond) => {
+      const fm = vals[i];
+      if (fm.lv || fm.ab || fm.per || fm.die === undefined && fm.sign === undefined && fm.times === undefined && fm.c == null) return all;
+      const step = num(word);
+      // "10 feet per mesmerist level" multiplies by the level itself.
+      const every = step || (/^[a-z-]+$/i.test(word) && !middle ? 1 : null);
+      if (!every) return all;
+      fm.per = { every, from: beyond ? Number(beyond) : 0 };
+      return before;
+    });
+    // A bonus that always applies goes on the sheet as well as in the text.
+    if ((m = BONUS.exec(s)) && !/\b(when|while|against|if|during|whenever|as long as|within|after|until|made to|that|who|whose|per)\b/i.test(m[4])
+      && !/\b(when|while|if|whenever|as long as|with at least|during|each time|once per|as a (?:swift|move|standard|free|full-round|immediate) action|allies|ally|creatures?|targets?|foes?)\b/i.test(s.slice(0, m.index))) {
+      const where = bonusTarget(m[4]);
+      if (where) for (const stat of where) stats.push({ stat, type: (m[2] || 'untyped').toLowerCase().replace('natural armor', 'natural'), v: Number(m[1]), at });
+    }
+    // Speed, damage reduction and energy resistance that always apply.
+    const sometimes = /\b(when|while|if|whenever|as long as|during|against|in (?:a|an|the) |for \d+ rounds?|for 1 (?:round|minute)|allies|ally|mount|companion|familiar|phantom|eidolon)\b/i;
+    if (!sometimes.test(s)) {
+      if ((m = /\b(?:base |land )?speed (?:increases|is increased) by \{(\d+)\}/i.exec(s)) || (m = /\bgains? an? \{(\d+)\}[- ]f(?:oo|ee)t (?:enhancement )?bonus to (?:his |her |its )?(?:base |land )?speed/i.exec(s))) {
+        stats.push({ stat: 'speed', type: 'untyped', v: Number(m[1]), at });
+      }
+      if ((m = /\b(?:gains?|has) (?:damage reduction|DR) \{(\d+)\}\/(—|-|cold iron|[a-z]+)/i.exec(s))) stats.push({ stat: 'dr', type: m[2].replace('-', '—'), v: Number(m[1]), at });
+      for (const r of s.matchAll(/\b(acid|cold|electricity|fire|sonic) resistance \{(\d+)\}|\bresistance \{(\d+)\} (?:to|against) (acid|cold|electricity|fire|sonic)/gi)) {
+        stats.push({ stat: `resist:${(r[1] || r[4]).toLowerCase()}`, type: 'untyped', v: Number(r[2] || r[3]), at });
+      }
+    }
+    lines.push(at ? { at, text: s } : { text: s });
+  }
+
+  // Lists of options (talents, hexes, revelations) and abilities you switch on don't give their bonuses all the time.
+  const chosen = /(talents?|hexes|revelations?|deeds|discoveries|exploits|arcanas?|tricks|powers|mercies|stunts|options|spells|mysteries|bloodlines?|curses?|insights|graces|domains?|order|patron|spirits?)$/i.test(name.replace(/\s*\((Ex|Su|Sp)\)$/, ''));
+  const switchedOn = /\bas an? (?:swift|move|standard|free|full-round|immediate) action\b|\btimes? per day\b|\brounds? per day\b|\bspends? (?:\d+|a|one) (?:point|use)|\bfor a number of rounds\b/i.test(clean);
+  const out = { lines, vals, stats: chosen || switchedOn ? [] : stats };
+  const skills = readClassSkills(clean);
+  if (skills.add.length || skills.remove.length || skills.set) out.classSkills = skills;
+  let m;
+  if ((m = /(?:skill ranks? (?:per level|at each level)[^.]*?|number of skill ranks equal to )(\d+) \+ (?:his |her )?Int/i.exec(clean))) out.ranks = Number(m[1]);
+  if (/\b(?:one|1) fewer spells? (?:slot )?(?:per day )?(?:of|at|for) each (?:spell )?level|one fewer spell per day of each level/i.test(clean)) out.fewerSpells = true;
+  // Bonus feats: "gains a bonus feat at 1st level and every 6 levels thereafter", or named ones.
+  const feats = [];
+  for (const s of sentences(clean)) {
+    if (!/\bbonus feats?\b/i.test(s) || /\b(?:does not|doesn’t|instead of|replaces?|loses?)\b/i.test(s)) continue;
+    if ((m = new RegExp(`at ${ORD} level,? and every (\\w+) levels? thereafter`, 'i').exec(s))) feats.push({ at: Number(m[1]), every: num(m[2]) });
+    else if ((m = new RegExp(`at ${ORD}(?: level)?(?:,| and) ((?:${ORD}(?: level)?,? (?:and )?)+)`, 'i').exec(s))) {
+      for (const l of [m[1], ...[...m[2].matchAll(/(\d+)(?:st|nd|rd|th)/g)].map((x) => x[1])]) feats.push({ at: Number(l) });
+    } else if (/\bgains? (?:a|one) bonus feat\b/i.test(s) || /\bas a bonus feat\b/i.test(s)) feats.push({ at: startOf(s) || featureStart || 1 });
+  }
+  if (feats.length) out.bonusFeats = feats;
+  const named = [...clean.matchAll(/\bgains? ([A-Z][\w’'-]*(?: [A-Z(][\w’'()-]*)*) as a bonus feat/g)].map((x) => x[1]);
+  if (named.length) out.featNames = named;
+  return out;
+}
+
+const countAt = (list, level) => (list || []).reduce((n, b) => n + (level < b.at ? 0 : b.every ? 1 + Math.floor((level - b.at) / b.every) : 1), 0);
+
+/**
+ * A feature worked out for a class level: { text, bonuses, classSkills, ranks, bonusFeats, fewerSpells }.
+ * text is its rules with the numbers filled in, leaving out the parts that come at higher levels.
+ */
+export function featureAt(fx, level, mods = {}) {
+  if (!fx) return null;
+  const fill = (t) => t.replace(/\{(\d+)\}/g, (_, i) => show(fx.vals[i], level, mods));
+  const text = (fx.lines || []).filter((l) => !l.at || l.at <= level).map((l) => fill(l.text)).join(' ');
+  const bonuses = (fx.stats || []).filter((b) => !b.at || b.at <= level)
+    .map((b) => ({ stat: b.stat, type: b.type, value: valueAt(fx.vals[b.v], level, mods) }));
+  return {
+    text,
+    bonuses,
+    classSkills: fx.classSkills || null,
+    ranks: fx.ranks ?? null,
+    bonusFeats: countAt(fx.bonusFeats, level),
+    featNames: fx.featNames || [],
+    fewerSpells: Boolean(fx.fewerSpells),
+  };
+}
+
+/** A feature's effects without its text, for the character creator: just what changes the numbers. Null if nothing does. */
+export function numbersOnly(fx) {
+  if (!fx || !(fx.stats?.length || fx.classSkills || fx.ranks != null || fx.bonusFeats || fx.featNames || fx.fewerSpells)) return null;
+  const { lines, ...rest } = fx;
+  return rest;
+}
