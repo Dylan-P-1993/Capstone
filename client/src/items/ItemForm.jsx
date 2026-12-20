@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BONUS_STATS, BONUS_TYPES, ITEM_SPELLS, USE_KINDS, USE_VERBS, cleanItem } from '../../../shared/pf1e/homebrew.js';
 import { copperToGold, goldToCopper } from '../../../shared/money.js';
 import MaterialSelect from './MaterialSelect.jsx';
+import { SLOT_KINDS } from '../../../shared/pf1e/slots.js';
 
 const KINDS = [['weapon', 'Weapon'], ['armor', 'Armor'], ['shield', 'Shield'], ['gear', 'Gear, worn item or usable item']];
 
@@ -13,7 +14,7 @@ function toForm(item) {
     price: item?.priceCp != null ? copperToGold(item.priceCp) : '0', enhancement: String(item?.enhancement ?? 0),
     damageDice: item?.damageDice ?? '1d8', crit: item?.crit ?? '×2', ranged: Boolean(item?.ranged), twoHanded: Boolean(item?.twoHanded),
     attackAbility: item?.attackAbility ?? '', armorBonus: String(item?.armorBonus ?? 1), armorCheck: String(item?.armorCheck ?? 0),
-    maxDex: item?.maxDex == null ? '' : String(item.maxDex), material: item?.material ?? '', bonuses: (item?.bonuses ?? []).map((b) => ({ ...b, value: String(b.value) })),
+    maxDex: item?.maxDex == null ? '' : String(item.maxDex), material: item?.material ?? '', slot: item?.slot ?? '', bonuses: (item?.bonuses ?? []).map((b) => ({ ...b, value: String(b.value) })),
     useKind: !u ? '' : u.spell ? 'spell' : u.thrown ? 'thrown' : u.lasting ? 'lasting' : 'note',
     verb: u?.verb ?? 'Drink', spell: u?.spell ?? 'cure-light-wounds', cl: String(u?.cl ?? 1),
     dice: u?.thrown?.dice ?? '1d6', damageKind: u?.thrown?.kind ?? 'fire', note: u?.note ?? u?.lasting?.note ?? '',
@@ -34,6 +35,7 @@ function fromForm(f) {
     priceCp: goldToCopper(f.price) ?? -1, enhancement: Number(f.enhancement || 0),
     damageDice: f.damageDice, crit: f.crit, ranged: f.ranged, twoHanded: f.twoHanded, attackAbility: f.attackAbility || undefined,
     armorBonus: f.armorBonus, armorCheck: f.armorCheck, maxDex: f.maxDex, material: f.category === 'gear' ? undefined : f.material || undefined,
+    slot: f.category === 'gear' ? f.slot || undefined : undefined,
     bonuses: f.bonuses.map((b) => ({ ...b, value: Number(b.value) })),
     customUse: use, charges: f.charges,
   };
@@ -98,6 +100,16 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
         </div>
       )}
 
+      {f.category === 'gear' && (
+        <div className="item-form-row">
+          <label>Worn on
+            <select {...field('slot')}>
+              <option value="">Not worn, or anywhere</option>
+              {Object.entries(SLOT_KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
       <fieldset className="item-bonuses">
         <legend>Bonuses while worn or wielded</legend>
         {f.bonuses.map((b, i) => (

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
-import { USABLE_GROUPS, USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { SPELL_EFFECTS } from '../../../shared/pf1e/magic.js';
 import { describeItem, usableOf } from '../../../shared/pf1e/homebrew.js';
 import { copperToGold, formatCoins, goldToCopper } from '../../../shared/money.js';
 import ItemPicker from '../items/ItemPicker.jsx';
+import AddItems from './AddItems.jsx';
+import { SLOTLESS, spotLabel, spotsFor } from '../../../shared/pf1e/slots.js';
 import { ActionNote, TargetChooser } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
 import { ruleProps } from '../rules/ruleRef.js';
@@ -13,20 +14,23 @@ import { materialName } from '../../../shared/pf1e/materials.js';
 
 const ORDER = { weapon: 0, armor: 1, shield: 2, gear: 3 };
 const byKind = (a, b) => ORDER[a.category] - ORDER[b.category] || a.name.localeCompare(b.name);
-// What the wear button says for each kind of item.
-const WEAR = { weapon: ['Wield', 'Put away'], armor: ['Wear', 'Take off'], shield: ['Hold', 'Put away'], gear: ['Wear', 'Take off'] };
+/** True if an item is worn or ready, so it shows in the Gear section instead of the pack. */
+export const isWorn = (i) => Boolean(i.wornAt) || (i.equipped && (i.category !== 'gear' || i.bonuses?.length > 0));
+/** Plain gear like rope: carried, never worn. */
+const plainGear = (i) => i.category === 'gear' && !i.slot && !i.bonuses?.length;
 
 /**
- * Everything the character carries: money, weapons, armor, gear and anything not identified yet.
- * Usable items have a button that uses them and applies what they do. The GM can hand out loot and identify things here.
+ * Everything the character carries but isn't wearing: money, the pack and anything not identified yet.
+ * Worn gear is in the Gear section. Usable items have a button that uses them; the player and the GM can both add items,
+ * and the GM can also give homebrew and mystery items and identify things.
  */
 export default function Inventory({ ch, party, onCharacter }) {
   const { act, note, busy } = useSheetAction(ch.id, onCharacter);
-  const items = [...ch.items].sort(byKind);
+  const items = ch.items.filter((i) => !isWorn(i)).sort(byKind);
   const gm = ch.viewerRole === 'gm';
   return (
     <section className="inventory" id="gear" aria-labelledby="gear-heading">
-      <h2 id="gear-heading">Gear</h2>
+      <h2 id="gear-heading">Inventory</h2>
       <Purse ch={ch} onCharacter={onCharacter} />
       <ActionNote note={note} />
       {items.length ? (
@@ -34,7 +38,7 @@ export default function Inventory({ ch, party, onCharacter }) {
           {items.map((i) => <ItemLine key={i.id} item={i} ch={ch} party={party} act={act} busy={busy} />)}
         </ul>
       ) : (
-        <p className="muted">No gear yet.</p>
+        <p className="muted">Nothing in the pack.</p>
       )}
       {ch.unidentified?.length > 0 && (
         <>
@@ -44,7 +48,7 @@ export default function Inventory({ ch, party, onCharacter }) {
           </ul>
         </>
       )}
-      {ch.canEdit && <AddItem act={act} busy={busy} />}
+      {ch.canEdit && <AddItems act={act} busy={busy} gm={gm} />}
       {gm && (ch.campaignId || ch.npcOf) && <GiveLoot ch={ch} act={act} busy={busy} />}
     </section>
   );
@@ -100,8 +104,9 @@ function ItemLine({ item, ch, party, act, busy }) {
   const [choosing, setChoosing] = useState(false);
   const [open, setOpen] = useState(false);
   const known = usableOf(item);
-  const plainGear = item.category === 'gear' && !known && !item.bonuses?.length && item.charges == null;
-  const wearable = item.category !== 'gear' || item.bonuses?.length > 0;
+  const pile = item.category === 'gear' && !known && !item.bonuses?.length && item.charges == null;
+  // Where it could be worn. Plain gear is only carried.
+  const spots = plainGear(item) ? [] : spotsFor(item);
   // A potion or wand of a healing or buff spell can go on someone else in the party.
   const others = known?.spell && !SPELL_EFFECTS[known.spell]?.self ? party.filter((p) => p.id !== ch.id) : [];
   const empty = item.charges != null && item.charges <= 0;
@@ -118,7 +123,6 @@ function ItemLine({ item, ch, party, act, busy }) {
         <span className="item-name" {...ruleProps(item.entryId ? { id: item.entryId } : { kind: 'spell', name: known?.spell?.replace(/-/g, ' ') })}>{materialName(item)}</span>
         {item.quantity > 1 && <span className="item-count"> ×{item.quantity}</span>}
         {item.charges != null && <span className="muted small"> · {empty ? 'empty' : `${item.charges} charge${item.charges === 1 ? '' : 's'}`}</span>}
-        {wearable && <span className="muted small"> · {item.equipped ? (item.category === 'weapon' ? 'ready' : 'worn') : 'carried'}</span>}
         {summary && <div className="muted small">{summary}</div>}
         {item.description && (
           <button type="button" className="link-button small" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -129,17 +133,24 @@ function ItemLine({ item, ch, party, act, busy }) {
       </div>
       {ch.canEdit && (
         <div className="item-actions">
-          {plainGear && (
+          {pile && (
             <span className="prepare">
               <button type="button" className="step" aria-label={`One fewer ${item.name}`} disabled={busy || item.quantity <= 1} onClick={() => setQuantity(item.quantity - 1)}>−</button>
               <button type="button" className="step" aria-label={`One more ${item.name}`} disabled={busy || item.quantity >= 9999} onClick={() => setQuantity(item.quantity + 1)}>+</button>
             </span>
           )}
-          {wearable && (
+          {spots.length === 1 && (
             <button type="button" className="button small ghost" disabled={busy}
-              onClick={() => act(`/items/${item.id}/equip`, { body: { equipped: !item.equipped } })}>
-              {WEAR[item.category][item.equipped ? 1 : 0]}
+              onClick={() => act(`/items/${item.id}/equip`, { body: { equipped: true, at: spots[0] } })}>
+              {item.category === 'weapon' ? 'Wield' : 'Equip'}
             </button>
+          )}
+          {spots.length > 1 && (
+            <select className="equip-select" value="" disabled={busy} aria-label={`Equip ${item.name} on`}
+              onChange={(e) => e.target.value && act(`/items/${item.id}/equip`, { body: { equipped: true, at: e.target.value } })}>
+              <option value="">{item.category === 'weapon' ? 'Wield in…' : 'Equip on…'}</option>
+              {[...new Set(spots)].map((s) => <option key={s} value={s}>{s === SLOTLESS ? 'Slotless' : spotLabel(s)}</option>)}
+            </select>
           )}
           {known && (
             <button type="button" className="button small" disabled={busy || empty} onClick={() => (others.length ? setChoosing(true) : use(null))}>
@@ -147,7 +158,7 @@ function ItemLine({ item, ch, party, act, busy }) {
             </button>
           )}
           <button type="button" className="chip-x" aria-label={`Remove ${item.name}`} disabled={busy}
-            onClick={() => (plainGear || window.confirm(`Remove ${item.name} from the sheet?`)) && act(`/items/${item.id}`, { method: 'DELETE' })}>
+            onClick={() => (pile || window.confirm(`Remove ${item.name} from the sheet?`)) && act(`/items/${item.id}`, { method: 'DELETE' })}>
             ×
           </button>
         </div>
@@ -208,58 +219,12 @@ function GiveLoot({ ch, act, busy }) {
   };
   return (
     <div className="give-loot">
-      <h3 className="small-heading">Give loot <span className="muted small">(only you see this)</span></h3>
+      <h3 className="small-heading">Give from your item library <span className="muted small">(only you see this)</span></h3>
       <ItemPicker campaignId={campaignId} library={library.data?.items || []} onLibraryChange={library.reload}
         onSubmit={give} submitLabel="Give" busy={busy}>
         <input type="number" min="1" max="999" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="How many" className="count" />
         <label className="check small"><input type="checkbox" checked={mystery} onChange={(e) => setMystery(e.target.checked)} /> Unidentified</label>
       </ItemPicker>
     </div>
-  );
-}
-
-/** Adds a potion, wand or alchemical item from the list, or any other gear by name. */
-function AddItem({ act, busy }) {
-  const [pick, setPick] = useState('');
-  const [name, setName] = useState('');
-  const [quantity, setQuantity] = useState('1');
-  const custom = pick === 'custom';
-  const count = Number.parseInt(quantity, 10);
-  const ready = (custom ? name.trim() : pick) && count >= 1 && count <= 999;
-  const add = async (e) => {
-    e.preventDefault();
-    if (!ready) return;
-    const body = custom ? { name: name.trim(), quantity: count } : { useId: pick, quantity: count };
-    if (await act('/items', { body })) {
-      setPick('');
-      setName('');
-      setQuantity('1');
-    }
-  };
-  return (
-    <form className="add-row add-item" onSubmit={add}>
-      <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Item to add">
-        <option value="">Add an item…</option>
-        {USABLE_GROUPS.map((g) => (
-          <optgroup key={g.group} label={g.group}>
-            {g.items.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.name} ({i.price.toLocaleString('en-US')} gp)
-              </option>
-            ))}
-          </optgroup>
-        ))}
-        <option value="custom">Something else…</option>
-      </select>
-      {custom && (
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Like Arrows or Rations" aria-label="Item name" maxLength={100} />
-      )}
-      {pick && !USABLE_ITEMS[pick]?.charges && (
-        <input type="number" min="1" max="999" inputMode="numeric" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="How many" className="count" />
-      )}
-      <button type="submit" className="button small" disabled={busy || !ready}>
-        Add
-      </button>
-    </form>
   );
 }

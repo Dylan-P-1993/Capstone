@@ -14,6 +14,7 @@ import DiceTray from '../components/DiceTray.jsx';
 import { parseDice, threatRange } from '../../../shared/pf1e/dice.js';
 import Spellbook from '../sheet/Spellbook.jsx';
 import Inventory from '../sheet/Inventory.jsx';
+import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
 
 const ABILITY_NAMES = {
@@ -343,6 +344,7 @@ export default function CharacterSheet() {
       <RacialTraits race={s.race} raceId={ch.raceId} traits={s.racialTraits || []} />
       <ClassFeatures ch={ch} />
       <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
+      <GearSlots ch={ch} onCharacter={replace} />
       <Inventory ch={ch} party={party} onCharacter={replace} />
       <section>
         <h2>Feats</h2>
