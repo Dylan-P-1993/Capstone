@@ -174,3 +174,35 @@ test('an archetype that replaces the bloodline takes the choice away, and builds
   assert.deepEqual(ok.problems.filter((p) => /Sorcerer/.test(p)), []);
   assert.deepEqual(ok.input.choices.classOptions, { [SORCERER]: { bloodline: [`${SORCERER}#draconic`] } });
 });
+
+test('bloodrager bloodlines and warpriest blessings are added to the rules library, with a license notice for each book', async () => {
+  const { readRuleBatches, CLASS_OPTIONS_FILE } = await import('../src/db/seedRules.js');
+  const { readFileSync } = await import('node:fs');
+  const section15 = JSON.parse(readFileSync(new URL('../data/pf1e-section15.json', import.meta.url), 'utf8'));
+  const rows = [];
+  for await (const batch of readRuleBatches(CLASS_OPTIONS_FILE)) rows.push(...batch);
+  const bloodlines = rows.filter((r) => r.subtype === 'bloodrager_bloodline');
+  const blessings = rows.filter((r) => r.subtype === 'warpriest_blessing');
+  assert.equal(bloodlines.length, 24);
+  assert.equal(blessings.length, 47);
+  assert.ok(rows.every((r) => section15[r.source.book]), 'every book has its Section 15 notice');
+  // Setting names are taken out: the Godclaw blessing is the Five Laws, and gods aren't listed.
+  assert.ok(blessings.some((r) => r.name === 'Five Laws') && !rows.some((r) => /Godclaw|Deities/.test(r.name + r.bodyHtml)));
+  // Each sits under its list, which links to it.
+  const list = rows.find((r) => r.id === 'pf1e:extra:class-options/bloodrager-bloodlines');
+  assert.ok(bloodlines.every((r) => r.parentId === list.id && list.bodyHtml.includes(r.id)));
+
+  // Read as options: every power at its level, the usual levels where the text doesn't say.
+  const page = { id: 'pf1e:acg:classes/bloodrager', body_html: '', data: { progression: { features: [] } } };
+  const entries = new Map(rows.map((r) => [r.id, { id: r.id, name: r.name, body_html: r.bodyHtml }]));
+  const [g] = classOptionGroups(page, new Map([[page.id, page]]), entries);
+  const phoenix = g.options.find((o) => o.name === 'Phoenix');
+  assert.deepEqual(phoenix.features.slice(2).map((f) => f.level), [1, 4, 8, 12, 16, 20]);
+  // Bloodline powers work while bloodraging, so nothing is added to the sheet.
+  assert.ok(g.options.every((o) => o.features.every((f) => !f.fx.stats?.length)));
+  const war = { id: 'pf1e:acg:classes/warpriest', body_html: '', data: { progression: { features: [] } } };
+  const [b] = classOptionGroups(war, new Map([[war.id, war]]), entries);
+  assert.deepEqual(b.slots.map((s) => s.level), [1, 1]);
+  assert.deepEqual(b.options.find((o) => o.name === 'War').features.map((f) => [f.name, f.level]), [['War Mind (minor)', 1], ['Battle Lust (major)', 10]]);
+  assert.deepEqual(b.options.find((o) => o.name === 'Cooperation (Community)').features.map((f) => f.name), ['Team Effort (minor)', 'Fight as One (major)']);
+});

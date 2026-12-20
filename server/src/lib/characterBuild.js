@@ -7,7 +7,7 @@ import { archetypesByClass, forgetArchetypes } from './archetypes.js';
 import { numbersOnly } from '../../../shared/pf1e/featureEffects.js';
 import { isCoreClass } from '../../../shared/pf1e/classFeatures.js';
 import { baseFeaturesByClass } from './classFeatureText.js';
-import { classOptionsFor } from './classOptions.js';
+import { classOptionsFor, forgetClassOptions } from './classOptions.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
@@ -21,6 +21,7 @@ let classCache = null;
 export function forgetClasses() {
   classCache = null;
   forgetArchetypes();
+  forgetClassOptions();
 }
 let tableCache = null;
 

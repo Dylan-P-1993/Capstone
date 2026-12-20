@@ -83,6 +83,12 @@ export const OPTION_GROUPS = {
   shadowdancer: [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i, from: ROGUE_TALENTS }],
   sorcerer: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', from: [{ page: ['Sorcerer Bloodlines'] },
     { under: `${APG}/sorcerer/bloodlines` }, { under: 'pf1e:mc:rules/ghouls/new-rules/ghoul-sorcerer-bloodline' }] }],
+  // Not in the rules library, so added from data/pf1e-class-options.ndjson.gz. Bloodline powers work while bloodraging
+  // and blessings when called on, so they're shown, not added.
+  bloodrager: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', situational: true, ladder: [1, 4, 8, 12, 16, 20],
+    from: [{ under: 'pf1e:extra:class-options/bloodrager-bloodlines' }] }],
+  warpriest: [{ key: 'blessing', label: 'Blessings', path: true, slots: [1, 1], feature: 'blessings', situational: true,
+    from: [{ under: 'pf1e:extra:class-options/warpriest-blessings' }] }],
   'stalwart-defender': [{ key: 'power', label: 'Defensive powers', slots: /^defensive power/i, from: [{ page: ['Defensive Powers'] }] }],
   witch: [
     { key: 'patron', label: 'Patron', path: true, slots: [1], feature: 'patron', from: [{ page: ['Patron Spells'] }, { under: `${UM}/witch/witch-patron-themes` }] },
@@ -212,9 +218,9 @@ function minLevelOf(text, name, levels) {
 }
 
 /** A feature of an option, with what its text says worked out. Class skill sections that only list skills say so. */
-function feature(name, text, level = null) {
+function feature(name, text, level = null, fallback = null) {
   const said = /^class skills?$|^skills$/i.test(name) && !/class skill/i.test(text) ? `You add ${text.replace(/\.$/, '')} to your list of class skills.` : text;
-  return { name, level: level || levelOf(text) || (/final revelation/i.test(name) ? 20 : 1), fx: readFeature(said, name) };
+  return { name, level: level || levelOf(text) || fallback || (/final revelation/i.test(name) ? 20 : 1), fx: readFeature(said, name) };
 }
 
 /** An option that's one ability (a rage power, a hex): its whole text is the feature. */
@@ -231,7 +237,8 @@ function pathOption(node, id, group) {
   const features = [];
   const sub = {};
   let replaces = null;
-  const walk = (children) => {
+  // Powers whose text doesn't say their level come at the usual ones, in order (a bloodrager's at 1st, 4th, 8th...).
+  const walk = (children, ladder = null) => {
     for (const c of children) {
       if (SKIP.test(c.name)) continue;
       // A subdomain swaps one power of its domain: "replaces the holy lance power of the Good domain".
@@ -245,10 +252,10 @@ function pathOption(node, id, group) {
         // A heading's own text comes first, unless it only introduces what's under it.
         const own = shortText(c.html);
         if (own && !INTRO.test(c.name)) features.push(feature(cleanName(c.name), own));
-        walk(c.children);
+        walk(c.children, group.ladder && /powers/i.test(c.name) ? group.ladder : null);
       } else if (!INTRO.test(c.name)) {
         const text = shortText(c.html);
-        if (text) features.push(feature(cleanName(c.name), text));
+        if (text) features.push(feature(cleanName(c.name), text, null, ladder?.[children.indexOf(c)]));
       }
     }
   };
