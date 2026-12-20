@@ -6,7 +6,7 @@ import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { normalizeSlot } from '../../../shared/pf1e/slots.js';
 
 // Rules entries that aren't things you carry, like weapon special abilities and siege engines.
-const NOT_ITEMS = /weapon-special-abilit|siege|construct-modifications|power-generators|special-materials|primitive-materials|spellcasting-and-services|transport|\/mounts/;
+const NOT_ITEMS = /weapon-special-abilit|armor-special-abilit|siege|construct-modifications|power-generators|special-materials|primitive-materials|spellcasting-and-services|transport|\/mounts/;
 // Which group an entry goes in, from where it sits in the rules library. The first match wins.
 const GROUPS = [
   [/cursed/, 'Cursed items'], [/artifact/, 'Artifacts'], [/intelligent-items/, 'Intelligent items'], [/mythic-items/, 'Mythic items'],

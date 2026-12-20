@@ -262,3 +262,21 @@ test('every extra rules file has a license notice, a book and a unique id for ea
   // Archetypes keep their own ids too.
   for await (const batch of readRuleBatches(ARCHETYPES_FILE)) for (const r of batch) assert.ok(!ids.has(r.id), r.id);
 });
+
+test('added prestige classes load like the library’s own, with their skills, hit die and progressions', async () => {
+  const { readRuleBatches, EXTRA_FILES } = await import('../src/db/seedRules.js');
+  const { classFromEntry } = await import('../../shared/pf1e/build.js');
+  const file = EXTRA_FILES().find((f) => f.endsWith('pf1e-extra-classes.ndjson.gz'));
+  const classes = [];
+  for await (const batch of readRuleBatches(file)) classes.push(...batch.filter((r) => r.kind === 'class'));
+  assert.ok(classes.length >= 90);
+  for (const c of classes) {
+    const k = classFromEntry({ id: c.id, name: c.name, data: c.data });
+    assert.ok(k.hitDie && k.bab && k.saves && k.prestige, c.name);
+    assert.ok(k.classSkills.length > 0 && k.skillRanksPerLevel > 0, `${c.name}: ${k.classSkills.length} skills, ${k.skillRanksPerLevel} ranks`);
+  }
+  const grave = classes.find((c) => c.name === 'Agent of the Grave');
+  assert.equal(grave.data.progression.babProgression, '1/2');
+  assert.deepEqual(grave.data.progression.saves, { fortitude: 'good', reflex: 'poor', will: 'good' });
+  assert.ok(grave.data.classSkills.includes('Knowledge (arcana)'));
+});
