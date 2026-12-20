@@ -310,6 +310,7 @@ Items in requests are `{ homebrewId }` (the campaign's library), `{ useId }` (a 
 | POST | `/characters/:id/loot` | Owner or GM | an item, `quantity?`, `identified?` | `{ message, character }`. It goes on if its slot is free. Only the GM can give `homebrewId` items or `identified: false` mystery items |
 | POST | `/characters/:id/items/:itemId/identify` | GM | | `{ message, character }` |
 | POST | `/characters/:id/items/:itemId/equip` | Owner or GM | `{ equipped, at? }` | `{ character }`. `at` is a slot from `shared/pf1e/slots.js`, like `ring2` or `main-hand`; left out, the first free one. Whatever was there comes off (a weapon stays ready, out of hand) |
+| PATCH | `/characters/:id/items/:itemId` | Owner or GM | `{ quantity }` for gear, or `{ enhancement?, material? }` for a weapon, armor or shield | `{ character }` |
 | GET | `/characters/:id/progress` | Member | | `{ progress, version, sheetVersion }`; `sheetVersion` changes whenever anything on the sheet does |
 | GET | `/campaigns/:id/items` | GM | | `{ items }`: the homebrew library |
 | POST | `/campaigns/:id/items` | GM | `{ item }` | `201 { item }` |
