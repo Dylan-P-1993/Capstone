@@ -1175,3 +1175,16 @@ body.has-ad-bar { padding-bottom: 104px; }
 .rank-input { width: 4.2rem; padding: 0.1rem 0.3rem; }
 .skill-edit { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .item-tweak { flex-basis: 100%; margin: 0.2rem 0 0; }
+
+/* Archetypes in the creator. */
+.archetype-picker { flex-basis: 100%; }
+.archetype-picker p { margin: 0.2rem 0; }
+.archetype-list { display: grid; gap: 0.4rem; margin-top: 0.3rem; }
+.archetype-list > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; max-height: 32rem; overflow-y: auto; }
+.archetype-list > ul > li { padding: 0.4rem 0.6rem; border: 1px solid rgba(110, 85, 45, 0.25); border-radius: 4px; }
+.archetype-list > ul > li.chosen { border-color: var(--gold); background: rgba(226, 194, 122, 0.18); }
+.archetype-features { margin: 0.2rem 0 0.3rem 1.2rem; padding: 0; }
+.class-list .archetype-list li, .class-list .archetype-features li { display: block; padding: 0; border: 0; }
+.class-list .archetype-list > ul > li { padding: 0.4rem 0.6rem; border: 1px solid rgba(110, 85, 45, 0.25); }
+.class-list .archetype-list > ul > li.chosen { border-color: var(--gold); }
+.archetype-features li { margin: 0.1rem 0; list-style: disc; }

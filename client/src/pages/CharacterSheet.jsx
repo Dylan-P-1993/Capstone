@@ -474,7 +474,7 @@ function ClassFeatures({ ch }) {
     for (const f of c.features) {
       const base = f.name.replace(/\s+(\+?\d+(d\d+)?|\(.*\))$/, '');
       const seen = byBase.get(base);
-      byBase.set(base, { name: f.name, level: seen?.level ?? f.level, count: (seen?.count ?? 0) + (seen && seen.name !== f.name ? 0 : 1) });
+      byBase.set(base, { name: f.name, level: seen?.level ?? f.level, entryId: f.entryId, count: (seen?.count ?? 0) + (seen && seen.name !== f.name ? 0 : 1) });
     }
     return { ...c, list: [...byBase.values()] };
   }).filter((c) => c.list.length);
@@ -484,11 +484,13 @@ function ClassFeatures({ ch }) {
       <h2>Class features <span className="muted small">(right-click one to read it)</span></h2>
       {groups.map((c) => (
         <p key={c.classId} className="feature-line">
-          <strong {...ruleProps({ id: c.classId })}>{c.className}:</strong>{' '}
+          <strong {...ruleProps({ id: c.classId })}>{c.className}</strong>
+          {c.archetypes?.map((a) => <span key={a.id} className="muted"> (<span {...ruleProps({ id: a.id })}>{a.name}</span>)</span>)}
+          <strong>:</strong>{' '}
           {c.list.map((f, i) => (
             <span key={f.name}>
               {i > 0 && ', '}
-              <span className="feature-name" {...ruleProps({ kind: 'class-feature', name: f.name, classId: c.classId })}>{f.name}</span>
+              <span className="feature-name" {...(f.entryId ? ruleProps({ id: f.entryId }) : ruleProps({ kind: 'class-feature', name: f.name, classId: c.classId }))}>{f.name}</span>
               {f.count > 1 && <span className="muted small"> ×{f.count}</span>}
             </span>
           ))}

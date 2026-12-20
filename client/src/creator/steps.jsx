@@ -15,6 +15,7 @@ import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
+import ArchetypePicker from './archetypes.jsx';
 
 const ALIGNMENT_NAMES = {
   LG: 'Lawful good', NG: 'Neutral good', CG: 'Chaotic good',
@@ -271,6 +272,7 @@ export function ClassesStep({ build, update, options, classesById }) {
           options={options}
           classesById={classesById}
           onChange={setClasses}
+          update={update}
         />
       ))}
       <MythicLevels build={build} update={update} />
@@ -280,7 +282,7 @@ export function ClassesStep({ build, update, options, classesById }) {
   );
 }
 
-function ClassTrack({ track, label, build, options, classesById, onChange }) {
+function ClassTrack({ track, label, build, options, classesById, onChange, update }) {
   const [adding, setAdding] = useState('');
   const mine = build.classes.filter((c) => (c.track ?? 1) === track);
   const total = mine.reduce((s, c) => s + c.levels, 0);
@@ -333,6 +335,7 @@ function ClassTrack({ track, label, build, options, classesById, onChange }) {
               <button type="button" className="link-button" onClick={() => remove(c.id)} aria-label={`Remove ${info.name}`}>
                 Remove
               </button>
+              <ArchetypePicker cls={info} build={build} update={update} />
             </li>
           );
         })}

@@ -15,6 +15,7 @@ import { SkillsStep, FeatsStep } from '../creator/steps.jsx';
 import { WeaponTraining } from '../creator/choices.jsx';
 import { MythicStep, NewTierPicks, buildLevel } from '../creator/mythic.jsx';
 import { ABILITY_NAMES, signed } from '../creator/format.js';
+import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 
 const ORDINAL = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
@@ -300,7 +301,8 @@ function Gains({ before, after, final, start, picks, classesById, boost, tierNow
       <ul className="gain-classes">
         {Object.entries(picks).filter(([, id]) => id).map(([track, id]) => {
           const c = final.classes.find((k) => k.id === id && (k.track ?? 1) === Number(track));
-          return <ClassGains key={track} classId={id} name={classesById[id]?.name} classLevel={c?.levels} rulesBase={rulesBase} />;
+          return <ClassGains key={track} classId={id} name={classesById[id]?.name} classLevel={c?.levels} rulesBase={rulesBase}
+            archetypes={pickedArchetypes(classesById[id], final.choices)} />;
         })}
       </ul>
       {rows.length > 0 && (
@@ -326,10 +328,11 @@ function Gains({ before, after, final, start, picks, classesById, boost, tierNow
   );
 }
 
-/** The class features the picked class gets at its new level, from the rules library's class table. */
-function ClassGains({ classId, name, classLevel, rulesBase }) {
+/** The class features the picked class gets at its new level, from the rules library's class table and any archetype. */
+function ClassGains({ classId, name, classLevel, rulesBase, archetypes = [] }) {
   const entry = useApi(`/rules/entries/${classId}`);
-  const features = (entry.data?.entry?.data?.progression?.features || []).filter((f) => Number(f.level) === classLevel);
+  const table = (entry.data?.entry?.data?.progression?.features || []).map((f) => ({ ...f, level: Number(f.level) }));
+  const features = featuresWithArchetypes(table, classLevel, archetypes).filter((f) => f.level === classLevel);
   return (
     <li>
       <h3>{name} {classLevel}</h3>
@@ -337,7 +340,7 @@ function ClassGains({ classId, name, classLevel, rulesBase }) {
         <Loading label="Reading the class table…" />
       ) : features.length ? (
         <ul className="feature-list">
-          {features.map((f) => <li key={f.name}>{f.name}</li>)}
+          {features.map((f) => <li key={f.name}>{f.name}{f.archetype && <span className="muted small"> ({f.archetype})</span>}</li>)}
         </ul>
       ) : (
         <p className="muted small">No new class features at this level.</p>
