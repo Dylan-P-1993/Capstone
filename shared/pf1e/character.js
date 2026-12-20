@@ -10,6 +10,7 @@ import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
 import { mythicBoosts, mythicSheet } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
+import { featureAt } from './featureEffects.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -91,7 +92,30 @@ function trackTotals(classes) {
   return t;
 }
 
-/** Adds up every class's features (see classFeatures.js). */
+/**
+ * The archetype features each class has reached: [{ cls, archetype, feature }]. Features carry fx, what the server
+ * read from their rules text (see featureEffects.js).
+ */
+function archetypeFeatures(classes, choices) {
+  return classes.flatMap((cls) => pickedArchetypes(cls, choices).flatMap((a) => a.features
+    .filter((f) => (f.level || 1) <= cls.levels)
+    .map((feature) => ({ cls, archetype: a.name, feature }))));
+}
+
+/** A class with its archetypes' class skills and skill ranks worked in. */
+function shapeClass(cls, parts) {
+  let skills = [...(cls.classSkills || [])];
+  let ranks = cls.skillRanksPerLevel;
+  for (const p of parts.filter((x) => x.cls === cls)) {
+    const r = featureAt(p.feature.fx, cls.levels);
+    if (!r) continue;
+    if (r.classSkills?.set) skills = [...r.classSkills.set];
+    skills = skills.filter((n) => !r.classSkills?.remove.includes(n)).concat(r.classSkills?.add || []);
+    if (r.ranks != null) ranks = r.ranks;
+  }
+  return { ...cls, classSkills: [...new Set(skills)], skillRanksPerLevel: ranks };
+}
+
 /** Every class's features added up. choices.archetypes says which archetypes each class took (see archetypes.js). */
 function allClassFeatures(classes, choices = {}) {
   const f = {
@@ -125,7 +149,7 @@ function allClassFeatures(classes, choices = {}) {
  * Spells per day, bonus spells, save DCs and concentration for each spellcasting class,
  * with the spells the character has at each level and how many they can still cast today.
  */
-function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}) {
+function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer = new Set()) {
   return classes.filter(castsSpells).map((c) => {
     const abMod = m[c.spellStat];
     const table = c.spellsPerDay?.[c.levels];
@@ -145,7 +169,8 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}) {
       if (!m2) return; // "—" means none yet
       // Bonus spells from a high ability score (Core Rulebook, Table 1-3). None for cantrips.
       const bonus = spellLevel > 0 && abMod >= spellLevel ? Math.floor((abMod - spellLevel) / 4) + 1 : 0;
-      const perDay = Number(m2[1]) + bonus;
+      // Some archetypes cast one fewer spell of each level (diminished spellcasting).
+      const perDay = Math.max(0, Number(m2[1]) - (fewer.has(c.id) && spellLevel > 0 ? 1 : 0)) + bonus;
       const domain = Number(m2[2] || 0);
       const spells = spellbook.filter((s) => s.classId === c.id && s.level === spellLevel).sort((a, b) => a.name.localeCompare(b.name));
       // Spontaneous casters use up slots; prepared casters use up the copies they prepared.
@@ -202,8 +227,10 @@ export function computeCharacter(c) {
   const situational = [];
   const note = (target, text, source) => situational.push({ target, text, source });
 
-  // Classes (one track, or two for gestalt).
-  const classes = c.classes || [];
+  // Classes (one track, or two for gestalt), with their archetypes' class skills and skill ranks.
+  const archParts = archetypeFeatures(c.classes || [], choices).filter((p) => p.feature.fx);
+  const classes = (c.classes || []).map((k) => shapeClass(k, archParts));
+  for (const p of archParts) p.cls = classes.find((k) => k.id === p.cls.id);
   const tracks = c.gestalt
     ? [1, 2].map((n) => trackTotals(classes.filter((k) => (k.track ?? 1) === n)))
     : [trackTotals(classes)];
@@ -219,7 +246,7 @@ export function computeCharacter(c) {
   // Bonuses from spells and potions (see magic.js).
   // Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends.
   const wornGear = (c.items || []).filter((i) => i.equipped !== false && i.bonuses?.length).map((i) => ({ name: i.name, bonuses: i.bonuses }));
-  const fx = sumEffects([...(c.effects || []), ...wornGear]);
+  const fxBase = sumEffects([...(c.effects || []), ...wornGear]);
   if (features.uncannyDodge && conditions.includes('flat-footed')) {
     cond.loseDexToAc = sumConditions(conditions.filter((n) => n !== 'flat-footed')).loseDexToAc;
   }
@@ -232,11 +259,16 @@ export function computeCharacter(c) {
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
-    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (cond[ab] || 0) + fx(ab));
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (cond[ab] || 0) + fxBase(ab));
     abilities[ab] = { base: c.abilities[ab], score, mod: mod(score) };
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
   const scores = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].score]));
+
+  // Archetype features worked out for each class's level and the character's scores.
+  const archDone = archParts.map((p) => ({ ...p, r: featureAt(p.feature.fx, p.cls.levels, m) }));
+  const archBonuses = archDone.map((p) => ({ name: p.feature.name, bonuses: p.r.bonuses.filter((b) => !/^(dr|resist:)/.test(b.stat)) }));
+  const fx = sumEffects([...(c.effects || []), ...wornGear, ...archBonuses]);
 
   // Feats, with what each one does.
   const feats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
@@ -255,7 +287,8 @@ export function computeCharacter(c) {
   if (mythic) mythic.powerUsed = Math.min(mythic.powerMax, Math.max(0, c.mythicPowerUsed || 0));
 
   // Feat slots: one at 1st level and every odd level, plus human, class and mythic bonus feats.
-  const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0);
+  const archFeats = sum(archDone.map((p) => p.r.bonusFeats));
+  const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0) + archFeats;
   if (feats.length > featSlots) warnings.push(`${feats.length} feats chosen, but only ${featSlots} available.`);
 
   // Hit points: max die at 1st level, average (rounded up) after that, plus Con, Toughness and favored class.
@@ -317,10 +350,10 @@ export function computeCharacter(c) {
   const cmbAbility = hasFeat('agile-maneuvers') ? Math.max(m.str, m.dex) : m.str;
   const fxAttack = fx('attack');
   const fxDamage = fx('damage');
-  const cmb = cmbBab + cmbAbility + size.cmb + cond.attack + fxAttack;
+  const cmb = cmbBab + cmbAbility + size.cmb + cond.attack + fxAttack + fx('cmb');
   // Armor limits Dex to AC but not to CMD.
   const cmdDex = cond.loseDexToAc ? Math.min(0, m.dex) : m.dex;
-  const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther;
+  const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther + fx('cmd');
 
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
   const weight = armor ? armor.weight : 'none';
@@ -433,7 +466,8 @@ export function computeCharacter(c) {
       + (def.name === 'Knowledge' ? features.knowledgeBonus : 0)
       + featBonus
       + (def.armorCheck ? armorCheck : 0)
-      + cond.skillsAll + (cond.skillsByAbility[def.ability] || 0) + (cond.skillsNamed[name] || 0) + fx('skills');
+      + cond.skillsAll + (cond.skillsByAbility[def.ability] || 0) + (cond.skillsNamed[name] || 0) + fx('skills')
+      + fx(`skill:${name}`) + (name !== baseSkill(name) ? fx(`skill:${baseSkill(name)}`) : 0);
     const untrained = features.allUntrained || (def.name === 'Knowledge' && features.knowledgeUntrained);
     return { name, ability: def.ability, ranks, classSkill, total, usable: !(def.trainedOnly && ranks === 0 && !untrained) };
   });
@@ -447,10 +481,32 @@ export function computeCharacter(c) {
   for (const [target, text] of race.situational || []) note(target, fill(text), race.name);
   for (const f of feats) if (f.info?.note) note(f.info.note[0], fill(f.info.note[1], f.choice), 'Feat');
   for (const [target, text, source] of features.notes) note(target, text, source);
+  for (const p of archDone) for (const n of p.r.featNames) note('other', `Bonus feat: ${n}`, p.archetype);
   if (mythic) note('other', `Surge: spend one use of mythic power to add ${mythic.surge} to any d20 roll you just made`, 'Mythic');
   if (mythic?.tier >= 5) note('saves', 'Mythic Saving Throws: a successful save against a non-mythic effect means no effect at all', 'Mythic');
 
   const spellResistance = race.spellResistance ? race.spellResistance + level : null;
+  // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
+  const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
+    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type })))];
+  const drBest = {};
+  for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
+  const resistBest = {};
+  // A race's "cold, electricity or fire 5" (pick one) stays as written.
+  const plainResist = /^\w+ \d+(, \w+ \d+)*$/.test(race.resist || '');
+  if (plainResist) {
+    for (const part of race.resist.split(/,\s*/)) {
+      const [kind, n] = part.split(' ');
+      resistBest[kind] = Math.max(resistBest[kind] || 0, Number(n));
+    }
+  }
+  for (const p of archDone) for (const b of p.r.bonuses.filter((x) => x.stat.startsWith('resist:'))) {
+    const kind = b.stat.slice(7);
+    resistBest[kind] = Math.max(resistBest[kind] || 0, b.value);
+  }
+  const drText = Object.entries(drBest).filter(([, v]) => v > 0).map(([t, v]) => `${v}/${t}`).join(', ') || null;
+  const resistText = [!plainResist && race.resist, ...Object.entries(resistBest).filter(([, v]) => v > 0).map(([t, v]) => `${t} ${v}`)]
+    .filter(Boolean).join(', ') || null;
 
   return {
     race: race.name,
@@ -475,10 +531,14 @@ export function computeCharacter(c) {
     skills,
     skillRanks: { available: ranksAvailable, spent: ranksSpent },
     featSlots: { available: featSlots, chosen: feats.length },
-    spells: spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed),
+    spells: spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id))),
     effects: c.effects || [],
     mythic,
-    defenses: { spellResistance, resist: race.resist || null, dr: armorStuff?.dr ? `${armorStuff.dr}/—` : null },
+    defenses: { spellResistance, resist: resistText, dr: drText },
+    // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
+    archetypeFeatures: archDone.filter((p) => p.r.text).map((p) => ({
+      classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text,
+    })),
     situational,
     conditions,
     warnings,

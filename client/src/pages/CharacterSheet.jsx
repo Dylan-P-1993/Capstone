@@ -479,6 +479,7 @@ function ClassFeatures({ ch }) {
     return { ...c, list: [...byBase.values()] };
   }).filter((c) => c.list.length);
   if (!groups.length) return null;
+  const worked = ch.sheet?.archetypeFeatures || [];
   return (
     <section className="class-features">
       <h2>Class features <span className="muted small">(right-click one to read it)</span></h2>
@@ -496,7 +497,26 @@ function ClassFeatures({ ch }) {
           ))}
         </p>
       ))}
+      {worked.length > 0 && <ArchetypeAbilities list={worked} />}
     </section>
+  );
+}
+
+/** Each archetype feature's rules with the character's numbers worked in, opened one at a time. */
+function ArchetypeAbilities({ list }) {
+  return (
+    <div className="archetype-abilities">
+      <h3>Archetype abilities <span className="muted small">(with your numbers)</span></h3>
+      {list.map((f) => {
+        const first = f.text.length > 150 ? `${f.text.slice(0, 140).replace(/\s+\S*$/, '')}…` : f.text;
+        return (
+          <details key={`${f.classId}-${f.archetype}-${f.name}`}>
+            <summary><strong>{f.name}</strong> <span className="muted small">({f.archetype}, level {f.level})</span> <span className="summary-text">{first}</span></summary>
+            <p>{f.text}</p>
+          </details>
+        );
+      })}
+    </div>
   );
 }
 

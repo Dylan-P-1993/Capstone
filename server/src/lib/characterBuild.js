@@ -4,6 +4,7 @@ import { RACES } from '../../../shared/pf1e/races.js';
 import { alternatesFor, heritagesFor } from '../../../shared/pf1e/racialTraits.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
 import { archetypesByClass, forgetArchetypes } from './archetypes.js';
+import { numbersOnly } from '../../../shared/pf1e/featureEffects.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
@@ -137,11 +138,28 @@ export async function loadMythicOptions(db) {
   return mythicCache;
 }
 
+/**
+ * The classes for the creator. Archetype features keep only what changes the numbers, not their worked-out rules
+ * text, which the saved sheet gets from the server. That keeps the download small.
+ */
+async function creatorClasses(db) {
+  return (await loadClasses(db)).map((c) => ({
+    ...c,
+    archetypes: c.archetypes.map((a) => ({
+      ...a,
+      features: a.features.map(({ fx, ...f }) => {
+        const numbers = numbersOnly(fx);
+        return numbers ? { ...f, fx: numbers } : f;
+      }),
+    })),
+  }));
+}
+
 /** Everything the creator needs to offer: races, classes and equipment. */
 export async function characterOptions(db) {
   return {
     races: await loadRaces(db),
-    classes: await loadClasses(db),
+    classes: await creatorClasses(db),
     equipment: EQUIPMENT,
     mythic: await loadMythicOptions(db),
   };
