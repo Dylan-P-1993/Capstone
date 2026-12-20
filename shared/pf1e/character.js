@@ -3,6 +3,7 @@
 import { RACES, SIZE, applyRace } from './races.js';
 import { raceWithOptions } from './racialTraits.js';
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
+import { missingChoices, optionFeatures } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
 import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
@@ -93,13 +94,17 @@ function trackTotals(classes) {
 }
 
 /**
- * The archetype features each class has reached: [{ cls, archetype, feature }]. Features carry fx, what the server
- * read from their rules text (see featureEffects.js).
+ * The archetype features each class has reached, and the features of its picked options (a bloodline, rage powers):
+ * [{ cls, archetype, feature }], archetype naming where each comes from. Features carry fx, what the server read
+ * from their rules text (see featureEffects.js).
  */
 function archetypeFeatures(classes, choices) {
-  return classes.flatMap((cls) => pickedArchetypes(cls, choices).flatMap((a) => a.features
-    .filter((f) => (f.level || 1) <= cls.levels)
-    .map((feature) => ({ cls, archetype: a.name, feature }))));
+  return classes.flatMap((cls) => [
+    ...pickedArchetypes(cls, choices).flatMap((a) => a.features
+      .filter((f) => (f.level || 1) <= cls.levels)
+      .map((feature) => ({ cls, archetype: a.name, feature }))),
+    ...optionFeatures(cls, choices).map((feature) => ({ cls, archetype: feature.from, feature, choice: true })),
+  ]);
 }
 
 /** A class with its archetypes' class skills and skill ranks worked in. */
@@ -286,6 +291,8 @@ export function computeCharacter(c) {
   // Mythic tiers add +2 to a chosen ability at every even tier.
   const boosts = mythicBoosts(choices.mythic);
   if (race.chooseBonus && !c.racialBonus) warnings.push(`${race.name}: choose an ability for the +2 racial bonus.`);
+  // Choices a class still needs, like a bloodline or the rage powers its level gives (see classOptions.js).
+  for (const k of classes) warnings.push(...missingChoices(k, choices));
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
@@ -571,8 +578,9 @@ export function computeCharacter(c) {
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
     // Each class's own features the same way, for classes outside the Core Rulebook.
     classAbilities: classAbilities(classes, choices, m),
+    // The class's picked options the same way, marked choice.
     archetypeFeatures: archDone.filter((p) => p.r.text).map((p) => ({
-      classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text,
+      classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
     })),
     situational,
     conditions,

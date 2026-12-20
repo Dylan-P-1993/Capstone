@@ -7,6 +7,7 @@ import { archetypesByClass, forgetArchetypes } from './archetypes.js';
 import { numbersOnly } from '../../../shared/pf1e/featureEffects.js';
 import { isCoreClass } from '../../../shared/pf1e/classFeatures.js';
 import { baseFeaturesByClass } from './classFeatureText.js';
+import { classOptionsFor } from './classOptions.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
@@ -170,16 +171,25 @@ export async function characterOptions(db) {
   };
 }
 
+/** Every class by id, with the choices (bloodlines, rage powers) of the ones listed, read from the rules library. */
+export async function classesWithOptions(db, ids = []) {
+  const classes = await loadClasses(db);
+  const wanted = ids.filter((id) => typeof id === 'string' && classes.some((c) => c.id === id));
+  const options = await classOptionsFor(db, wanted, Object.fromEntries(classes.map((c) => [c.id, c.features])));
+  return Object.fromEntries(classes.map((c) => [c.id, options[c.id] ? { ...c, optionGroups: options[c.id] } : c]));
+}
+
+/** The class ids a build names, for loading their choices. */
+const buildClassIds = (build) => (Array.isArray(build?.classes) ? build.classes : []).map((c) => c?.id);
+
 /** Checks a build like the creator does, without throwing: { problems, sheet, input }. */
 export async function buildProblems(db, build) {
-  const classes = await loadClasses(db);
-  return checkBuild(build, Object.fromEntries(classes.map((c) => [c.id, c])), await racesById(db));
+  return checkBuild(build, await classesWithOptions(db, buildClassIds(build)), await racesById(db));
 }
 
 /** Checks a build like the creator does, plus that its feats exist. Throws a 400 listing the problems. */
 export async function validateBuild(db, build) {
-  const classes = await loadClasses(db);
-  const classesById = Object.fromEntries(classes.map((c) => [c.id, c]));
+  const classesById = await classesWithOptions(db, buildClassIds(build));
   const { problems, sheet, input } = checkBuild(build, classesById, await racesById(db));
 
   if (!problems.length && input.feats.length) {

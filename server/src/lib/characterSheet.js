@@ -1,7 +1,8 @@
 // Loads a character from the database and works out their sheet.
 import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
-import { racesById, borrowedTables, withSpellTable, loadClasses } from './characterBuild.js';
+import { racesById, borrowedTables, withSpellTable, classesWithOptions } from './characterBuild.js';
+import { pickedOptions } from '../../../shared/pf1e/classOptions.js';
 import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
@@ -44,7 +45,7 @@ export async function loadCharacter(db, id) {
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft" FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
   ]);
   const tables = await borrowedTables(db);
-  const loaded = Object.fromEntries((await loadClasses(db)).map((k) => [k.id, k]));
+  const loaded = await classesWithOptions(db, classes.rows.map((c) => c.class_id));
 
   const input = {
     raceId: ch.race_id,
@@ -58,6 +59,8 @@ export async function loadCharacter(db, id) {
       archetypes: loaded[c.class_id]?.archetypes || [],
       // The class's own features' rules, for classes outside the Core Rulebook (see classFeatureText.js).
       features: loaded[c.class_id]?.features,
+      // Its choices, like a bloodline or rage powers (see classOptions.js).
+      optionGroups: loaded[c.class_id]?.optionGroups,
       levels: c.levels,
       track: c.track,
     })),
@@ -114,7 +117,12 @@ export async function loadCharacter(db, id) {
     classFeatures: input.classes.map((c) => {
       const picked = pickedArchetypes(c, ch.choices || {});
       const table = classes.rows.find((r) => r.class_id === c.id)?.data?.progression?.features || [];
-      return { classId: c.id, className: c.name, archetypes: picked.map((a) => ({ id: a.id, name: a.name })), features: featuresWithArchetypes(table, c.levels, picked) };
+      // The options picked for each choice, like "Bloodline: Draconic".
+      const picks = pickedOptions(c, ch.choices || {});
+      const choices = [...new Set(picks.map((p) => p.group.label))].map((label) => ({
+        label, options: picks.filter((p) => p.group.label === label).map((p) => ({ id: p.option.id, name: p.option.name })),
+      }));
+      return { classId: c.id, className: c.name, archetypes: picked.map((a) => ({ id: a.id, name: a.name })), choices, features: featuresWithArchetypes(table, c.levels, picked) };
     }),
     skills: input.skills,
     abilities: input.abilities,

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query } from '../db/index.js';
 import { HttpError, wrap } from '../lib/http.js';
 import { optionalUser } from '../middleware/auth.js';
-import { characterOptions } from '../lib/characterBuild.js';
+import { characterOptions, classesWithOptions } from '../lib/characterBuild.js';
 import { catalogGroups, searchCatalog } from '../lib/itemCatalog.js';
 import { parseMonster, crValue, CREATURE_TYPES } from '../../../shared/pf1e/monster.js';
 
@@ -140,6 +140,14 @@ router.get('/item-catalog', wrap(async (req, res) => {
   const q = typeof req.query.q === 'string' ? req.query.q.slice(0, 80) : '';
   const group = typeof req.query.group === 'string' && req.query.group ? req.query.group : null;
   res.json({ items: await searchCatalog({ query }, q, { group }), groups: await catalogGroups({ query }) });
+}));
+
+// GET /api/rules/class-options?ids=pf1e:crb:classes/sorcerer,...  ->  { classId: choices } for each class asked about:
+// its bloodline, order, domains, rage powers and the like, with what each option does (see classOptions.js).
+router.get('/class-options', wrap(async (req, res) => {
+  const ids = String(req.query.ids || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 6);
+  const byId = await classesWithOptions({ query }, ids);
+  res.json(Object.fromEntries(ids.filter((id) => byId[id]?.optionGroups).map((id) => [id, byId[id].optionGroups])));
 }));
 
 // GET /api/rules/character-options  ->  the races, classes and equipment the character creator offers

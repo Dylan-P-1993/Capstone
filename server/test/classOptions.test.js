@@ -1,0 +1,176 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeCharacter } from '../../shared/pf1e/character.js';
+import { classChoices, classOptionProblems, missingChoices, optionFeatures, pickedOptions } from '../../shared/pf1e/classOptions.js';
+import { checkBuild } from '../../shared/pf1e/build.js';
+import { RACES } from '../../shared/pf1e/races.js';
+import { classOptionGroups, htmlTree } from '../src/lib/classOptions.js';
+
+const SORCERER = 'pf1e:crb:classes/sorcerer';
+const ORACLE = 'pf1e:apg:classes/oracle';
+const CLERIC = 'pf1e:crb:classes/cleric';
+const ROGUE = 'pf1e:crb:classes/rogue';
+
+// A sorcerer page with one bloodline written in it, and one filed as its own entry.
+const sorcererPage = {
+  id: SORCERER,
+  body_html: `<h3>Class Features</h3><h4>Bloodline</h4><p>Pick one.</p><h3>Sorcerer Bloodlines</h3>
+    <h4>Draconic</h4><p>At some point in your family's history, a dragon interbred with your bloodline.</p>
+    <h5>Class Skill</h5><p>Perception.</p><h5>Bonus Spells</h5><p><i>mage armor</i> (3rd).</p>
+    <h5>Bloodline Powers</h5><p>The power of dragons flows through you.</p>
+    <h6>Claws</h6><p>Starting at 1st level, you can grow claws as a free action.</p>
+    <h6>Dragon Resistances</h6><p>At 3rd level, you gain resist energy 5 and a +1 bonus to natural armor.</p>
+    <h3>Sorcerer Spells</h3><p>The list.</p>`,
+  data: { progression: { features: [{ name: 'Bloodline power', level: 1 }] } },
+};
+const aquatic = {
+  id: 'pf1e:apg:rules/core-classes/sorcerer/bloodlines/aquatic', name: 'Aquatic',
+  body_html: `<p>Your family traces its heritage back to the ocean depths.</p><h3>Class Skill</h3><p>Swim.</p>
+    <h3>Bloodline Powers</h3><p>Your talents awaken.</p>
+    <p class="see-entry"><a data-entry-id="pf1e:apg:rules/core-classes/sorcerer/bloodlines/aquatic/bloodline-powers/aquatic-adaptation">Aquatic Adaptation</a></p>`,
+};
+const adaptation = {
+  id: 'pf1e:apg:rules/core-classes/sorcerer/bloodlines/aquatic/bloodline-powers/aquatic-adaptation', name: 'Aquatic Adaptation',
+  body_html: '<p>At 3rd level, you gain a swim speed of 30 feet.</p>',
+};
+const sorcererGroups = () => classOptionGroups(sorcererPage, new Map([[SORCERER, sorcererPage]]),
+  new Map([aquatic, adaptation].map((e) => [e.id, e])));
+
+test('rules pages read as a tree of headings, and linked entries become part of it', () => {
+  const tree = htmlTree(aquatic.body_html, (id) => (id === adaptation.id ? adaptation : null));
+  const powers = tree.children.find((c) => c.name === 'Bloodline Powers');
+  assert.equal(powers.children[0].name, 'Aquatic Adaptation');
+  assert.match(powers.children[0].html, /swim speed/);
+});
+
+test('a bloodline is read from the class page and from its own entry, each feature at its level', () => {
+  const [g] = sorcererGroups();
+  assert.equal(g.key, 'bloodline');
+  assert.deepEqual(g.slots.map((s) => s.level), [1]);
+  assert.deepEqual(g.options.map((o) => o.name), ['Draconic', 'Aquatic']);
+  const draconic = g.options[0];
+  assert.equal(draconic.id, `${SORCERER}#draconic`);
+  assert.match(draconic.summary, /dragon interbred/);
+  assert.deepEqual(draconic.features.map((f) => [f.name, f.level]), [['Class Skill', 1], ['Bonus Spells', 1], ['Claws', 1], ['Dragon Resistances', 3]]);
+  // A class skill section that only lists the skill still adds it.
+  assert.deepEqual(draconic.features[0].fx.classSkills.add, ['Perception']);
+  assert.deepEqual(g.options[1].features.map((f) => [f.name, f.level]), [['Class Skill', 1], ['Aquatic Adaptation', 3]]);
+});
+
+test('a mystery carries its revelations, picked as a sub-choice', () => {
+  const page = {
+    id: ORACLE,
+    body_html: `<h3>Mysteries</h3><h4>Battle</h4><h5>Class Skills</h5><p>An oracle with the battle mystery adds Intimidate and Ride to her list of class skills.</p>
+      <h5>Revelations</h5><p>Choose from these.</p><h6>Battlecry</h6><p>As a standard action you inspire allies.</p>
+      <h6>Iron Skin</h6><p>Once per day your skin hardens. You must be at least 11th level to select this revelation.</p>
+      <h5>Final Revelation</h5><p>Upon reaching 20th level, you become an avatar of battle.</p>`,
+    data: { progression: { features: [{ name: 'Mystery', level: 1 }, ...[1, 3, 7].map((level) => ({ name: 'Revelation', level }))] } },
+  };
+  const [mystery] = classOptionGroups(page, new Map([[ORACLE, page]]), new Map());
+  const battle = mystery.options[0];
+  assert.deepEqual(battle.features.map((f) => [f.name, f.level]), [['Class Skills', 1], ['Final Revelation', 20]]);
+  assert.deepEqual(battle.sub.revelation.map((o) => [o.name, o.minLevel]), [['Battlecry', null], ['Iron Skin', 11]]);
+  assert.deepEqual(mystery.sub.slots.map((s) => s.level), [1, 3, 7]);
+
+  // The revelation choice shows once a mystery is picked, with that mystery's revelations.
+  const cls = { id: ORACLE, name: 'Oracle', levels: 3, optionGroups: [mystery] };
+  assert.deepEqual(classChoices(cls, {}).map((g) => g.key), ['mystery']);
+  const choices = { classOptions: { [ORACLE]: { mystery: [battle.id], revelation: [battle.sub.revelation[0].id] } } };
+  const groups = classChoices(cls, choices);
+  assert.deepEqual(groups.map((g) => [g.key, g.slots.length]), [['mystery', 1], ['revelation', 2]]);
+  assert.deepEqual(optionFeatures(cls, choices).map((f) => [f.name, f.from]), [['Class Skills', 'Battle'], ['Battlecry', 'Revelations']]);
+  assert.deepEqual(missingChoices(cls, choices), ['Oracle: choose 1 more revelation.']);
+});
+
+test('a subdomain is its domain with one power swapped', () => {
+  const page = {
+    id: CLERIC,
+    body_html: `<h4>Domains</h4><h5>Good Domain</h5><h6>Granted Powers</h6><p>You are infused with goodness.</p>
+      <h6>Touch of Good</h6><p>You can touch a creature as a standard action.</p><h6>Holy Lance</h6><p>At 8th level, you can give a weapon the holy property.</p>
+      <h6>Domain Spells</h6><p>1st—protection from evil.</p>`,
+    data: { progression: { features: [{ name: 'Domains', level: 1 }] } },
+  };
+  const sub = {
+    id: 'pf1e:apg:rules/core-classes/cleric/subdomains/agathion-subdomain', name: 'Agathion Subdomain',
+    body_html: `<h3>Associated Domain</h3><p>Good.</p><h3>Replacement Power</h3><p>The following granted power replaces the holy lance power of the Good domain.</p>
+      <p class="see-entry"><a data-entry-id="pf1e:apg:rules/core-classes/cleric/subdomains/agathion-subdomain/replacement-power/protective-aura">Protective Aura</a></p>
+      <h3>Replacement Domain Spells</h3><p>1st—shield of faith.</p>`,
+  };
+  const aura = { id: `${sub.id}/replacement-power/protective-aura`, name: 'Protective Aura', body_html: '<p>At 8th level, you can emit a protective aura.</p>' };
+  const [g] = classOptionGroups(page, new Map([[CLERIC, page]]), new Map([sub, aura].map((e) => [e.id, e])));
+  assert.deepEqual(g.slots.map((s) => s.level), [1, 1]);
+  const agathion = g.options.find((o) => o.name === 'Agathion Subdomain');
+  assert.deepEqual(agathion.features.map((f) => f.name), ['Granted Powers', 'Touch of Good', 'Protective Aura', 'Domain Spells', 'Replacement Domain Spells']);
+  assert.match(agathion.summary, /Good Domain, with Protective Aura in place of holy lance/);
+});
+
+// Rogue talents: one at every even level, some only from 10th level.
+const rogue = (levels) => ({
+  id: ROGUE, name: 'Rogue', levels, hitDie: 'd8', bab: '3/4', saves: { reflex: 'good' }, classSkills: [], skillRanksPerLevel: 8,
+  optionGroups: [{
+    key: 'talent', label: 'Rogue talents', path: false, slots: [2, 4, 6, 8, 10].map((level) => ({ level, feature: 'Rogue talent' })),
+    options: [
+      { id: 'talent/combat-trick', name: 'Combat Trick', features: [{ name: 'Combat Trick', level: 1, fx: { lines: [{ text: 'A rogue that selects this talent gains a bonus combat feat.' }], vals: [], bonusFeats: [{ at: 1 }] } }] },
+      { id: 'talent/fast-stealth', name: 'Fast Stealth', features: [{ name: 'Fast Stealth', level: 1, fx: { lines: [{ text: 'You can move at full speed using Stealth.' }], vals: [] } }] },
+      { id: 'talent/crippling-strike', name: 'Crippling Strike', minLevel: 10, features: [{ name: 'Crippling Strike', level: 1, fx: { lines: [{ text: 'Your sneak attacks deal Strength damage.' }], vals: [] } }] },
+    ],
+  }],
+});
+
+test('talents fill one slot each at the levels they come, and some need a level first', () => {
+  const r4 = rogue(4);
+  assert.deepEqual(classChoices(r4, {})[0].slots.map((s) => s.level), [2, 4]);
+  const choices = { classOptions: { [ROGUE]: { talent: ['talent/combat-trick', 'talent/fast-stealth'] } } };
+  assert.deepEqual(pickedOptions(r4, choices).map((p) => [p.option.name, p.level]), [['Combat Trick', 2], ['Fast Stealth', 4]]);
+  assert.deepEqual(optionFeatures(r4, choices).map((f) => [f.name, f.level, f.from]), [['Combat Trick', 2, 'Rogue talents'], ['Fast Stealth', 4, 'Rogue talents']]);
+  assert.deepEqual(missingChoices(r4, choices), []);
+  assert.deepEqual(missingChoices(rogue(6), choices), ['Rogue: choose 1 more rogue talent.']);
+
+  assert.deepEqual(classOptionProblems([r4], { classOptions: { [ROGUE]: { talent: ['talent/nope'] } } }), ['Rogue: one of the rogue talents isn’t an option for this class.']);
+  assert.deepEqual(classOptionProblems([r4], { classOptions: { [ROGUE]: { talent: ['talent/fast-stealth', 'talent/fast-stealth'] } } }), ['Rogue: each of the rogue talents can only be picked once.']);
+  assert.deepEqual(classOptionProblems([r4], { classOptions: { [ROGUE]: { talent: ['talent/crippling-strike'] } } }), ['Rogue: Crippling Strike needs level 10.']);
+  assert.deepEqual(classOptionProblems([rogue(10)], { classOptions: { [ROGUE]: { talent: ['talent/crippling-strike'] } } }), []);
+  // Picks for a class the character no longer has, and classes whose options haven't loaded, are left alone.
+  assert.deepEqual(classOptionProblems([{ ...r4, optionGroups: undefined }], { classOptions: { [ROGUE]: { talent: ['talent/nope'] } } }), []);
+  assert.deepEqual(classOptionProblems([r4], { classOptions: 'bad' }), ['The class choices aren’t valid.']);
+});
+
+test('picked options change the sheet: class skills, bonus feats and the abilities list', () => {
+  const [g] = sorcererGroups();
+  const human = { raceId: 'pf1e:crb:races/humans', racialBonus: 'cha', abilities: { str: 10, dex: 14, con: 12, int: 10, wis: 12, cha: 16 } };
+  const sorc = { id: SORCERER, name: 'Sorcerer', levels: 3, hitDie: 'd6', bab: '1/2', saves: { will: 'good' }, classSkills: [], skillRanksPerLevel: 2, optionGroups: [g] };
+  const perception = (s) => s.skills.find((k) => k.name === 'Perception').total;
+  const none = computeCharacter({ ...human, classes: [sorc], skills: { Perception: 1 } });
+  const picked = computeCharacter({ ...human, classes: [sorc], skills: { Perception: 1 }, choices: { classOptions: { [SORCERER]: { bloodline: [`${SORCERER}#draconic`] } } } });
+  // Perception becomes a class skill: +3 with a rank in it.
+  assert.equal(perception(picked), perception(none) + 3);
+  assert.ok(none.warnings.includes('Sorcerer: choose a bloodline.'));
+  assert.ok(!picked.warnings.some((w) => /bloodline/.test(w)));
+  const abilities = picked.archetypeFeatures.filter((f) => f.choice).map((f) => [f.name, f.archetype, f.level]);
+  assert.deepEqual(abilities, [['Class Skill', 'Draconic', 1], ['Bonus Spells', 'Draconic', 1], ['Claws', 'Draconic', 1], ['Dragon Resistances', 'Draconic', 3]]);
+
+  // A talent that gives a bonus feat adds a feat slot.
+  const plain = computeCharacter({ ...human, classes: [rogue(4)] });
+  const trick = computeCharacter({ ...human, classes: [rogue(4)], choices: { classOptions: { [ROGUE]: { talent: ['talent/combat-trick'] } } } });
+  assert.equal(trick.featSlots.available, plain.featSlots.available + 1);
+});
+
+test('an archetype that replaces the bloodline takes the choice away, and builds check the picks', () => {
+  const [g] = sorcererGroups();
+  const archetype = { id: 'arch', name: 'Wildblooded', features: [{ name: 'Mutated bloodline', level: 1, replaces: ['bloodline'] }] };
+  const sorc = { id: SORCERER, name: 'Sorcerer', levels: 3, hitDie: 'd6', bab: '1/2', saves: { will: 'good' }, classSkills: [], skillRanksPerLevel: 2, optionGroups: [g], archetypes: [archetype] };
+  assert.equal(classChoices(sorc, {}).length, 1);
+  assert.equal(classChoices(sorc, { archetypes: { [SORCERER]: ['arch'] } }).length, 0);
+
+  const build = {
+    name: 'Ash', raceId: 'pf1e:crb:races/humans', racialBonus: 'cha', abilities: { str: 10, dex: 14, con: 12, int: 10, wis: 12, cha: 16 },
+    classes: [{ id: SORCERER, levels: 3 }], skills: {}, feats: [], items: [],
+    choices: { classOptions: { [SORCERER]: { bloodline: ['nope'] } } },
+  };
+  const byId = { [SORCERER]: { ...sorc, archetypes: [] } };
+  const races = { 'pf1e:crb:races/humans': { id: 'pf1e:crb:races/humans', ...RACES['pf1e:crb:races/humans'] } };
+  assert.ok(checkBuild(build, byId, races).problems.includes('Sorcerer: one of the bloodline isn’t an option for this class.'));
+  const ok = checkBuild({ ...build, choices: { classOptions: { [SORCERER]: { bloodline: [`${SORCERER}#draconic`] } } } }, byId, races);
+  assert.deepEqual(ok.problems.filter((p) => /Sorcerer/.test(p)), []);
+  assert.deepEqual(ok.input.choices.classOptions, { [SORCERER]: { bloodline: [`${SORCERER}#draconic`] } });
+});
