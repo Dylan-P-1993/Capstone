@@ -16,6 +16,7 @@ import Spellbook from '../sheet/Spellbook.jsx';
 import Inventory from '../sheet/Inventory.jsx';
 import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
+import Skills from '../sheet/Skills.jsx';
 
 const ABILITY_NAMES = {
   str: 'Strength',
@@ -261,40 +262,7 @@ export default function CharacterSheet() {
       <ActiveEffects ch={ch} onCharacter={replace} />
       <Defenses defenses={s.defenses} />
 
-      <section>
-        <h2>
-          Skills{' '}
-          <span className="muted small">
-            ({s.skillRanks.spent} of {s.skillRanks.available} ranks)
-          </span>
-        </h2>
-        <table className="table skills">
-          <thead>
-            <tr>
-              <th>Skill</th>
-              <th>Total</th>
-              <th>Ranks</th>
-            </tr>
-          </thead>
-          <tbody>
-            {s.skills.map((k) => (
-              <tr key={k.name} className={k.usable ? '' : 'unusable'}>
-                <td>
-                  {k.classSkill && (
-                    <span className="class-skill" title="Class skill">
-                      ●
-                    </span>
-                  )}{' '}
-                  <span {...ruleProps({ kind: 'skill', name: k.name })}>{k.name}</span> <span className="muted small">{k.ability}</span>
-                </td>
-                <td>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
-                <td>{k.ranks || ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="small muted skills-key"><span className="class-skill" aria-hidden="true">●</span> class skill · — needs at least one rank</p>
-      </section>
+      <Skills ch={ch} onCharacter={replace} />
     </article>
   );
 

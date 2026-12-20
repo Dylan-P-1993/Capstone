@@ -137,6 +137,12 @@ export async function characterOptions(db) {
   };
 }
 
+/** Checks a build like the creator does, without throwing: { problems, sheet, input }. */
+export async function buildProblems(db, build) {
+  const classes = await loadClasses(db);
+  return checkBuild(build, Object.fromEntries(classes.map((c) => [c.id, c])), await racesById(db));
+}
+
 /** Checks a build like the creator does, plus that its feats exist. Throws a 400 listing the problems. */
 export async function validateBuild(db, build) {
   const classes = await loadClasses(db);

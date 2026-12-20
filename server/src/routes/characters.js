@@ -3,7 +3,7 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { query, transaction } from '../db/index.js';
 import { requireUser, requireMember, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
-import { validateBuild, saveBuildParts } from '../lib/characterBuild.js';
+import { buildProblems, validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 import { touchEncounter } from './encounters.js';
 import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement.js';
 import { addMagicRoutes } from './characterMagic.js';
@@ -266,6 +266,32 @@ characters.put('/:id', wrap(async (req, res) => {
     throw new HttpError(403, 'Use the Level up button on the sheet to gain levels in a campaign');
   }
   await writeBuild(c, req.body.name, req.body.alignment, sheet, input);
+  res.json({ character: await loadForUser(req) });
+}));
+
+// PATCH /api/characters/:id/skills { skills: { "Climb": 2, ... } }  ->  fixes skill ranks without changing anything else
+// The owner or the GM, locked or not. The ranks are checked like a whole build (no more than the level in one skill,
+// no more in all than the character has), but only problems the new ranks cause stop it, not ones the build already had.
+characters.patch('/:id/skills', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const skills = req.body?.skills;
+  if (!skills || typeof skills !== 'object' || Array.isArray(skills)) throw new HttpError(400, 'Send the skills as { name: ranks }');
+  const build = (ranks) => ({
+    name: c.name, alignment: c.alignment, raceId: c.raceId, racialBonus: c.racialBonus, abilities: c.abilities, gestalt: c.gestalt,
+    classes: c.classes.map(({ id, levels, track }) => ({ id, levels, track })), feats: c.feats.map(({ id, choice }) => ({ id, choice })),
+    items: c.items, choices: c.choices, skills: ranks,
+  });
+  const before = new Set((await buildProblems({ query }, build(c.skills))).problems);
+  const { problems, input } = await buildProblems({ query }, build(skills));
+  const fresh = problems.filter((p) => !before.has(p));
+  if (fresh.length) throw new HttpError(400, fresh.join(' '));
+  await transaction(async (client) => {
+    await client.query('DELETE FROM character_skills WHERE character_id = $1', [c.id]);
+    await client.query(
+      `INSERT INTO character_skills (character_id, skill_name, ranks)
+       SELECT $1, s.key, s.value::int FROM json_each_text($2) AS s`,
+      [c.id, JSON.stringify(input?.skills ?? Object.fromEntries(Object.entries(skills).filter(([, r]) => r > 0)))]);
+  });
   res.json({ character: await loadForUser(req) });
 }));
 
