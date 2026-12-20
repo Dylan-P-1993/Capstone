@@ -1145,8 +1145,10 @@ body.has-ad-bar { padding-bottom: 104px; }
 .slotless-row { grid-column: 1 / -1; }
 .slot-box.wide { min-height: 2.2rem; }
 .figure { width: 100%; height: 100%; min-height: 240px; }
-.figure-body { fill: rgba(110, 85, 45, 0.16); stroke: rgba(110, 85, 45, 0.55); stroke-width: 0.6; }
-.figure-dot { fill: rgba(255, 252, 240, 0.9); stroke: var(--rule-dark); stroke-width: 0.5; }
+.figure-body { fill: #e3d5b6; stroke: rgba(110, 85, 45, 0.55); stroke-width: 0.75; }
+.figure-outline line { stroke: rgba(110, 85, 45, 0.55); stroke-linecap: round; }
+.figure-fill line { stroke: #e3d5b6; stroke-linecap: round; }
+.figure-dot { fill: rgba(255, 252, 240, 0.95); stroke: var(--rule-dark); stroke-width: 0.6; }
 .figure-dot.filled { fill: var(--gold); }
 .figure-dot.open { fill: var(--blue); stroke: var(--blue); }
 .slot-panel { margin-top: 0.75rem; padding: 0.6rem 0.75rem; border: 1px solid var(--gold); border-radius: var(--radius); background: rgba(255, 252, 240, 0.6); }

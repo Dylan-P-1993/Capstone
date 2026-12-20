@@ -9,10 +9,14 @@ import { ruleProps } from '../rules/ruleRef.js';
 // The slot boxes down each side of the figure, and the point on the body each one points at (in the figure's 0–100 box).
 const LEFT = ['head', 'headband', 'eyes', 'neck', 'shoulders', 'armor', 'wrists', 'main-hand'];
 const RIGHT = ['chest', 'body', 'belt', 'hands', 'ring1', 'ring2', 'feet', 'off-hand'];
+// Where each slot sits on the figure (a 100 × 150 box, facing you, so its right hand is on your left).
+// The main hand and wrists are on the left like their boxes; gloves, rings and the off hand are on the right.
 const POINT = {
-  head: [50, 7], headband: [50, 4], eyes: [52, 9], neck: [50, 17], shoulders: [36, 22], armor: [50, 32], wrists: [24, 46],
-  'main-hand': [20, 54], chest: [56, 28], body: [50, 38], belt: [50, 50], hands: [80, 54], ring1: [78, 57], ring2: [81, 58],
-  feet: [56, 96], 'off-hand': [80, 54],
+  head: [50, 6], headband: [50, 10.5], eyes: [50, 15], neck: [50, 26], shoulders: [37, 32],
+  chest: [50, 36], armor: [50, 47], body: [50, 58], belt: [50, 77],
+  wrists: [26.5, 78], 'main-hand': [25, 88],
+  hands: [73, 79], 'off-hand': [75, 87], ring1: [71.5, 92], ring2: [78.5, 92],
+  feet: [41.5, 140],
 };
 const SPOT = Object.fromEntries(BODY_SPOTS.map((s) => [s.key, s]));
 
@@ -66,17 +70,29 @@ export default function GearSlots({ ch, onCharacter }) {
   );
 }
 
-/** A simple standing figure, with dots on the body where gear is worn and the open slot highlighted. */
+/** A simple standing figure, the same on both sides, with a dot where each slot is worn and the open slot highlighted. */
 function Figure({ items, open }) {
   const filled = new Set(items.map((i) => i.wornAt).filter(Boolean));
+  // Arms and legs are thick round-ended lines: an outline stroke, then the body color on top.
+  const limbs = [
+    [33, 37, 25, 88], [67, 37, 75, 88], // arms
+    [43, 80, 41.5, 140], [57, 80, 58.5, 140], // legs
+  ];
   return (
-    <svg className="figure" viewBox="14 0 72 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+    <svg className="figure" viewBox="12 0 76 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <g className="figure-outline">
+        {limbs.map(([x1, y1, x2, y2]) => <line key={`o${x1}${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth="10.5" />)}
+      </g>
+      <g className="figure-fill">
+        {limbs.map(([x1, y1, x2, y2]) => <line key={`f${x1}${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} strokeWidth="9" />)}
+      </g>
       <g className="figure-body">
-        <circle cx="50" cy="9" r="6.5" />
-        <path d="M43 16 h14 l2 3 l9 3 q4 1 5 6 l4 26 q0.5 3 -2 3.5 q-2.5 0.4 -3 -2.5 l-4 -22 l-1 0 l0 22 l2 40 q0 3 -3 3 h-4 q-2 0 -2 -3 l-2 -34 h-2 l-2 34 q0 3 -2 3 h-4 q-3 0 -3 -3 l2 -40 l0 -22 l-1 0 l-4 22 q-0.5 2.9 -3 2.5 q-2.5 -0.5 -2 -3.5 l4 -26 q1 -5 5 -6 l9 -3 z" />
+        <rect x="45.5" y="21" width="9" height="9" rx="2" />
+        <path d="M31 31 Q50 26 69 31 Q71 32 70.5 36 L66 82 Q50 87 34 82 L29.5 36 Q29 32 31 31 Z" />
+        <circle cx="50" cy="13" r="9" />
       </g>
       {Object.entries(POINT).map(([key, [x, y]]) => (
-        <circle key={key} cx={x} cy={y} r={open === key ? 2.6 : 1.6}
+        <circle key={key} cx={x} cy={y} r={open === key ? 3 : 2}
           className={`figure-dot ${filled.has(key) ? 'filled' : ''} ${open === key ? 'open' : ''}`} />
       ))}
     </svg>
