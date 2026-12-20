@@ -51,3 +51,9 @@ test('older sheets get their worn items placed', () => {
   assert.deepEqual(at, { 1: 'main-hand', 2: 'off-hand', 3: 'ready', 4: 'armor', 5: 'shoulders', 6: null });
   assert.equal(out.find((i) => i.id === 3).equipped, true, 'a third weapon stays ready, out of hand');
 });
+
+test('worn gear with no slot starts slotless, not on the head', () => {
+  const ring = { id: 9, name: 'Ring of the Wall', category: 'gear', bonuses: [{ stat: 'ac', type: 'deflection', value: 2 }] };
+  assert.equal(freeSpot(ring, []), 'slotless');
+  assert.equal(placeWorn([{ ...ring, equipped: true }])[0].wornAt, 'slotless');
+});

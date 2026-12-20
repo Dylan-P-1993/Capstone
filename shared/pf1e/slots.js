@@ -45,7 +45,7 @@ export function normalizeSlot(raw) {
 
 /**
  * The places this item can be worn, as spot keys. Weapons go in a hand, shields in the off hand, armor on the body.
- * Gear goes where its slot says; gear with no slot (most homebrew and plain gear) can go anywhere the player picks.
+ * Gear goes where its slot says; gear with no slot (older homebrew and plain gear) starts slotless and can go anywhere the player picks.
  */
 export function spotsFor(item) {
   if (!item) return [];
@@ -54,7 +54,8 @@ export function spotsFor(item) {
   if (item.category === 'armor' || item.slot === 'armor') return ['armor'];
   if (item.slot === SLOTLESS) return [SLOTLESS];
   if (item.slot) return BODY_SPOTS.filter((s) => s.fits === item.slot).map((s) => s.key);
-  return [...BODY_SPOTS.filter((s) => s.fits !== 'hand' && s.key !== 'armor').map((s) => s.key), SLOTLESS];
+  // Slotless first, so gear nobody gave a slot isn't put on the head by default. The player can move it.
+  return [SLOTLESS, ...BODY_SPOTS.filter((s) => s.fits !== 'hand' && s.key !== 'armor').map((s) => s.key)];
 }
 
 /** True if a two-handed weapon is here, which fills both hands. */

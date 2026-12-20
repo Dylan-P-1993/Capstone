@@ -356,7 +356,7 @@ export function computeCharacter(c) {
     return {
       name: w.name,
       // "Adamantine katana", and what the material does that the numbers don't show.
-      ...(w.material && { label: materialName(w), note: made.note }),
+      ...((w.material || (w.enhancement > 0 && w.entryId)) && { label: materialName(w), note: made.note }),
       bonus,
       attacks: iteratives(bonus, bab),
       damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}` : null,

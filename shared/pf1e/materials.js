@@ -18,11 +18,18 @@ export const materialsFor = (category) => Object.entries(MATERIALS).filter(([, m
 /** True if this material is one an item of this kind can be made of (or none at all). */
 export const isMaterialFor = (material, category) => material == null || material === '' || Boolean(MATERIALS[material]?.for.includes(category));
 
-/** "Adamantine katana" for an adamantine Katana, or just the name. */
+const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/**
+ * An item's name with its material and enhancement, like "+1 adamantine katana" or "Mithral chain shirt".
+ * The +1 is only added to core gear (which links to the rules), and never twice if the name already has it.
+ */
 export function materialName(item) {
   const m = MATERIALS[item?.material];
-  if (!m || (item.material === 'masterwork' && item.enhancement)) return item?.name;
-  return `${m.name} ${item.name.charAt(0).toLowerCase()}${item.name.slice(1)}`;
+  let name = item?.name || '';
+  if (m && !(item.material === 'masterwork' && item.enhancement)) name = `${m.name} ${lowerFirst(name)}`;
+  if (item?.enhancement > 0 && item.entryId && !/^\+/.test(item.name)) name = `+${item.enhancement} ${lowerFirst(name)}`;
+  return name;
 }
 
 const LIGHTER = { heavy: 'medium', medium: 'light', light: 'light' };
@@ -65,6 +72,16 @@ const ARMOR_PRICE = {
   adamantine: { light: 5000, medium: 10000, heavy: 15000, shield: 5000 },
   mithral: { light: 1000, medium: 4000, heavy: 9000, shield: 1000 },
 };
+
+/**
+ * A magic weapon's or armor's price on top of the item: +1 to +5 enhancement costs 2,000 gp × bonus² for weapons and
+ * 1,000 gp × bonus² for armor and shields, plus the masterwork cost unless its material already counts as masterwork.
+ */
+export function enhancementPrice(item, enhancement, material) {
+  if (!enhancement) return 0;
+  const mw = MATERIALS[material]?.masterwork ? 0 : item.category === 'weapon' ? 300 : 150;
+  return (item.category === 'weapon' ? 2000 : 1000) * enhancement * enhancement + mw;
+}
 
 /** The price of core gear made of a material, in gp. Materials priced by weight keep the base price. */
 export function materialPrice(price, item, material) {

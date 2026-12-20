@@ -9,7 +9,7 @@ export const MAX_ITEMS = 100;
 
 /**
  * Works out which item a request means: { homebrewId } from the campaign's library, { useId } for a core potion or wand,
- * { equipmentKey, material } for core armor or a weapon, { magicKey } for a core worn magic item, { entryId } for any other item in the rules library, or { item } for one made on the spot.
+ * { equipmentKey, material?, enhancement? } for core armor or a weapon, { magicKey } for a core worn magic item, { entryId } for any other item in the rules library, or { item } for one made on the spot.
  */
 export async function itemFromRequest(db, campaignId, body) {
   if (body.homebrewId != null) {
@@ -33,7 +33,7 @@ export async function itemFromRequest(db, campaignId, body) {
     return item;
   }
   if (body.equipmentKey != null) {
-    const item = coreEquipment(String(body.equipmentKey), body.material || null);
+    const item = coreEquipment(String(body.equipmentKey), body.material || null, body.enhancement == null ? 0 : Number(body.enhancement));
     if (!item) throw new HttpError(400, 'Unknown weapon or armor');
     if (item.problem) throw new HttpError(400, item.problem);
     return item;

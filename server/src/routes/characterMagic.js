@@ -6,6 +6,7 @@ import { loadCharacter, itemFromRow } from '../lib/characterSheet.js';
 import { giveItem, itemFromRequest, MAX_ITEMS } from '../lib/giveItem.js';
 import { usableOf } from '../../../shared/pf1e/homebrew.js';
 import { displaced, freeSpot, spotsFor } from '../../../shared/pf1e/slots.js';
+import { isMaterialFor } from '../../../shared/pf1e/materials.js';
 import { syncCombat, changingEffects, addCondition } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
@@ -309,8 +310,20 @@ export function addMagicRoutes(router, loadForUser) {
   }));
 
   // PATCH /:id/items/:itemId { quantity }  ->  how many of it the character carries
+  // PATCH /:id/items/:itemId { enhancement?, material? }  ->  makes a weapon, armor or shield +1 to +5, or of a special material
   router.patch('/:id/items/:itemId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
+    if (req.body.enhancement !== undefined || req.body.material !== undefined) {
+      const item = c.items.find((i) => i.id === idParam(req.params.itemId));
+      if (!item) throw new HttpError(404, 'That item isn’t on this sheet');
+      if (item.category === 'gear') throw new HttpError(400, 'Only weapons, armor and shields have an enhancement and material');
+      const enhancement = req.body.enhancement === undefined ? item.enhancement : wholeIn(req.body.enhancement, -5, 10, 'Enhancement must be from −5 to +10');
+      const material = req.body.material === undefined ? item.material : req.body.material || null;
+      if (!isMaterialFor(material, item.category)) throw new HttpError(400, `A ${item.category} can’t be made of that`);
+      await query('UPDATE character_items SET enhancement = $1, material = $2 WHERE id = $3', [enhancement, material, item.id]);
+      await reply(req, res, null);
+      return;
+    }
     const item = gearOf(c, idParam(req.params.itemId));
     const quantity = wholeIn(req.body.quantity, 1, 9999, 'Carry from 1 to 9,999');
     await query('UPDATE character_items SET quantity = $1 WHERE id = $2', [quantity, item.id]);

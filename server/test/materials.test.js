@@ -49,3 +49,15 @@ test('a material the item can’t have is refused', () => {
   assert.match(coreEquipment('full-plate', 'cold-iron').problem, /can’t be made of cold iron/);
   assert.equal(materialName({ name: 'Longsword', material: 'cold-iron' }), 'Cold iron longsword');
 });
+
+test('a +1 adamantine katana: name, price and attack', () => {
+  const item = coreEquipment('weapon/katana', 'adamantine', 1);
+  assert.equal(materialName(item), '+1 adamantine katana');
+  // 50 gp katana + 3,000 adamantine + 2,000 for +1 (adamantine is already masterwork).
+  assert.equal(item.priceCp, 505000);
+  const atk = fighter([{ ...item, attackAbility: 'str', equipped: true }]).attacks[0];
+  assert.equal(atk.label, '+1 adamantine katana');
+  assert.equal(coreEquipment('full-plate', null, 2).priceCp, (1500 + 4000 + 150) * 100);
+  assert.match(coreEquipment('longsword', null, 6).problem, /\+0 to \+5/);
+  assert.equal(materialName({ name: '+1 scimitar', enhancement: 1, entryId: 'x' }), '+1 scimitar', 'never twice');
+});

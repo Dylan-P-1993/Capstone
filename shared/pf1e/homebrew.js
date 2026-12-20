@@ -3,7 +3,7 @@
 import { USABLE_ITEMS, whatItDoes } from './items.js';
 import { SPELL_EFFECTS, describeBonuses } from './magic.js';
 import { findEquipment } from './equipment.js';
-import { MATERIALS, isMaterialFor, materialPrice } from './materials.js';
+import { MATERIALS, enhancementPrice, isMaterialFor, materialPrice } from './materials.js';
 import { SLOT_KINDS } from './slots.js';
 
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -137,14 +137,15 @@ export function coreUsable(useId) {
   return { name: known.name, category: 'gear', useId, charges: known.charges ?? null, priceCp: known.price * 100, description: '', unknownName: '', enhancement: 0, bonuses: [] };
 }
 
-/** A core weapon, armor or shield, described like a homebrew item, maybe of a special material. Null if it isn't one. */
-export function coreEquipment(key, material = null) {
+/** A core weapon, armor or shield, described like a homebrew item, maybe of a special material and +1 to +5. Null if it isn’t one. */
+export function coreEquipment(key, material = null, enhancement = 0) {
   const e = findEquipment(key);
   if (!e) return null;
+  if (!Number.isInteger(enhancement) || enhancement < 0 || enhancement > 5) return { problem: 'Enhancement must be from +0 to +5.' };
   if (material && !isMaterialFor(material, e.category)) return { problem: `A ${e.name.toLowerCase()} can’t be made of ${MATERIALS[material]?.name.toLowerCase() || 'that'}.` };
   const { key: _key, groups: _groups, finessable: _finessable, weight: _weight, price, proficiency: _proficiency, spellFailure: _spellFailure, ...item } = e;
   return {
-    ...item, enhancement: 0, priceCp: Math.round(materialPrice(price || 0, e, material) * 100), ...(material && { material }), description: '', unknownName: '', bonuses: [],
+    ...item, enhancement, priceCp: Math.round((materialPrice(price || 0, e, material) + enhancementPrice(e, enhancement, material)) * 100), ...(material && { material }), description: '', unknownName: '', bonuses: [],
     ...(e.category === 'weapon' && { attackAbility: e.ranged ? 'dex' : 'str' }),
   };
 }
