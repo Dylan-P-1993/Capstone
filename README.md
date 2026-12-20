@@ -14,7 +14,7 @@ Fullstack Academy capstone: React (Vite), Express and PostgreSQL in one npm-work
 - **Campaigns:** only GM accounts start them, and only player accounts join them. The GM can rename it, make a new invite code, remove players or delete it; players can leave. A player who leaves, or whose campaign is deleted, keeps their characters.
 - **Campaign books:** players get Character, Party, Initiative, Map, World, Rules and Notes ribbons; the GM gets Party, Encounters, Map, World, Bestiary, Rules and Notes.
 - **Character creator:** six steps (concept, abilities, classes, skills, feats, gear, plus a Mythic step for mythic characters) with a live preview. Point buy or rolled scores, multiclassing and gestalt. The server checks every build again, so the API can't be used to cheat.
-- **Archetypes:** every class with a level table can take archetypes from the rules library (over 500 across 38 classes), picked in the Classes step with a search, a summary of each, its features and what they replace. Two archetypes that replace the same feature can't be taken together. The sheet's Class features list and the Level up screen show the archetype's features in place of the ones replaced (right-click to read them), and replaced features stop counting, like a fighter's armor training or bravery. Some archetypes only have an introduction in the rules data; they can be picked and link to their rules.
+- **Archetypes:** every class with a level table can take any of Paizo's archetypes (about 1,400 across 42 classes, including the ones from the Player Companion, Campaign Setting and Adventure Path books), picked in the Classes step with a search, a summary of each, its features and what they replace. Two archetypes that replace the same feature can't be taken together. The sheet's Class features list and the Level up screen show the archetype's features in place of the ones replaced (right-click to read them), and replaced features stop counting, like a fighter's armor training or bravery. Unchained barbarians and rogues use the original classes' archetypes.
 - **Races, heritages and alternate racial traits:** 37 races, the 10 tiefling and 6 aasimar heritages, and all 224 alternate racial traits from the Advanced Race Guide. Taking a trait turns off what the trait it replaces gave (like a tiefling's +2 Bluff and Stealth), and two traits that replace the same thing can't both be taken. Simple numbers, like Scaled Skin's natural armor or Fleet of Foot's speed, go on the sheet; the rest show as rules text under Racial traits.
 - **Every weapon and armor:** all 170 weapons and 44 armors and shields from Ultimate Equipment, with prices and fighter weapon groups, sorted by simple, martial and exotic. Weapon Focus and similar feats can pick any of them, and a one-handed weapon like a katana can be held in two hands for 1½× Strength damage.
 - **Magic items:** 68 Core Rulebook worn items: cloaks of resistance, rings of protection, amulets of natural armor, bracers of armor, every stat belt and headband, a luckstone, boots of striding and springing and a dusty rose ioun stone. Add them in the creator (pick from the list, or type the exact name like "Cloak of resistance +1"), give them as loot, or stock them in shops at Core Rulebook prices. Their bonuses stack by type like spells do, and the creator's preview counts them.
@@ -52,7 +52,7 @@ npm install                 # installs the server, the client and the lint tools
 cp .env.example .env        # then set JWT_SECRET (and DATABASE_URL if yours is different)
 createdb grimoire
 npm run db:migrate          # creates the tables
-npm run db:seed             # loads the rules library (about a minute)
+npm run db:seed             # loads the rules library (about a minute), then the extra archetypes
 ```
 
 Then run the API and the client in two terminals:
@@ -74,7 +74,7 @@ Then open http://localhost:5173 and sign up as a player or a GM. There are no de
 | `npm test` | Runs the character math, build, dice and monster tests (Node's built-in test runner) |
 | `npm run lint` | Checks the whole project with ESLint |
 | `npm run db:migrate` | Runs any database migrations that haven't run yet |
-| `npm run db:seed` | Loads the rules library if it's missing |
+| `npm run db:seed` | Loads the rules library if it's missing, then adds or updates the extra archetypes |
 | `npm run db:reset` | Deletes every table and builds the database again (refuses when `NODE_ENV=production`) |
 
 ### Environment variables
@@ -173,7 +173,7 @@ shared/pf1e/            Pathfinder math shared by the server and the client: rac
                         conditions, equipment, point buy, dice, monsters, mythic tiers, XP and leveling up,
                         and the character sheet itself
 server/
-  data/                 the rules library (gzipped NDJSON) and its OGL Section 15 notices
+  data/                 the rules library and the extra archetypes (gzipped NDJSON), and their OGL Section 15 notices
   src/
     index.js            starts the server (and sets up the database when SETUP_ON_START=true)
     app.js              Express app: routers, the built client, the error handler
@@ -379,6 +379,8 @@ No login needed. Rule ids contain slashes and colons (like `pf1e:crb:spells/fire
 ## Rules content and license
 
 The library holds Pathfinder Roleplaying Game rules from the core-line rulebooks, released as Open Game Content under the [Open Game License 1.0a](https://paizo.com/pathfinder/compatibility/ogl). It doesn't include setting material or Paizo Product Identity.
+
+`server/data/pf1e-archetypes.ndjson.gz` adds the archetypes from Paizo's smaller books (Player Companion, Campaign Setting, Adventure Path and others), and fills in the features of archetypes the main file only has an introduction for. They were gathered from the Archives of Nethys. The server adds or updates them on every start, so changing that file reaches a database that's already loaded. Some of their descriptions name places and people from Paizo's setting.
 
 - Every entry stores its own attribution, and the rules page shows it under the entry.
 - The full Section 15 copyright notices are in `server/data/pf1e-section15.json`.
