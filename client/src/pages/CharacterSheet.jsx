@@ -479,7 +479,9 @@ function ClassFeatures({ ch }) {
     return { ...c, list: [...byBase.values()] };
   }).filter((c) => c.list.length);
   if (!groups.length) return null;
-  const worked = ch.sheet?.archetypeFeatures || [];
+  // Class abilities first, then archetype ones, each labelled with where it comes from.
+  const worked = [...(ch.sheet?.classAbilities || []).map((f) => ({ ...f, from: f.className })),
+    ...(ch.sheet?.archetypeFeatures || []).map((f) => ({ ...f, from: f.archetype }))];
   return (
     <section className="class-features">
       <h2>Class features <span className="muted small">(right-click one to read it)</span></h2>
@@ -497,21 +499,21 @@ function ClassFeatures({ ch }) {
           ))}
         </p>
       ))}
-      {worked.length > 0 && <ArchetypeAbilities list={worked} />}
+      {worked.length > 0 && <WorkedAbilities list={worked} />}
     </section>
   );
 }
 
-/** Each archetype feature's rules with the character's numbers worked in, opened one at a time. */
-function ArchetypeAbilities({ list }) {
+/** Each class and archetype feature's rules with the character's numbers worked in, opened one at a time. */
+function WorkedAbilities({ list }) {
   return (
     <div className="archetype-abilities">
-      <h3>Archetype abilities <span className="muted small">(with your numbers)</span></h3>
+      <h3>Abilities <span className="muted small">(with your numbers)</span></h3>
       {list.map((f) => {
         const first = f.text.length > 150 ? `${f.text.slice(0, 140).replace(/\s+\S*$/, '')}…` : f.text;
         return (
-          <details key={`${f.classId}-${f.archetype}-${f.name}`}>
-            <summary><strong>{f.name}</strong> <span className="muted small">({f.archetype}, level {f.level})</span> <span className="summary-text">{first}</span></summary>
+          <details key={`${f.classId}-${f.from}-${f.name}`}>
+            <summary><strong>{f.name}</strong> <span className="muted small">({f.from}, level {f.level})</span> <span className="summary-text">{first}</span></summary>
             <p>{f.text}</p>
           </details>
         );
