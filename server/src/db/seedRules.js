@@ -2,7 +2,8 @@
 // then the archetypes from the smaller Paizo books (data/pf1e-archetypes.ndjson.gz), and the class options the library
 // lacks, bloodrager bloodlines and warpriest blessings (data/pf1e-class-options.ndjson.gz).
 // The rules are open game content; data/pf1e-section15.json has the full license notices.
-import { createReadStream, readFileSync } from 'node:fs';
+import { createReadStream, readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createGunzip } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -106,8 +107,18 @@ export async function seedRules(client, { file = RULES_FILE, force = false, log 
   return rows[0].n;
 }
 
-/** Adds the bloodrager bloodlines and warpriest blessings, or updates them, linked under their lists. Runs on every start. */
-export async function seedClassOptions(client, { file = CLASS_OPTIONS_FILE, log = console.log } = {}) {
+/**
+ * Adds a file of extra entries, or updates them, linked under their lists. A file is only read again when it
+ * changed since it was last loaded, so restarts stay quick. Returns how many entries it loaded (0 if unchanged).
+ */
+export async function seedExtra(client, file, { label = 'extra entries', log = console.log } = {}) {
+  const name = path.basename(file);
+  const hash = createHash('sha1').update(readFileSync(file)).digest('hex');
+  const { rows } = await client.query('SELECT hash FROM seed_versions WHERE file = $1', [name]);
+  if (rows[0]?.hash === hash) {
+    log(`${label} already loaded`);
+    return 0;
+  }
   let count = 0;
   const parents = [];
   for await (const batch of readRuleBatches(file)) {
@@ -115,18 +126,24 @@ export async function seedClassOptions(client, { file = CLASS_OPTIONS_FILE, log 
     for (const e of batch) if (e.parentId) parents.push({ id: e.id, parent: e.parentId });
     count += batch.length;
   }
-  if (parents.length) await client.query(PARENTS_SQL, [JSON.stringify(parents)]);
-  log(`${count} extra class options loaded`);
+  for (let i = 0; i < parents.length; i += 2000) await client.query(PARENTS_SQL, [JSON.stringify(parents.slice(i, i + 2000))]);
+  await client.query(
+    'INSERT INTO seed_versions (file, hash) VALUES ($1, $2) ON CONFLICT (file) DO UPDATE SET hash = EXCLUDED.hash, loaded_at = now()', [name, hash]);
+  log(`${count} ${label} loaded`);
   return count;
 }
 
-/** Adds the extra archetypes, or updates them. Runs on every start, since the file is small and may have changed. */
-export async function seedArchetypes(client, { file = ARCHETYPES_FILE, log = console.log } = {}) {
-  let count = 0;
-  for await (const batch of readRuleBatches(file)) {
-    await client.query(UPSERT_SQL, [JSON.stringify(batch)]);
-    count += batch.length;
-  }
-  log(`${count} extra archetypes loaded`);
-  return count;
+/** Adds the class options the main file lacks (bloodlines, blessings, talents and more). */
+export const seedClassOptions = (client, { file = CLASS_OPTIONS_FILE, log = console.log } = {}) => seedExtra(client, file, { label: 'extra class options', log });
+
+// Every other extra file: feats, spells, items and the rest added from Paizo's other books.
+export const EXTRA_FILES = () => readdirSync(path.join(here, '../../data')).filter((f) => /^pf1e-extra-.*\.ndjson\.gz$/.test(f)).sort()
+  .map((f) => path.join(here, '../../data', f));
+
+/** Adds every pf1e-extra-*.ndjson.gz file. */
+export async function seedExtras(client, { log = console.log } = {}) {
+  for (const file of EXTRA_FILES()) await seedExtra(client, file, { label: `extra ${path.basename(file).replace(/^pf1e-extra-|\.ndjson\.gz$/g, '')}`, log });
 }
+
+/** Adds the extra archetypes, or updates them when the file changed. */
+export const seedArchetypes = (client, { file = ARCHETYPES_FILE, log = console.log } = {}) => seedExtra(client, file, { label: 'extra archetypes', log });

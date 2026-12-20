@@ -3,13 +3,14 @@
 // reset deletes every table and rebuilds the database from scratch.
 import { pool } from './index.js';
 import { migrate } from './migrate.js';
-import { seedArchetypes, seedClassOptions, seedRules } from './seedRules.js';
+import { seedArchetypes, seedClassOptions, seedExtras, seedRules } from './seedRules.js';
 
 const command = process.argv[2];
 const commands = {
   migrate: (client) => migrate(client),
   seed: async (client) => {
     await seedRules(client);
+    await seedExtras(client);
     await seedClassOptions(client);
     await seedArchetypes(client);
   },
@@ -19,6 +20,7 @@ const commands = {
     console.log('Dropped all tables');
     await migrate(client);
     await seedRules(client);
+    await seedExtras(client);
     await seedClassOptions(client);
     await seedArchetypes(client);
   },
