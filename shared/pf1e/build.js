@@ -17,9 +17,15 @@ export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
 // Skills that come in kinds, like "Craft (alchemy)".
 const SKILLS_WITH_KINDS = ['Craft', 'Perform', 'Profession'];
 
-/** The levels where a class gets a bonus feat. */
-export const bonusFeatLevels = (data) => (data.progression?.features || [])
-  .filter((f) => /bonus feat|combat style feat/i.test(f.name)).map((f) => Number(f.level)).filter(Boolean);
+// Classes whose table lists their bonus feats only the first time, with every level they really come at.
+const FEAT_LEVELS = {
+  // The cavalier’s tactician is a teamwork feat at 1st.
+  cavalier: [1, 6, 12, 18], brawler: [2, 5, 8, 11, 14, 17, 20], hunter: [3, 6, 9, 12, 15, 18], swashbuckler: [4, 8, 12, 16, 20], warpriest: [3, 6, 9, 12, 15, 18],
+};
+
+/** The levels where a class gets a bonus feat, teamwork and bloodline feats included. */
+export const bonusFeatLevels = (data, id = '') => FEAT_LEVELS[id.split('/').pop()] || (data.progression?.features || [])
+  .filter((f) => /bonus (?:combat )?feat|combat style feat|teamwork feat|bloodline feat/i.test(f.name)).map((f) => Number(f.level)).filter(Boolean);
 
 /** Turns a class from the rules library into the numbers the character math needs. */
 export function classFromEntry({ id, name, data = {} }) {
@@ -32,7 +38,7 @@ export function classFromEntry({ id, name, data = {} }) {
     classSkills: data.classSkills || [],
     skillRanksPerLevel: data.skillRanksPerLevel,
     prestige: data.category === 'prestige',
-    bonusFeatLevels: bonusFeatLevels(data),
+    bonusFeatLevels: bonusFeatLevels(data, id),
     spellStat: data.progression?.spellStat?.toLowerCase() || null,
     spellsPerDay: data.progression?.spellsPerDay && Object.keys(data.progression.spellsPerDay).length
       ? data.progression.spellsPerDay : null,
