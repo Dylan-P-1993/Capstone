@@ -2,7 +2,7 @@
 // so both the server and the browser can run it.
 import { RACES, SIZE, applyRace } from './races.js';
 import { raceWithOptions } from './racialTraits.js';
-import { pickedArchetypes, replacedBy } from './archetypes.js';
+import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
 import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
@@ -116,12 +116,30 @@ function shapeClass(cls, parts) {
   return { ...cls, classSkills: [...new Set(skills)], skillRanksPerLevel: ranks };
 }
 
+// Unarmed strike dice from smallest to biggest, so the best of two classes is kept.
+const UNARMED = [null, '1d6', '1d8', '1d10', '2d6', '2d8', '2d10'];
+
+/**
+ * Each class's own features that the server sent text for (classes outside the Core Rulebook), worked out for its level
+ * and the character's scores, leaving out any an archetype replaced: [{ classId, className, name, level, text }].
+ */
+function classAbilities(classes, choices, m) {
+  return classes.flatMap((cls) => {
+    const replaced = replacedBy(pickedArchetypes(cls, choices));
+    return (cls.features || [])
+      .filter((f) => f.level <= cls.levels && f.fx && !replaced.some((r) => covers(r, f.name)))
+      .map((f) => ({ classId: cls.id, className: cls.name, name: f.name, level: f.level, text: featureAt(f.fx, cls.levels, m).text }))
+      .filter((f) => f.text);
+  });
+}
+
 /** Every class's features added up. choices.archetypes says which archetypes each class took (see archetypes.js). */
 function allClassFeatures(classes, choices = {}) {
   const f = {
     skills: {}, knowledgeBonus: 0, knowledgeUntrained: false, allUntrained: false, allClassSkills: false,
     fastMovement: 0, monkSpeed: 0, monkAc: null, monkLevels: 0, armorTraining: 0, weaponTraining: 0,
     uncannyDodge: false, divineGrace: false, maneuverTraining: false, unarmed: null, notes: [],
+    bonuses: [], dr: [], naturalAttacks: [], weaponBonus: [], abilities: {}, naturalArmor: 0, fly: 0,
   };
   for (const c of classes) {
     const e = classFeatures(c.id, c.levels, replacedBy(pickedArchetypes(c, choices)));
@@ -134,12 +152,16 @@ function allClassFeatures(classes, choices = {}) {
     f.fastMovement = Math.max(f.fastMovement, e.fastMovement || 0);
     f.armorTraining += e.armorTraining || 0;
     f.weaponTraining += e.weaponTraining || 0;
-    if (e.name === 'monk') {
-      f.monkAc = e.monkAc;
-      f.monkSpeed = e.monkSpeed;
-      f.monkLevels = c.levels;
-      f.unarmed = e.unarmed;
-    }
+    // A Wisdom bonus to AC (monk, unchained monk, shifter) only counts once, so the best one is kept.
+    if (e.monkAc != null) f.monkAc = Math.max(f.monkAc ?? 0, e.monkAc);
+    f.monkSpeed = Math.max(f.monkSpeed, e.monkSpeed || 0);
+    if (e.name === 'monk') f.monkLevels = c.levels;
+    if (e.unarmed && UNARMED.indexOf(e.unarmed) > UNARMED.indexOf(f.unarmed)) f.unarmed = e.unarmed;
+    f.naturalArmor += e.naturalArmor || 0;
+    f.fly = Math.max(f.fly, e.fly || 0);
+    for (const [ab, n] of Object.entries(e.abilities || {})) f.abilities[ab] = (f.abilities[ab] || 0) + n;
+    f.bonuses.push(...(e.bonuses || []).map((b) => ({ ...b, source: c.name })));
+    for (const key of ['dr', 'naturalAttacks', 'weaponBonus']) f[key].push(...(e[key] || []));
     f.notes.push(...(e.notes || []).map(([target, text]) => [target, text, c.name]));
   }
   return f;
@@ -247,6 +269,14 @@ export function computeCharacter(c) {
   // Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends.
   const wornGear = (c.items || []).filter((i) => i.equipped !== false && i.bonuses?.length).map((i) => ({ name: i.name, bonuses: i.bonuses }));
   const fxBase = sumEffects([...(c.effects || []), ...wornGear]);
+  // Armor and shield worn, with any special material (see materials.js).
+  const worn = (c.items || []).filter((i) => i.equipped !== false);
+  const wornArmor = worn.find((i) => i.category === 'armor');
+  const wornShield = worn.find((i) => i.category === 'shield');
+  const armorStuff = wornArmor ? materialArmor(wornArmor, armorWeight(wornArmor)) : null;
+  const armor = wornArmor && { ...wornArmor, ...armorStuff };
+  const shield = wornShield && { ...wornShield, ...materialArmor(wornShield, null) };
+  const weight = armor ? armor.weight : 'none';
   if (features.uncannyDodge && conditions.includes('flat-footed')) {
     cond.loseDexToAc = sumConditions(conditions.filter((n) => n !== 'flat-footed')).loseDexToAc;
   }
@@ -259,7 +289,7 @@ export function computeCharacter(c) {
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
-    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (cond[ab] || 0) + fxBase(ab));
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (features.abilities[ab] || 0) + (cond[ab] || 0) + fxBase(ab));
     abilities[ab] = { base: c.abilities[ab], score, mod: mod(score) };
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
@@ -268,7 +298,15 @@ export function computeCharacter(c) {
   // Archetype features worked out for each class's level and the character's scores.
   const archDone = archParts.map((p) => ({ ...p, r: featureAt(p.feature.fx, p.cls.levels, m) }));
   const archBonuses = archDone.map((p) => ({ name: p.feature.name, bonuses: p.r.bonuses.filter((b) => !/^(dr|resist:)/.test(b.stat)) }));
-  const fx = sumEffects([...(c.effects || []), ...wornGear, ...archBonuses]);
+  // Class bonuses that need light or no armor, no shield or a melee weapon in hand, or that grow with an ability score.
+  const meleeWeapon = worn.some((i) => i.category === 'weapon' && !i.ranged);
+  const classBonuses = features.bonuses
+    .filter((b) => (!b.armor || b.armor.includes(weight)) && (!b.noShield || !shield) && (!b.melee || meleeWeapon))
+    .map((b) => {
+      const v = b.value + (b.ab ? (b.positive ? Math.max(0, m[b.ab]) : m[b.ab]) : 0);
+      return { name: b.source, bonuses: [{ stat: b.stat, type: b.type, value: b.most != null ? Math.min(b.most, v) : v }] };
+    });
+  const fx = sumEffects([...(c.effects || []), ...wornGear, ...archBonuses, ...classBonuses]);
 
   // Feats, with what each one does.
   const feats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
@@ -298,13 +336,6 @@ export function computeCharacter(c) {
   const hpMax = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0);
 
   // Armor and shield. Fighter armor training lowers the armor's check penalty and raises its max Dex.
-  const worn = (c.items || []).filter((i) => i.equipped !== false);
-  // Special materials change the check penalty, max Dex and weight, like mithral (see materials.js).
-  const wornArmor = worn.find((i) => i.category === 'armor');
-  const wornShield = worn.find((i) => i.category === 'shield');
-  const armorStuff = wornArmor ? materialArmor(wornArmor, armorWeight(wornArmor)) : null;
-  const armor = wornArmor && { ...wornArmor, ...armorStuff };
-  const shield = wornShield && { ...wornShield, ...materialArmor(wornShield, null) };
   const training = features.armorTraining;
   // Mage armor and the shield spell don't add to worn armor or a shield: the bigger one counts.
   const armorBonus = Math.max(armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0, fx('ac', ['armor']));
@@ -319,7 +350,8 @@ export function computeCharacter(c) {
   const dexToAc = cond.loseDexToAc ? Math.min(0, Math.min(m.dex, maxDex)) : Math.min(m.dex, maxDex);
   const dodge = cond.loseDexToAc ? 0 : (race.dodge || 0) + sum(feats.map((f) => f.info?.dodge || 0)) + fx('ac', ['dodge']);
   const monkAc = features.monkAc !== null && !armor && !shield ? Math.max(0, m.wis) + features.monkAc : 0;
-  const natural = (race.naturalArmor || 0) + fx('ac', ['natural']);
+  // A dragon disciple's natural armor increase adds to what the race has.
+  const natural = (race.naturalArmor || 0) + features.naturalArmor + fx('ac', ['natural']);
   // Deflection, luck and the like count against touch attacks and when flat-footed too.
   const acOther = cond.ac + fx('ac', ['!armor', '!shield', '!natural', '!dodge']);
   const keepsDexFlatFooted = features.uncannyDodge;
@@ -356,7 +388,6 @@ export function computeCharacter(c) {
   const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther + fx('cmd');
 
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
-  const weight = armor ? armor.weight : 'none';
   const slowed = !race.armorDoesNotSlow
     && ((weight === 'medium' && training < 1) || (weight === 'heavy' && training < 2));
   const raceSpeed = race.speed + (race.speedBonus || 0);
@@ -368,6 +399,7 @@ export function computeCharacter(c) {
   // Blinded, entangled and exhausted halve speed, rounded down to a 5-foot square.
   if (cond.halfSpeed) speed = Math.floor(speed / 10) * 5;
   const otherSpeeds = ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
+  if (features.fly && !race.fly) otherSpeeds.push(`fly ${features.fly} ft.`);
 
   // Weapon attacks.
   const groupBonus = (w) => {
@@ -379,7 +411,8 @@ export function computeCharacter(c) {
   const attacks = worn.filter((i) => i.category === 'weapon').map((w) => {
     const ability = w.attackAbility || (w.ranged ? 'dex' : 'str');
     if (!w.ranged && ability === 'dex' && !hasFeat('weapon-finesse')) warnings.push(`${w.name}: attacking with Dex needs the Weapon Finesse feat.`);
-    const trained = groupBonus(w);
+    const classWeapon = features.weaponBonus.filter((b) => !w.ranged && b.weapons.includes(w.name));
+    const trained = groupBonus(w) + sum(classWeapon.map((b) => b.attack));
     const made = materialWeapon(w);
     const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + made.attack + forWeapon(w, 'attack') + trained
       + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack;
@@ -411,7 +444,7 @@ export function computeCharacter(c) {
 
   // Natural attacks from race, like a tengu's bite. Next to weapons they're secondary: −5 to hit and half Strength.
   const withWeapons = attacks.length > 0;
-  for (const nat of race.naturalAttacks || []) {
+  for (const nat of [...(race.naturalAttacks || []), ...features.naturalAttacks]) {
     const dice = race.size === 'Small' ? smallDamage(nat.damage) : nat.damage;
     const strDmg = withWeapons ? Math.floor(m.str / 2) : m.str;
     const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack - (withWeapons ? 5 : 0);
@@ -488,7 +521,7 @@ export function computeCharacter(c) {
   const spellResistance = race.spellResistance ? race.spellResistance + level : null;
   // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
   const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
-    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type })))];
+    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...features.dr];
   const drBest = {};
   for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
   const resistBest = {};
@@ -536,6 +569,8 @@ export function computeCharacter(c) {
     mythic,
     defenses: { spellResistance, resist: resistText, dr: drText },
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
+    // Each class's own features the same way, for classes outside the Core Rulebook.
+    classAbilities: classAbilities(classes, choices, m),
     archetypeFeatures: archDone.filter((p) => p.r.text).map((p) => ({
       classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text,
     })),

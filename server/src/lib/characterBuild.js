@@ -5,6 +5,8 @@ import { alternatesFor, heritagesFor } from '../../../shared/pf1e/racialTraits.j
 import { placeWorn } from '../../../shared/pf1e/slots.js';
 import { archetypesByClass, forgetArchetypes } from './archetypes.js';
 import { numbersOnly } from '../../../shared/pf1e/featureEffects.js';
+import { isCoreClass } from '../../../shared/pf1e/classFeatures.js';
+import { baseFeaturesByClass } from './classFeatureText.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
@@ -54,7 +56,9 @@ export async function loadClasses(db) {
     const classes = rows.map((r) => ({ ...withSpellTable(classFromEntry(r), tables), category: r.data.category || r.subtype || 'base' }));
     // Each class carries the archetypes it can take, so the creator and the sheet math can use them.
     const byClass = await archetypesByClass(db, classes);
-    classCache = classes.map((c) => ({ ...c, archetypes: byClass[c.id] || [] }));
+    // Classes outside the Core Rulebook also carry their own features' rules, for the sheet to work out.
+    const base = await baseFeaturesByClass(db, classes.filter((c) => !isCoreClass(c.id)).map((c) => c.id));
+    classCache = classes.map((c) => ({ ...c, archetypes: byClass[c.id] || [], ...(base[c.id] && { features: base[c.id] }) }));
   }
   return classCache;
 }
@@ -140,10 +144,11 @@ export async function loadMythicOptions(db) {
 
 /**
  * The classes for the creator. Archetype features keep only what changes the numbers, not their worked-out rules
- * text, which the saved sheet gets from the server. That keeps the download small.
+ * text, which the saved sheet gets from the server, and the classes' own features' text is left out too. That keeps
+ * the download small.
  */
 async function creatorClasses(db) {
-  return (await loadClasses(db)).map((c) => ({
+  return (await loadClasses(db)).map(({ features, ...c }) => ({
     ...c,
     archetypes: c.archetypes.map((a) => ({
       ...a,

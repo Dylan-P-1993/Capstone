@@ -44,7 +44,7 @@ export async function loadCharacter(db, id) {
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft" FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
   ]);
   const tables = await borrowedTables(db);
-  const archetypesOf = Object.fromEntries((await loadClasses(db)).map((k) => [k.id, k.archetypes]));
+  const loaded = Object.fromEntries((await loadClasses(db)).map((k) => [k.id, k]));
 
   const input = {
     raceId: ch.race_id,
@@ -55,7 +55,9 @@ export async function loadCharacter(db, id) {
     choices: ch.choices,
     classes: classes.rows.map((c) => ({
       ...withSpellTable(classFromEntry({ id: c.class_id, name: c.name, data: c.data }), tables),
-      archetypes: archetypesOf[c.class_id] || [],
+      archetypes: loaded[c.class_id]?.archetypes || [],
+      // The class's own features' rules, for classes outside the Core Rulebook (see classFeatureText.js).
+      features: loaded[c.class_id]?.features,
       levels: c.levels,
       track: c.track,
     })),

@@ -4,7 +4,7 @@
 import { readFeature } from '../../../shared/pf1e/featureEffects.js';
 
 const ENTITIES = { amp: '&', nbsp: ' ', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', times: '×' };
-const plain = (html) => String(html || '')
+export const plain = (html) => String(html || '')
   .replace(/<strike>[\s\S]*?<\/strike>/g, '')
   .replace(/<[^>]+>/g, ' ')
   .replace(/&([a-z]+);/g, (m, n) => ENTITIES[n] ?? m)
