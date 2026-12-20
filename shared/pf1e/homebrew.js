@@ -4,6 +4,7 @@ import { USABLE_ITEMS, whatItDoes } from './items.js';
 import { SPELL_EFFECTS, describeBonuses } from './magic.js';
 import { findEquipment } from './equipment.js';
 import { MATERIALS, isMaterialFor, materialPrice } from './materials.js';
+import { SLOT_KINDS } from './slots.js';
 
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
 // What worn gear can add to, and the bonus types the stacking rules know.
@@ -105,6 +106,11 @@ export function cleanItem(raw) {
     if (!whole(item.armorBonus) || item.armorBonus < 0 || item.armorBonus > 20) return { problem: 'Armor bonus must be from 0 to 20.' };
     if (!whole(item.armorCheck) || item.armorCheck < -20 || item.armorCheck > 0) return { problem: 'Armor check penalty must be from −20 to 0.' };
     if (item.maxDex !== null && (!whole(item.maxDex) || item.maxDex < 0 || item.maxDex > 20)) return { problem: 'Max Dex must be from 0 to 20, or blank for none.' };
+  }
+  // Where gear is worn, like a ring or the head (see slots.js). Left out, it can be worn anywhere or just carried.
+  if (r.slot && r.category === 'gear') {
+    if (!(r.slot in SLOT_KINDS)) return { problem: 'Pick a slot from the list.' };
+    item.slot = r.slot;
   }
   if (r.material && r.category !== 'gear') {
     if (!isMaterialFor(r.material, r.category)) return { problem: `A ${r.category} can’t be made of that.` };

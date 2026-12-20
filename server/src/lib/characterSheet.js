@@ -3,6 +3,7 @@ import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
 import { racesById, borrowedTables, withSpellTable } from './characterBuild.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
+import { placeWorn } from '../../../shared/pf1e/slots.js';
 
 /** One item row as the sheet and the creator see it. */
 export const itemFromRow = (i) => ({
@@ -11,6 +12,7 @@ export const itemFromRow = (i) => ({
   attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
   quantity: i.quantity, charges: i.charges, useId: i.use_id,
   description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name, material: i.material,
+  slot: i.slot, wornAt: i.worn_at,
 });
 
 export async function loadCharacter(db, id) {
@@ -57,7 +59,8 @@ export async function loadCharacter(db, id) {
     skills: Object.fromEntries(skills.rows.map((s) => [s.skill_name, s.ranks])),
     feats: feats.rows.map((f) => ({ id: f.id, choice: f.choice })),
     // Items work once they're identified. Until then they're only carried.
-    items: items.rows.filter((i) => i.identified).map(itemFromRow),
+    // Worn items saved before body spots existed are given one, the same way the equip route does.
+    items: placeWorn(items.rows.filter((i) => i.identified).map(itemFromRow)),
     spellbook: spells.rows.map((sp) => ({
       id: sp.id, classId: sp.class_id, spellId: sp.spell_id, name: sp.name, summary: sp.summary,
       level: sp.level, prepared: sp.prepared, cast: sp.cast,

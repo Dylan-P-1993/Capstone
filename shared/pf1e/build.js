@@ -4,6 +4,7 @@ import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js'
 import { RACES } from './races.js';
 import { raceOptionProblems, raceWithOptions } from './racialTraits.js';
 import { isMaterialFor } from './materials.js';
+import { READY, SLOT_KINDS, spotsFor } from './slots.js';
 import { featChoice, SPELL_SCHOOLS } from './feats.js';
 import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
@@ -67,6 +68,8 @@ function itemProblem(item, i) {
   if (item.useId != null && !(item.useId in USABLE_ITEMS)) return `${label}: unknown usable item.`;
   if (item.description != null && (typeof item.description !== 'string' || item.description.length > 2000)) return `${label}: the description is too long.`;
   if (!isMaterialFor(item.material, item.category)) return `${label}: it can’t be made of that.`;
+  if (item.slot != null && !(item.slot in SLOT_KINDS) && item.slot !== 'armor' && item.slot !== 'shield') return `${label}: unknown slot.`;
+  if (item.wornAt != null && !spotsFor(item).includes(item.wornAt) && !(item.wornAt === READY && item.category === 'weapon')) return `${label}: it can’t be worn there.`;
   const bonuses = cleanBonuses(item.bonuses);
   if (bonuses.problem) return `${label}: ${bonuses.problem}`;
   const use = cleanUse(item.customUse);

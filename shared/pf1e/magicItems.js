@@ -5,7 +5,9 @@ const PLUS = ['', '+1', '+2', '+3', '+4', '+5', '+6', '+7', '+8'];
 const ABILITY = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 
 const list = [];
-const add = (key, name, group, price, bonuses, entry) => list.push({ key, name, group, price, bonuses, entryId: CRB + entry });
+// The slot each group is worn in (see slots.js).
+const SLOT_OF = { Cloaks: 'shoulders', Rings: 'ring', Amulets: 'neck', Bracers: 'wrists', Belts: 'belt', Headbands: 'headband' };
+const add = (key, name, group, price, bonuses, entry, slot = SLOT_OF[group]) => list.push({ key, name, group, price, bonuses, slot, entryId: CRB + entry });
 
 // Items with a +1 to +5 (or more) bonus, priced at the bonus squared times a base price.
 for (let n = 1; n <= 5; n++) {
@@ -44,11 +46,11 @@ for (const n of [2, 4, 6]) {
 }
 
 add('stone-of-good-luck', 'Stone of good luck (luckstone)', 'Other worn items', 20000,
-  [{ stat: 'saves', type: 'luck', value: 1 }, { stat: 'skills', type: 'luck', value: 1 }], 'wondrous-items/stone-of-good-luck');
+  [{ stat: 'saves', type: 'luck', value: 1 }, { stat: 'skills', type: 'luck', value: 1 }], 'wondrous-items/stone-of-good-luck', 'slotless');
 add('boots-of-striding-and-springing', 'Boots of striding and springing', 'Other worn items', 5500,
-  [{ stat: 'speed', type: 'enhancement', value: 10 }], 'wondrous-items/boots-of-striding-and-springing');
+  [{ stat: 'speed', type: 'enhancement', value: 10 }], 'wondrous-items/boots-of-striding-and-springing', 'feet');
 add('ioun-stone-dusty-rose-prism', 'Ioun stone, dusty rose prism', 'Other worn items', 5000,
-  [{ stat: 'ac', type: 'insight', value: 1 }], 'wondrous-items/ioun-stones');
+  [{ stat: 'ac', type: 'insight', value: 1 }], 'wondrous-items/ioun-stones', 'slotless');
 
 export const MAGIC_ITEMS = Object.fromEntries(list.map((i) => [i.key, i]));
 
@@ -60,7 +62,7 @@ export function magicItem(key) {
   const m = MAGIC_ITEMS[key];
   if (!m) return null;
   return {
-    name: m.name, category: 'gear', bonuses: m.bonuses, entryId: m.entryId, equipped: true,
+    name: m.name, category: 'gear', bonuses: m.bonuses, entryId: m.entryId, equipped: true, slot: m.slot,
     priceCp: m.price * 100, enhancement: 0, description: '', unknownName: '',
   };
 }
