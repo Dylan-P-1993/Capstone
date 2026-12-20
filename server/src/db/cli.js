@@ -1,20 +1,24 @@
 // Run with: node src/db/cli.js migrate, seed or reset
-// seed loads the rules library (skipped if it's already there).
+// seed loads the rules library (skipped if it's already there), then the extra archetypes.
 // reset deletes every table and rebuilds the database from scratch.
 import { pool } from './index.js';
 import { migrate } from './migrate.js';
-import { seedRules } from './seedRules.js';
+import { seedArchetypes, seedRules } from './seedRules.js';
 
 const command = process.argv[2];
 const commands = {
   migrate: (client) => migrate(client),
-  seed: (client) => seedRules(client),
+  seed: async (client) => {
+    await seedRules(client);
+    await seedArchetypes(client);
+  },
   reset: async (client) => {
     if (process.env.NODE_ENV === 'production') throw new Error('Refusing to reset a production database');
     await client.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     console.log('Dropped all tables');
     await migrate(client);
     await seedRules(client);
+    await seedArchetypes(client);
   },
 };
 

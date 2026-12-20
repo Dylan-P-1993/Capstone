@@ -1,7 +1,8 @@
 // Builds the database on a fresh host, so a deploy needs no manual steps. Turned on by SETUP_ON_START=true (see render.yaml).
 import { pool } from './index.js';
 import { migrate } from './migrate.js';
-import { seedRules } from './seedRules.js';
+import { seedArchetypes, seedRules } from './seedRules.js';
+import { forgetClasses } from '../lib/characterBuild.js';
 
 const log = (message) => console.log(`[setup] ${message.trim()}`);
 
@@ -18,5 +19,10 @@ async function withClient(fn) {
 /** Creates any missing tables. Quick, so it runs before the server starts. */
 export const createTables = () => withClient((client) => migrate(client, log));
 
-/** Loads the rules library if it's missing. Slow (about a minute), so it runs after the server starts. */
-export const loadData = () => withClient((client) => seedRules(client, { log }));
+/** Loads the rules library if it's missing, then the extra archetypes. Slow the first time, so it runs after the server starts. */
+export const loadData = () => withClient(async (client) => {
+  await seedRules(client, { log });
+  await seedArchetypes(client, { log });
+  // A request may have read the classes before the archetypes were in.
+  forgetClasses();
+});

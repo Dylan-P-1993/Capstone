@@ -129,5 +129,593 @@
     "Slime Mold from the Tome of Horrors Complete Copyright 2011, Necromancer Games, Inc., published and distributed by Frog God Games; Author: Scott Greene.",
     "Pathfinder Roleplaying Game Ultimate Wilderness Copyright 2017, Paizo Inc.; Authors: Alexander Augunas, John Bennett, Robert Brookes, John Compton, Dan Dillon, Steven T. Helt, Thurston Hillman, Eric Hindley, Mikko Kallio, Jason Keeley, Isabelle Lee, Jason Nelson, Stephen Radney-MacFarland, Alex Riggs, David N. Ross, David Schwartz, Mark Seifter, Jeffery Swank, and Linda Zayas-Palmer.",
     "PCGen dataset conversion for \"Pathfinder RPG Ultimate Wilderness Copyright 2017, PCGen Data team (Including, but not limited to Gary Davies, Gwen T., Regan Anderson)."
+  ],
+  "Advanced Class Origins": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Advanced Class Origins © 2014, Paizo Publishing, LLC"
+  ],
+  "Advanced Player's Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Advanced Player's Guide © 2010, Paizo Publishing, LLC"
+  ],
+  "Advanced Race Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Advanced Race Guide © 2012, Paizo Publishing, LLC"
+  ],
+  "Adventurer's Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Adventurer's Guide © 2017, Paizo Publishing, LLC"
+  ],
+  "Agents of Evil": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Agents of Evil © 2015, Paizo Publishing, LLC"
+  ],
+  "Alchemy Manual": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Alchemy Manual © 2014, Paizo Publishing, LLC"
+  ],
+  "Animal Archive": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Animal Archive © 2013, Paizo Publishing, LLC"
+  ],
+  "Antihero's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Antihero's Handbook © 2017, Paizo Publishing, LLC"
+  ],
+  "Aquatic Adventures": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Aquatic Adventures © 2017, Paizo Publishing, LLC"
+  ],
+  "Arcane Anthology": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Arcane Anthology © 2016, Paizo Publishing, LLC"
+  ],
+  "Armor Master's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Armor Master's Handbook © 2016, Paizo Publishing, LLC"
+  ],
+  "Bastards of Golarion": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Bastards of Golarion © 2014, Paizo Publishing, LLC"
+  ],
+  "Black Markets": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Black Markets © 2015, Paizo Publishing, LLC"
+  ],
+  "Blood of Shadows": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Blood of Shadows © 2016, Paizo Publishing, LLC"
+  ],
+  "Blood of the Ancients": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Blood of the Ancients © 2018, Paizo Inc."
+  ],
+  "Blood of the Beast": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Blood of the Beast © 2016, Paizo Publishing, LLC"
+  ],
+  "Blood of the Coven": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Blood of the Coven © 2017, Paizo Publishing, LLC"
+  ],
+  "Blood of the Sea": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Blood of the Sea © 2017, Paizo Publishing, LLC"
+  ],
+  "Champions of Balance": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Champions of Balance © 2014, Paizo Publishing, LLC"
+  ],
+  "Champions of Corruption": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Champions of Corruption © 2014, Paizo Publishing, LLC"
+  ],
+  "Cohorts and Companions": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Cohorts and Companions © 2015, Paizo Publishing, LLC"
+  ],
+  "Construct Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Construct Handbook © 2018, Paizo Inc."
+  ],
+  "Demon Hunter's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Demon Hunter's Handbook © 2013, Paizo Publishing, LLC"
+  ],
+  "Dirty Tactics Toolbox": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Dirty Tactics Toolbox © 2015, Paizo Publishing, LLC"
+  ],
+  "Disciple's Doctrine": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Disciple's Doctrine © 2018, Paizo Inc."
+  ],
+  "Distant Realms": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Distant Realms © 2018, Paizo Inc."
+  ],
+  "Divine Anthology": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Divine Anthology © 2016, Paizo Publishing, LLC"
+  ],
+  "Dragon Empires Primer": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Dragon Empires Primer © 2011, Paizo Publishing, LLC"
+  ],
+  "Dragonslayer's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Dragonslayer's Handbook © 2013, Paizo Publishing, LLC"
+  ],
+  "Dungeoneer's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Dungeoneer's Handbook © 2013, Paizo Publishing, LLC"
+  ],
+  "Elemental Master's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Elemental Master's Handbook © 2017, Paizo Publishing, LLC"
+  ],
+  "Faiths and Philosophies": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Faiths and Philosophies © 2013, Paizo Publishing, LLC"
+  ],
+  "Familiar Folio": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Familiar Folio © 2015, Paizo Publishing, LLC"
+  ],
+  "Giant Hunter's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Giant Hunter's Handbook © 2014, Paizo Publishing, LLC"
+  ],
+  "Guide to the River Kingdoms": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Guide to the River Kingdoms © 2010, Paizo Publishing, LLC"
+  ],
+  "Haunted Heroes Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Haunted Heroes Handbook © 2016, Paizo Publishing, LLC"
+  ],
+  "Healer's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Healer's Handbook © 2017, Paizo Publishing, LLC"
+  ],
+  "Heroes from the Fringe": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Heroes from the Fringe © 2018, Paizo Inc."
+  ],
+  "Heroes of Golarion": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Heroes of Golarion © 2019, Paizo Inc."
+  ],
+  "Heroes of the Darklands": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Heroes of the Darklands © 2017, Paizo Publishing, LLC"
+  ],
+  "Heroes of the High Court": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Heroes of the High Court © 2017, Paizo Publishing, LLC"
+  ],
+  "Heroes of the Streets": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Heroes of the Streets © 2015, Paizo Publishing, LLC"
+  ],
+  "Heroes of the Wild": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Heroes of the Wild © 2015, Paizo Publishing, LLC"
+  ],
+  "Horror Realms": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Horror Realms © 2016, Paizo Publishing, LLC"
+  ],
+  "Inner Sea Combat": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea Combat © 2014, Paizo Publishing, LLC"
+  ],
+  "Inner Sea Intrigue": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea Intrigue © 2016, Paizo Publishing, LLC"
+  ],
+  "Inner Sea Magic": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea Magic © 2011, Paizo Publishing, LLC"
+  ],
+  "Inner Sea Monster Codex": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea Monster Codex © 2015, Paizo Publishing, LLC"
+  ],
+  "Inner Sea Primer": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Inner Sea Primer © 2010, Paizo Publishing, LLC"
+  ],
+  "Inner Sea Taverns": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Inner Sea Taverns © 2018, Paizo Inc."
+  ],
+  "Knights of the Inner Sea": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Knights of the Inner Sea © 2012, Paizo Publishing, LLC"
+  ],
+  "Kobolds of Golarion": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Kobolds of Golarion © 2013, Paizo Publishing, LLC"
+  ],
+  "Legacy of Dragons": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Legacy of Dragons © 2016, Paizo Publishing, LLC"
+  ],
+  "Legacy of the First World": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Legacy of the First World © 2017, Paizo Publishing, LLC"
+  ],
+  "Magic Tactics Toolbox": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Magic Tactics Toolbox © 2016, Paizo Publishing, LLC"
+  ],
+  "Martial Arts Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Martial Arts Handbook © 2018, Paizo Inc."
+  ],
+  "Melee Tactics Toolbox": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Melee Tactics Toolbox © 2015, Paizo Publishing, LLC"
+  ],
+  "Merchant's Manifest": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Merchant's Manifest © 2018, Paizo Inc."
+  ],
+  "Monster Codex": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Monster Codex © 2014, Paizo Publishing, LLC"
+  ],
+  "Monster Hunter's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Monster Hunter's Handbook © 2017, Paizo Publishing, LLC"
+  ],
+  "Monster Summoner's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Monster Summoner's Handbook © 2015, Paizo Publishing, LLC"
+  ],
+  "Occult Origins": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Occult Origins © 2015, Paizo Publishing, LLC"
+  ],
+  "Occult Realms": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Occult Realms © 2015, Paizo Publishing, LLC"
+  ],
+  "Path of the Hellknight": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Path of the Hellknight © 2016, Paizo Publishing, LLC"
+  ],
+  "Pathfinder #124: City in the Deep": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Pathfinder #124: City in the Deep © 2017, Paizo Publishing, LLC"
+  ],
+  "Pathfinder #139: The Dead Roads": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Pathfinder #139: The Dead Roads © 2019, Paizo Inc."
+  ],
+  "Pathfinder #144: Midwives to Death": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Pathfinder #144: Midwives to Death © 2019, Paizo Inc."
+  ],
+  "Pathfinder #5: Sins of the Saviors": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Pathfinder #5: Sins of the Saviors © 2008, Paizo Publishing, LLC"
+  ],
+  "Pathfinder #71: Rasputin Must Die!": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Pathfinder #71: Rasputin Must Die! © 2013, Paizo Publishing, LLC"
+  ],
+  "Pathfinder #95: Anvil of Fire": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Pathfinder #95: Anvil of Fire © 2015, Paizo Publishing, LLC"
+  ],
+  "Pathfinder Society Field Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Pathfinder Society Field Guide © 2011, Paizo Publishing, LLC"
+  ],
+  "Pathfinder: Spiral of Bones #4": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder: Spiral of Bones #4 © 2018, Paizo Inc."
+  ],
+  "Pathfinder: Worldscape #1": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder: Worldscape #1 © 2016, Paizo Publishing, LLC"
+  ],
+  "Pathfinder: Worldscape #3": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder: Worldscape #3 © 2016, Paizo Publishing, LLC"
+  ],
+  "Pathfinder: Worldscape #4": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder: Worldscape #4 © 2017, Paizo Publishing, LLC"
+  ],
+  "People of the North": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: People of the North © 2013, Paizo Publishing, LLC"
+  ],
+  "People of the River": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: People of the River © 2014, Paizo Publishing, LLC"
+  ],
+  "People of the Stars": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: People of the Stars © 2014, Paizo Publishing, LLC"
+  ],
+  "People of the Wastes": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: People of the Wastes © 2017, Paizo Publishing, LLC"
+  ],
+  "Pirates of the Inner Sea": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Pirates of the Inner Sea © 2012, Paizo Publishing, LLC"
+  ],
+  "Planar Adventures": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Planar Adventures © 2018, Paizo Inc."
+  ],
+  "Plane-Hopper's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Plane-Hopper's Handbook © 2018, Paizo Inc."
+  ],
+  "Planes of Power": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Planes of Power © 2016, Paizo Publishing, LLC"
+  ],
+  "Potions and Poisons": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Potions and Poisons © 2017, Paizo Publishing, LLC"
+  ],
+  "Psychic Anthology": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Psychic Anthology © 2017, Paizo Publishing, LLC"
+  ],
+  "Qadira, Jewel of the East": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Qadira, Jewel of the East © 2017, Paizo Publishing, LLC"
+  ],
+  "Ranged Tactics Toolbox": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Ranged Tactics Toolbox © 2014, Paizo Publishing, LLC"
+  ],
+  "Reign of Winter Player's Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Adventure Path: Reign of Winter Player's Guide © 2013, Paizo Publishing, LLC"
+  ],
+  "Spymaster's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Spymaster's Handbook © 2016, Paizo Publishing, LLC"
+  ],
+  "Technology Guide": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Campaign Setting: Technology Guide © 2014, Paizo Publishing, LLC"
+  ],
+  "The Harrow Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: The Harrow Handbook © 2014, Paizo Publishing, LLC"
+  ],
+  "Ultimate Combat": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Ultimate Combat © 2011, Paizo Publishing, LLC"
+  ],
+  "Ultimate Magic": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Ultimate Magic © 2011, Paizo Publishing, LLC"
+  ],
+  "Undead Slayer's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Undead Slayer's Handbook © 2014, Paizo Publishing, LLC"
+  ],
+  "Varisia, Birthplace of Legends": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Varisia, Birthplace of Legends © 2012, Paizo Publishing, LLC"
+  ],
+  "Villain Codex": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Roleplaying Game: Villain Codex © 2016, Paizo Publishing, LLC"
+  ],
+  "Weapon Master's Handbook": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Weapon Master's Handbook © 2015, Paizo Publishing, LLC"
+  ],
+  "Wilderness Origins": [
+    "Open Game License v 1.0a © 2000, Wizards of the Coast, Inc.",
+    "System Reference Document © 2000, Wizards of the Coast, Inc.; Authors: Jonathan Tweet, Monte Cook, and Skip Williams, based on material by E. Gary Gygax and Dave Arneson.",
+    "Pathfinder Roleplaying Game Core Rulebook © 2009, Paizo Publishing, LLC; Author: Jason Bulmahn, based on material by Jonathan Tweet, Monte Cook, and Skip Williams.",
+    "Pathfinder Player Companion: Wilderness Origins © 2019, Paizo Inc."
   ]
 }

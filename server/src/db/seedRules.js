@@ -1,4 +1,5 @@
-// Loads the Pathfinder rules library (about 28,000 entries) from data/pf1e-rules.ndjson.gz.
+// Loads the Pathfinder rules library (about 28,000 entries) from data/pf1e-rules.ndjson.gz,
+// then the archetypes from the smaller Paizo books (data/pf1e-archetypes.ndjson.gz).
 // The rules are open game content; data/pf1e-section15.json has the full license notices.
 import { createReadStream, readFileSync } from 'node:fs';
 import { createGunzip } from 'node:zlib';
@@ -7,8 +8,10 @@ import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const RULES_FILE = path.join(here, '../../data/pf1e-rules.ndjson.gz');
+export const ARCHETYPES_FILE = path.join(here, '../../data/pf1e-archetypes.ndjson.gz');
 const INSERT_SQL = readFileSync(path.join(here, 'sql/insert-rules.sql'), 'utf8');
 const PARENTS_SQL = readFileSync(path.join(here, 'sql/set-rule-parents.sql'), 'utf8');
+const UPSERT_SQL = readFileSync(path.join(here, 'sql/upsert-rules.sql'), 'utf8');
 
 /** Removes scripts and other unsafe HTML, since the client shows entries as HTML. */
 export function sanitizeHtml(html = '') {
@@ -99,4 +102,15 @@ export async function seedRules(client, { file = RULES_FILE, force = false, log 
   const { rows } = await client.query('SELECT count(*)::int AS n FROM rule_entries');
   log(`Rules library has ${rows[0].n} entries`);
   return rows[0].n;
+}
+
+/** Adds the extra archetypes, or updates them. Runs on every start, since the file is small and may have changed. */
+export async function seedArchetypes(client, { file = ARCHETYPES_FILE, log = console.log } = {}) {
+  let count = 0;
+  for await (const batch of readRuleBatches(file)) {
+    await client.query(UPSERT_SQL, [JSON.stringify(batch)]);
+    count += batch.length;
+  }
+  log(`${count} extra archetypes loaded`);
+  return count;
 }

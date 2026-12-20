@@ -3,7 +3,7 @@ import { checkBuild, classFromEntry } from '../../../shared/pf1e/build.js';
 import { RACES } from '../../../shared/pf1e/races.js';
 import { alternatesFor, heritagesFor } from '../../../shared/pf1e/racialTraits.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
-import { archetypesByClass } from './archetypes.js';
+import { archetypesByClass, forgetArchetypes } from './archetypes.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
@@ -12,6 +12,12 @@ import { HttpError } from './http.js';
 
 // The classes never change while the server runs, so they're loaded once.
 let classCache = null;
+
+/** Drops the saved classes, so the next request reads them again with any new archetypes. */
+export function forgetClasses() {
+  classCache = null;
+  forgetArchetypes();
+}
 let tableCache = null;
 
 /**
