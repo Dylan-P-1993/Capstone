@@ -240,3 +240,25 @@ test('every class option from the other books is added and can be picked', async
   const fiveLaws = group('oracle', 'mystery').options.find((o) => o.name === 'Five Laws');
   assert.ok(fiveLaws.sub.revelation.some((r) => r.name === 'Boon of Valor'));
 });
+
+test('every extra rules file has a license notice, a book and a unique id for each entry', async () => {
+  const { readRuleBatches, EXTRA_FILES, CLASS_OPTIONS_FILE, ARCHETYPES_FILE } = await import('../src/db/seedRules.js');
+  const { readFileSync } = await import('node:fs');
+  const section15 = JSON.parse(readFileSync(new URL('../data/pf1e-section15.json', import.meta.url), 'utf8'));
+  const ids = new Set();
+  const kinds = {};
+  for (const file of [...EXTRA_FILES(), CLASS_OPTIONS_FILE]) {
+    for await (const batch of readRuleBatches(file)) {
+      for (const r of batch) {
+        assert.ok(r.source?.book && r.license?.attribution && r.name, r.id);
+        assert.ok(section15[r.source.book], `${r.source.book} needs a Section 15 notice`);
+        assert.ok(!ids.has(r.id), `${r.id} twice`);
+        ids.add(r.id);
+        kinds[r.kind] = (kinds[r.kind] || 0) + 1;
+      }
+    }
+  }
+  assert.ok(kinds.feat > 2000 && kinds.spell > 1000, JSON.stringify(kinds));
+  // Archetypes keep their own ids too.
+  for await (const batch of readRuleBatches(ARCHETYPES_FILE)) for (const r of batch) assert.ok(!ids.has(r.id), r.id);
+});
