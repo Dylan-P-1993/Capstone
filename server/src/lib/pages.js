@@ -51,7 +51,7 @@ const KIND_WORDS = { creature: 'monster', rule: 'rule', class: 'class', race: 'r
 /** The title, description and text of one rule's page, or null if there's no such rule. */
 async function rulePage(id) {
   const { rows } = await query(
-    'SELECT name, kind, source_book, summary, body_html, attribution FROM rule_entries WHERE id = $1',
+    'SELECT name, kind, source_book, summary, body_html, attribution FROM rule_entries WHERE id = $1 AND owner_id IS NULL',
     [id],
   );
   const e = rows[0];
@@ -121,7 +121,7 @@ let sitemap = { xml: null, at: 0 };
 /** Every public address, for search engines. Rebuilt at most once a day. */
 export async function sitemapXml() {
   if (sitemap.xml && Date.now() - sitemap.at < 24 * 60 * 60 * 1000) return sitemap.xml;
-  const { rows } = await query('SELECT id FROM rule_entries ORDER BY id');
+  const { rows } = await query('SELECT id FROM rule_entries WHERE owner_id IS NULL ORDER BY id');
   const base = appUrl();
   const paths = ['/', '/rules', '/tools', '/tools/encounter', '/tools/point-buy', '/privacy', '/terms',
     ...rows.map((r) => `/rules/entry/${r.id}`)];

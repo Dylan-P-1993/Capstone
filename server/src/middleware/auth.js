@@ -30,7 +30,7 @@ async function userFromToken(token) {
 }
 
 // The parts of the API a paid GM plan unlocks.
-const GM_WORK = /^\/api\/(campaigns|encounters|combatants|conditions|characters)(\/|\?|$)/;
+const GM_WORK = /^\/api\/(campaigns|encounters|combatants|conditions|characters|homebrew)(\/|\?|$)/;
 
 /** Only lets logged-in users through, and puts their account on req.user. */
 export const requireUser = wrap(async (req, res, next) => {

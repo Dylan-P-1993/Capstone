@@ -7,6 +7,7 @@ import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { prepareBody, statRows } from '../rules/ruleText.js';
 import { parseMonster } from '../../../shared/pf1e/monster.js';
+import CreatureBuilder from '../homebrew/CreatureBuilder.jsx';
 
 const PAGE_SIZE = 25;
 
@@ -20,6 +21,8 @@ export default function BestiaryPage() {
   const term = params.get('q') || '';
   const page = Math.max(0, Number(params.get('page')) || 0);
   const selected = params.get('entry');
+  // 'new' to make a creature, or a homebrew creature's key to change it.
+  const making = params.get('make');
 
   // Put the search in the address once typing pauses, so Back and refresh keep it.
   useEffect(() => {
@@ -39,10 +42,12 @@ export default function BestiaryPage() {
   if (term) searchQuery.set('q', term);
   const results = useApi(isGM ? `/rules/search?${searchQuery}` : null);
 
-  const change = (key, value) => {
+  const change = (key, value, also = {}) => {
     const next = new URLSearchParams(params);
-    if (value === null) next.delete(key);
-    else next.set(key, value);
+    for (const [k, v] of Object.entries({ [key]: value, ...also })) {
+      if (v === null) next.delete(k);
+      else next.set(k, v);
+    }
     setParams(next);
     // A new page of results starts at the top.
     if (key === 'page') window.scrollTo(0, 0);
@@ -62,6 +67,10 @@ export default function BestiaryPage() {
             <Link to={id ? `/campaigns/${id}/combat` : '/gm/encounters'}>Encounters</Link>
           </p>
           <h1 className="title small">Bestiary</h1>
+          <p>
+            <button type="button" className="button small ghost" onClick={() => change('make', 'new', { entry: null })}>Make a creature</button>
+            <span className="muted small"> Your own creatures are listed as Homebrew, and only you see them.</span>
+          </p>
           <label className="form-label" htmlFor="bestiary-search">Search monsters</label>
           <input
             id="bestiary-search"
@@ -106,8 +115,16 @@ export default function BestiaryPage() {
         </div>
       }
       right={
-        selected ? (
-          <Monster key={selected} entryId={selected} campaignId={id ? Number(id) : null} onClose={() => change('entry', null)} />
+        making ? (
+          <MakeCreature
+            key={making}
+            makeKey={making}
+            onSaved={(c) => { change('entry', c.id, { make: null }); results.reload(); }}
+            onCancel={() => change('make', null)}
+          />
+        ) : selected ? (
+          <Monster key={selected} entryId={selected} campaignId={id ? Number(id) : null} onClose={() => change('entry', null)}
+            onEdit={(key) => change('make', key)} onDeleted={() => { change('entry', null); results.reload(); }} />
         ) : (
           <div className="empty-state">
             <h2>Pick a monster</h2>
@@ -121,8 +138,18 @@ export default function BestiaryPage() {
   );
 }
 
-/** One monster's stat block, with a form to add some to an encounter. */
-function Monster({ entryId, campaignId, onClose }) {
+/** The creature builder, empty or with one of the GM's homebrew creatures to change. */
+function MakeCreature({ makeKey, onSaved, onCancel }) {
+  const mine = useApi(makeKey === 'new' ? null : '/homebrew/creatures');
+  if (makeKey === 'new') return <CreatureBuilder onSaved={onSaved} onCancel={onCancel} />;
+  if (mine.loading || !mine.data) return <Loading />;
+  const editing = mine.data.creatures.find((c) => c.key === makeKey);
+  if (!editing) return <ErrorNote error={new Error('That creature isn’t in your bestiary.')} />;
+  return <CreatureBuilder editing={editing} onSaved={onSaved} onCancel={onCancel} />;
+}
+
+/** One monster's stat block, with a form to add some to an encounter. A homebrew one can be changed or deleted. */
+function Monster({ entryId, campaignId, onClose, onEdit, onDeleted }) {
   const { data, error, loading } = useApi(`/rules/entries/${entryId}`);
   const list = useApi('/encounters');
   const [target, setTarget] = useState('');
@@ -143,6 +170,17 @@ function Monster({ entryId, campaignId, onClose }) {
   const m = parseMonster(entry.data);
   const hasStats = Boolean(entry.data?.hp);
 
+  const remove = async () => {
+    if (!window.confirm(`Delete ${entry.name} from your bestiary? This can’t be undone.`)) return;
+    setAddError(null);
+    try {
+      await api(`/homebrew/creatures/${entry.id.split('/').pop()}`, { method: 'DELETE' });
+      onDeleted();
+    } catch (err) {
+      setAddError(err);
+    }
+  };
+
   const add = async (e) => {
     e.preventDefault();
     setAddError(null);
@@ -161,6 +199,13 @@ function Monster({ entryId, campaignId, onClose }) {
     <article className="monster" aria-labelledby="monster-name">
       <button type="button" className="link-button small" onClick={onClose}>Back to the list</button>
       <h2 id="monster-name">{entry.name}</h2>
+      {entry.source_book === 'Homebrew' && (
+        <p className="edit-row">
+          <span className="muted small">Your homebrew creature.</span>
+          <button type="button" className="button small ghost" onClick={() => onEdit(entry.id.split('/').pop())}>Change it</button>
+          <button type="button" className="link-button small" onClick={remove}>Delete</button>
+        </p>
+      )}
       {hasStats && (
         <dl className="stat-row">
           <div className="stat"><dt>HP</dt><dd>{m.hp}</dd></div>

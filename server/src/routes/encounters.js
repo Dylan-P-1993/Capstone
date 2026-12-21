@@ -325,7 +325,7 @@ encounters.post('/:id/combatants', wrap(async (req, res) => {
 
   if (req.body.monsterId) {
     const { rows: found } = await query(
-      "SELECT id, name, data FROM rule_entries WHERE id = $1 AND kind = 'creature'", [String(req.body.monsterId)]);
+      "SELECT id, name, data FROM rule_entries WHERE id = $1 AND kind = 'creature' AND (owner_id IS NULL OR owner_id = $2)", [String(req.body.monsterId), req.user.id]);
     if (!found[0]) throw new HttpError(404, 'That creature isn’t in the bestiary');
     if (!found[0].data?.hp) throw new HttpError(400, `${found[0].name} has no stat block of its own. Pick a specific one.`);
     const count = req.body.count === undefined ? 1 : wholeNumber(req.body.count, 'Count', 1, 20);

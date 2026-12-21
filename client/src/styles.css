@@ -1071,6 +1071,7 @@ body.has-ad-bar { padding-bottom: 104px; }
 .item-form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 0.75rem; }
 .item-form-row > label { flex: 1 1 10rem; }
 .item-form-row > label.short { flex: 0 1 7rem; }
+.item-form-row > label.check { flex: 0 0 auto; }
 .item-form-row > label.grow { flex: 3 1 14rem; }
 .item-form fieldset { border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin: 0; }
 .item-form legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
@@ -1215,3 +1216,12 @@ body.has-ad-bar { padding-bottom: 104px; }
 .picked-option p { margin: 0.2rem 0; }
 .class-list .class-choices li { display: list-item; padding: 0; border: 0; }
 .feature-choice .muted { font-family: var(--caps); }
+.creature-builder h2 { margin: 0; }
+.creature-check { border-top: 1px dotted var(--gold); padding-top: 0.4rem; }
+.creature-check h3 { margin: 0.2rem 0; font-size: 1.1rem; }
+.creature-targets td, .creature-targets th { padding: 0.2rem 0.4rem; }
+.creature-targets .verdict-ok td:nth-child(2) { color: var(--ink); }
+.creature-targets .verdict-low td:nth-child(2), .creature-targets .verdict-high td:nth-child(2) { color: var(--rubric); font-weight: 600; }
+.price-lines td { padding: 0.15rem 0.4rem; }
+.price-lines .num { text-align: right; white-space: nowrap; }
+.price-lines .total td { font-weight: 600; border-top: 1px solid var(--rule-dark); }

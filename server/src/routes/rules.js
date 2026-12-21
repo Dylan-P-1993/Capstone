@@ -51,12 +51,13 @@ router.get('/search', wrap(async (req, res) => {
        AND ($3::text IS NULL OR kind = $3)
        AND ($4::text IS NULL OR source_book = $4)
        AND tags @> $5::text[]
+       AND (owner_id IS NULL OR owner_id = $8)
      ORDER BY lower(name) = lower($1) DESC,
               lower(name) LIKE $2 DESC,
               ts_rank(search, words) DESC,
               name, id
      LIMIT $6 OFFSET $7`,
-    [q, `${escapeLike(q.toLowerCase())}%`, kind, book, tags, limit, offset],
+    [q, `${escapeLike(q.toLowerCase())}%`, kind, book, tags, limit, offset, req.user?.id ?? null],
   );
   res.json({
     results: rows.map(({ total, ...entry }) => entry),
@@ -92,7 +93,7 @@ router.get('/monsters', wrap(async (req, res) => {
 
   const { rows } = await query(
     `SELECT id, name, source_book, data, count(*) OVER ()::int AS total
-     FROM (SELECT *, ${CR_NUMBER} AS cr FROM rule_entries WHERE kind = 'creature' AND data->>'hp' IS NOT NULL) m,
+     FROM (SELECT *, ${CR_NUMBER} AS cr FROM rule_entries WHERE kind = 'creature' AND data->>'hp' IS NOT NULL AND (owner_id IS NULL OR owner_id = $8)) m,
           websearch_to_tsquery('english', $1) AS words
      WHERE ($1 = '' OR search @@ words OR lower(name) LIKE $2)
        AND ($3::text IS NULL OR lower(data->>'type') = $3)
@@ -100,7 +101,7 @@ router.get('/monsters', wrap(async (req, res) => {
        AND ($5::numeric IS NULL OR cr <= $5)
      ORDER BY lower(name) = lower($1) DESC, cr NULLS LAST, name, id
      LIMIT $6 OFFSET $7`,
-    [q, `%${escapeLike(q.toLowerCase())}%`, type, crMin, crMax, limit, offset],
+    [q, `%${escapeLike(q.toLowerCase())}%`, type, crMin, crMax, limit, offset, req.user?.id ?? null],
   );
   res.json({
     monsters: rows.map((r) => {
@@ -120,9 +121,9 @@ let filterChoices = null;
 // GET /api/rules/filters  ->  the kinds, books and spell lists to choose from, with how many entries each has
 router.get('/filters', wrap(async (req, res) => {
   if (!filterChoices) {
-    const kinds = await query('SELECT kind, count(*)::int AS count FROM rule_entries GROUP BY kind ORDER BY kind');
+    const kinds = await query('SELECT kind, count(*)::int AS count FROM rule_entries WHERE owner_id IS NULL GROUP BY kind ORDER BY kind');
     const books = await query(
-      'SELECT source_book AS book, count(*)::int AS count FROM rule_entries GROUP BY source_book ORDER BY source_book',
+      'SELECT source_book AS book, count(*)::int AS count FROM rule_entries WHERE owner_id IS NULL GROUP BY source_book ORDER BY source_book',
     );
     const spellLists = await query(
       `SELECT substr(tag, 6) AS list, count(*)::int AS count
@@ -204,7 +205,7 @@ router.get('/find', wrap(async (req, res) => {
       any: 'true',
     }[kind];
     if (!where) throw new HttpError(400, 'Unknown kind');
-    const { rows } = await query(`SELECT id FROM rule_entries WHERE ${where} AND lower(name) = lower($1) ${CORE_FIRST}`, [base]);
+    const { rows } = await query(`SELECT id FROM rule_entries WHERE ${where} AND owner_id IS NULL AND lower(name) = lower($1) ${CORE_FIRST}`, [base]);
     if (rows[0]) found = { id: rows[0].id };
   }
   if (!found) throw new HttpError(404, `Nothing in the rules library is called ${name}`);
@@ -220,7 +221,7 @@ router.get(/^\/entries\/(.+)$/, wrap(async (req, res) => {
              FROM rule_entries p WHERE p.id = e.parent_id) AS parent,
             EXISTS (SELECT 1 FROM bookmarks b WHERE b.entry_id = e.id AND b.user_id = $2) AS bookmarked
      FROM rule_entries e
-     WHERE e.id = $1`,
+     WHERE e.id = $1 AND (e.owner_id IS NULL OR e.owner_id = $2)`,
     [id, req.user?.id ?? null],
   );
   if (!rows[0]) throw new HttpError(404, 'Rule not found');
