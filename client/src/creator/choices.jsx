@@ -219,7 +219,16 @@ export function RaceOptions({ race, build, update }) {
   // What the traits already picked replace, so traits that clash can't both be taken.
   const replacedBy = {};
   for (const a of alternates.filter((x) => picked.includes(x.slug))) for (const r of a.replaces) replacedBy[r] = a.name;
-  const toggle = (slug, on) => set({ altTraits: on ? [...picked, slug] : picked.filter((s) => s !== slug) });
+  const picks = choices.altTraitPicks || {};
+  const toggle = (slug, on) => set({
+    altTraits: on ? [...picked, slug] : picked.filter((s) => s !== slug),
+    altTraitPicks: on ? picks : Object.fromEntries(Object.entries(picks).filter(([k]) => k !== slug)),
+  });
+  const setPick = (alt, i, value) => {
+    const list = [...(picks[alt.slug] || [])];
+    list[i] = value;
+    set({ altTraitPicks: { ...picks, [alt.slug]: list.filter(Boolean) } });
+  };
 
   return (
     <fieldset className="race-options">
@@ -263,6 +272,17 @@ export function RaceOptions({ race, build, update }) {
                     {clash && <small className="muted"> · clashes with {clash}</small>}
                   </label>
                   <p className="small">{a.summary}</p>
+                  {on && a.choose && (
+                    <p className="edit-row trait-picks">
+                      {Array.from({ length: a.choose.count || 1 }, (_, i) => (
+                        <select key={i} value={picks[a.slug]?.[i] || ''} onChange={(e) => setPick(a, i, e.target.value)}
+                          aria-label={`${a.name} ${a.choose.kind === 'skills' ? 'skill' : 'energy type'} ${i + 1}`}>
+                          <option value="">{a.choose.kind === 'skills' ? 'Pick a skill…' : 'Pick an energy type…'}</option>
+                          {a.choose.from.filter((o) => o === picks[a.slug]?.[i] || !(picks[a.slug] || []).includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}
+                        </select>
+                      ))}
+                    </p>
+                  )}
                 </li>
               );
             })}

@@ -468,6 +468,7 @@ function RacialTraits({ race, raceId, traits }) {
           <span key={t.name}>
             {i > 0 && ', '}
             <span className="feature-name" title={t.description || `Replaces ${t.replaces.join(', ')}`} {...(t.id ? ruleProps({ id: t.id }) : {})}>{t.name}</span>
+            {t.picks?.length > 0 && <span className="muted"> ({t.picks.join(', ')})</span>}
           </span>
         ))}
       </p>

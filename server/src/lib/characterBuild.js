@@ -20,6 +20,8 @@ let classCache = null;
 /** Drops the saved classes, so the next request reads them again with any new archetypes. */
 export function forgetClasses() {
   classCache = null;
+  // Races too: their alternate traits come from files loaded after the main library.
+  raceCache = null;
   forgetArchetypes();
   forgetClassOptions();
 }
