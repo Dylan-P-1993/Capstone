@@ -199,6 +199,9 @@ export function checkBuild(build, classesById, racesById = RACES) {
       raceSkills,
       raceSkillFocus: race.skillFocusChoice ? choices.raceSkillFocus || null : null,
       altTraits: Array.isArray(choices.altTraits) ? choices.altTraits : [],
+      // Picks only for traits taken, as lists of words.
+      altTraitPicks: Object.fromEntries(Object.entries(choices.altTraitPicks && typeof choices.altTraitPicks === 'object' ? choices.altTraitPicks : {})
+        .filter(([slug, list]) => (choices.altTraits || []).includes(slug) && Array.isArray(list)).map(([slug, list]) => [slug, list.filter((p) => typeof p === 'string').slice(0, 4)])),
       // Only archetypes for classes the character has.
       archetypes: Object.fromEntries(Object.entries(choices.archetypes || {}).filter(([id, list]) => classes.some((c) => c.id === id) && list?.length)),
       // Only choices for classes the character has.

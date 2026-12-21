@@ -295,6 +295,10 @@ export function computeCharacter(c) {
   if (race.chooseBonus && !c.racialBonus) warnings.push(`${race.name}: choose an ability for the +2 racial bonus.`);
   // Choices a class still needs, like a bloodline or the rage powers its level gives (see classOptions.js).
   for (const k of classes) warnings.push(...missingChoices(k, choices));
+  // Alternate racial traits that ask for a pick (Fey Thoughts' two skills, Scaled Skin's energy type).
+  for (const t of race.chosenTraits || []) {
+    if (t.needs) warnings.push(`${t.name}: choose ${t.needs === 1 ? 'one' : t.needs} ${t.choose.kind === 'skills' ? (t.needs === 1 ? 'skill' : 'skills') : 'energy type'}.`);
+  }
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.

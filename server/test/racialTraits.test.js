@@ -10,9 +10,11 @@ const sheet = (raceId, choices, extra = {}) => computeCharacter({
   classes: [], skills: {}, feats: [], items: [], choices, ...extra,
 });
 
-test('every race with alternate traits lists them from the Advanced Race Guide', () => {
+test('every race lists the Advanced Race Guide’s alternate traits first, then other books’', () => {
   const traits = alternatesFor(TIEFLING);
-  assert.equal(traits.length, 7);
+  assert.ok(traits.length > 7);
+  assert.ok(traits.slice(0, 7).every((t) => t.id.startsWith(`${TIEFLING}/`)));
+  assert.ok(traits.slice(7).every((t) => t.id.startsWith('pf1e:extra:races/tieflings/alternate-racial-traits/')));
   assert.equal(traits.find((t) => t.slug === 'scaled-skin').id, `${TIEFLING}/alternate-racial-traits/scaled-skin`);
   assert.match(alternatesFor('pf1e:crb:races/humans')[0].id, /^pf1e:arg:races\/humans\/alternate-racial-rules\//);
 });
@@ -28,9 +30,10 @@ test('a tiefling heritage changes ability scores and skills', () => {
 
 test('scaled skin swaps fiendish resistance for natural armor and one resistance', () => {
   const plain = sheet(TIEFLING, {});
-  const scaled = sheet(TIEFLING, { altTraits: ['scaled-skin'] });
+  const scaled = sheet(TIEFLING, { altTraits: ['scaled-skin'], altTraitPicks: { 'scaled-skin': ['fire'] } });
   assert.equal(scaled.ac.total, plain.ac.total + 1);
-  assert.match(scaled.defenses.resist, /^cold, electricity or fire 5/);
+  assert.match(scaled.defenses.resist, /^fire 5/);
+  assert.ok(sheet(TIEFLING, { altTraits: ['scaled-skin'] }).warnings.includes('Scaled Skin: choose one energy type.'));
 });
 
 test('two traits that replace the same trait clash', () => {
@@ -57,4 +60,24 @@ test('a trait that replaces Obsessive takes away its skill pick', () => {
   };
   const { problems } = checkBuild(build, { x: { name: 'X', progression: [] } });
   assert.ok(problems.includes('Gnome doesn’t get that many skill picks.'));
+});
+
+test('traits from other books, with the picks they ask for', () => {
+  const ELF = 'pf1e:crb:races/elves';
+  const fey = alternatesFor(ELF).find((t) => t.name === 'Fey Thoughts');
+  assert.deepEqual([fey.choose.kind, fey.choose.count, fey.choose.classSkill], ['skills', 2, true]);
+  const s = sheet(ELF, { altTraits: [fey.slug], altTraitPicks: { [fey.slug]: ['Stealth', 'Bluff'] } });
+  assert.ok(s.skills.find((k) => k.name === 'Stealth').classSkill && s.skills.find((k) => k.name === 'Bluff').classSkill);
+  assert.deepEqual(s.racialTraits.find((t) => t.name === 'Fey Thoughts').picks, ['Stealth', 'Bluff']);
+  assert.ok(sheet(ELF, { altTraits: [fey.slug], altTraitPicks: { [fey.slug]: ['Stealth'] } }).warnings.includes('Fey Thoughts: choose one skill.'));
+  assert.deepEqual(raceOptionProblems(ELF, { altTraits: [fey.slug], altTraitPicks: { [fey.slug]: ['Spellcraft'] } }), ['Fey Thoughts: pick from its list.']);
+});
+
+test('a trait’s plain skill bonus goes on the sheet', () => {
+  // Slag Child (dwarves, from Paizo's other books): +2 on Stealth and Survival.
+  const OREAD = 'pf1e:crb:races/dwarves';
+  const t = alternatesFor(OREAD).find((x) => x.name === 'Slag Child');
+  assert.deepEqual(t.adds.skills, { Stealth: 2, Survival: 2 });
+  const plain = sheet(OREAD, {}).skills.find((k) => k.name === 'Stealth').total;
+  assert.equal(sheet(OREAD, { altTraits: [t.slug] }).skills.find((k) => k.name === 'Stealth').total, plain + 2);
 });

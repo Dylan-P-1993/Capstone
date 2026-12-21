@@ -2,6 +2,8 @@
 // Taking one turns off the parts of the sheet the replaced trait gave, then adds what the new trait gives.
 // Anything the sheet can't track shows as the trait's rules text instead.
 
+import { MORE_ALTERNATES } from './moreAlternates.js';
+
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 // Each race's alternate racial traits from the Advanced Race Guide: [slug, name, traits it replaces, folder].
@@ -369,7 +371,6 @@ const ADDS = {
   'dwarves/saltbeard': { situational: [['attack', '+1 on attack rolls and +2 dodge bonus to AC against aquatic or water creatures']] },
   'dwarves/sky-sentinel': { situational: [['attack', '+1 on attack rolls, +2 dodge bonus to AC and +2 Perception against flying creatures']] },
   'dwarves/wyrmscourged': { situational: [['attack', '+1 on attack rolls, +2 dodge bonus to AC and +2 on saves against dragons’ abilities']] },
-  'elves/elemental-resistance': { resist: 'acid, cold, electricity or fire 5 (your pick)' },
   'elves/fleet-footed': { initiative: 2 },
   'elves/woodcraft': { skills: { 'Knowledge (nature)': 1, Survival: 1 } },
   'fetchlings/world-walker': { skills: { Stealth: 2, 'Knowledge (nature)': 1, 'Knowledge (local)': 1 } },
@@ -398,19 +399,26 @@ const ADDS = {
   'humans/heart-of-the-streets': { situational: [['saves', '+1 on Reflex saves and +1 dodge bonus to AC when next to at least two allies']] },
   'ifrits/wildfire-heart': { initiative: 4 },
   'kobolds/beast-bond': { skills: { 'Handle Animal': 2, Ride: 2 } },
-  'kobolds/dragon-scaled': { resist: 'acid, cold, electricity or fire 5 (by scale color)' },
   'kobolds/jester': { skills: { Diplomacy: 2 }, situational: [['skills', '+2 on Perform checks']] },
   'merfolk/strongtail': { speed: 15, swim: 30 },
   'oreads/granite-skin': { naturalArmor: 1 },
   'ratfolk/unnatural': { situational: [['ac', '+2 dodge bonus to AC against animals; −4 on Charisma-based checks to affect animals']] },
   'strix/frightening': { skills: { Intimidate: 2 } },
   'strix/wing-clipped': { skills: { Bluff: 2, Climb: 2, Diplomacy: 2 } },
-  'sulis/energy-strike': { resist: 'acid, cold, electricity or fire 5 (your elemental assault’s type)' },
   'sylphs/like-the-wind': { speedBonus: 5 },
   'sylphs/thunderous-resilience': { resist: 'sonic 5' },
   'sylphs/whispering-wind': { skills: { Stealth: 4 } },
-  'tieflings/scaled-skin': { naturalArmor: 1, resist: 'cold, electricity or fire 5 (your pick)' },
+  'tieflings/scaled-skin': { naturalArmor: 1 },
   'tieflings/vestigial-wings': { skills: { Fly: 4 } },
+};
+
+// Advanced Race Guide traits that ask for a pick: an energy type for their resistance.
+const ENERGIES = ['acid', 'cold', 'electricity', 'fire'];
+const CHOOSE = {
+  'elves/elemental-resistance': { kind: 'energy', from: ENERGIES, value: 5 },
+  'kobolds/dragon-scaled': { kind: 'energy', from: ENERGIES, value: 5 },
+  'sulis/energy-strike': { kind: 'energy', from: ENERGIES, value: 5 },
+  'tieflings/scaled-skin': { kind: 'energy', from: ['cold', 'electricity', 'fire'], value: 5 },
 };
 
 // Variant tiefling and aasimar heritages (Blood of Fiends and Blood of Angels). Each changes the race's ability
@@ -443,15 +451,25 @@ export const HERITAGES = {
 /** "pf1e:arg:races/tieflings" -> "tieflings" */
 export const raceSlug = (raceId) => String(raceId || '').split('races/')[1]?.split('/')[0] || '';
 
-/** A race's alternate traits as objects: { slug, id, name, replaces }. */
+/**
+ * A race's alternate traits as objects: { slug, id, name, replaces, choose? }. The Advanced Race Guide's come first, then
+ * the ones from Paizo's other books (see moreAlternates.js). choose is a pick the trait asks for, like a skill or an energy type.
+ */
 export function alternatesFor(raceId) {
   const slug = raceSlug(raceId);
-  // They're all in the Advanced Race Guide, even the Core races' ones.
   const base = `pf1e:arg:races/${slug}/`;
-  return (ALTERNATES[slug] || []).map(([s, name, replaces, folder]) => ({
-    slug: s, name, replaces, id: `${base}${folder ? `${folder}/` : ''}alternate-racial-traits/${s}`,
+  const arg = (ALTERNATES[slug] || []).map(([s, name, replaces, folder]) => ({
+    slug: s, name, replaces, id: `${base}${folder ? `${folder}/` : ''}alternate-racial-traits/${s}`, ...(CHOOSE[`${slug}/${s}`] && { choose: CHOOSE[`${slug}/${s}`] }),
   }));
+  const taken = new Set(arg.map((a) => a.slug));
+  return [...arg, ...(MORE_ALTERNATES[slug] || []).map((a) => ({ ...a, slug: taken.has(a.slug) ? `more-${a.slug}` : a.slug }))];
 }
+
+/** The picks made for a trait that asks for some: only ones from its list, at most as many as it allows. */
+const picksFor = (alt, choices) => {
+  const list = choices.altTraitPicks?.[alt.slug];
+  return Array.isArray(list) ? list.filter((p) => alt.choose?.from.includes(p)).slice(0, alt.choose?.count || 1) : [];
+};
 
 /** A race's heritages, if it has any. */
 export const heritagesFor = (raceId) => HERITAGES[raceSlug(raceId)] || [];
@@ -471,6 +489,11 @@ export function raceOptionProblems(raceId, choices = {}) {
     }
   }
   if (new Set(picked).size !== picked.length) problems.push('Each alternate racial trait can only be taken once.');
+  for (const alt of known.filter((a) => picked.includes(a.slug) && a.choose)) {
+    const list = choices.altTraitPicks?.[alt.slug] || [];
+    if (!Array.isArray(list) || list.some((p) => !alt.choose.from.includes(p))) problems.push(`${alt.name}: pick from its list.`);
+    else if (new Set(list).size !== list.length) problems.push(`${alt.name}: pick different ones.`);
+  }
   if (choices.heritage && !heritagesFor(raceId).some((h) => h.key === choices.heritage)) problems.push('That heritage isn’t one this race has.');
   if (picked.includes('dual-talent')) {
     if (!ABILITIES.includes(choices.racialBonus2)) problems.push('Dual Talent: choose a second ability for +2.');
@@ -530,8 +553,16 @@ export function raceWithOptions(race, raceId, choices = {}) {
 
   for (const alt of alternatesFor(raceId).filter((a) => (choices.altTraits || []).includes(a.slug))) {
     for (const r of alt.replaces) if (parts[r]) clearPart(out, parts[r]);
-    addPart(out, ADDS[`${slug}/${alt.slug}`] || {});
-    out.chosenTraits.push({ id: alt.id, name: alt.name, replaces: alt.replaces });
+    addPart(out, ADDS[`${slug}/${alt.slug}`] || alt.adds || {});
+    // What the trait's pick gives: a skill bonus or class skill, or resistance to the energy picked.
+    const picks = picksFor(alt, choices);
+    const c = alt.choose;
+    if (c?.kind === 'skills') {
+      if (c.bonus) addPart(out, { skills: Object.fromEntries(picks.map((p) => [p, c.bonus])) });
+      if (c.classSkill) out.classSkills = [...(out.classSkills || []), ...picks];
+    }
+    if (c?.kind === 'energy' && c.value && picks[0]) addPart(out, { resist: `${picks[0]} ${c.value}` });
+    out.chosenTraits.push({ id: alt.id, name: alt.name, replaces: alt.replaces, ...(c && { picks, needs: Math.max(0, (c.count || 1) - picks.length), choose: c }) });
   }
   return out;
 }
