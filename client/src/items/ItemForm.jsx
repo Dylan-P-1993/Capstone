@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BONUS_STATS, BONUS_TYPES, ITEM_SPELLS, USE_KINDS, USE_VERBS, cleanItem } from '../../../shared/pf1e/homebrew.js';
 import { copperToGold, goldToCopper } from '../../../shared/money.js';
 import MaterialSelect from './MaterialSelect.jsx';
+import PriceByRules from './PriceByRules.jsx';
 import { SLOT_KINDS } from '../../../shared/pf1e/slots.js';
 
 const KINDS = [['weapon', 'Weapon'], ['armor', 'Armor'], ['shield', 'Shield'], ['gear', 'Gear, worn item or usable item']];
@@ -168,6 +169,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
         </fieldset>
       )}
 
+      <PriceByRules item={fromForm(f)} onUse={(gp) => set({ price: String(gp) })} />
       <label>Description<textarea {...field('description')} rows={3} maxLength={2000} placeholder="What it looks like, its history, anything else" /></label>
       <label>Name before it’s identified<input {...field('unknownName')} maxLength={100} placeholder="Like Murky green potion" /></label>
       {problem && <p className="error-note" role="alert">{problem}</p>}
