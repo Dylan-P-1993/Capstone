@@ -12,6 +12,7 @@ import { FINESSE, GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
 import MaterialSelect from '../items/MaterialSelect.jsx';
 import { MAGIC_GROUPS, MAGIC_ITEMS, magicItem } from '../../../shared/pf1e/magicItems.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
+import { NPC_ROLES, npcScores } from '../../../shared/pf1e/npc.js';
 import { ABILITY_NAMES, rollAbility, signed } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
@@ -131,8 +132,25 @@ export function ConceptStep({ build, update, options }) {
   );
 }
 
+/** An NPC's scores from the Core Rulebook's table, by its role, basic (NPC classes) or heroic (PC classes). */
+function NpcScores({ onPick }) {
+  const [role, setRole] = useState('melee');
+  return (
+    <div className="edit-row npc-scores">
+      <label className="inline-label">NPC scores for a
+        <select value={role} onChange={(e) => setRole(e.target.value)}>
+          {Object.entries(NPC_ROLES).map(([k, r]) => <option key={k} value={k}>{r.label}</option>)}
+        </select>
+      </label>
+      <button type="button" className="button ghost small" onClick={() => onPick(npcScores(role, false))}>Basic NPC</button>
+      <button type="button" className="button ghost small" onClick={() => onPick(npcScores(role, true))}>Heroic NPC</button>
+      <span className="muted small">Basic for NPC classes like warrior or expert, heroic for PC classes. Race is added after.</span>
+    </div>
+  );
+}
+
 /** Step 2: ability scores, by point buy or by rolling. */
-export function AbilitiesStep({ build, update, options }) {
+export function AbilitiesStep({ build, update, options, npc = false }) {
   const base = options.races.find((r) => r.id === build.raceId);
   const race = base && raceWithOptions(base, base.id, build.choices);
   const final = applyRace(race, build.abilities, [build.racialBonus, race?.secondBonus ? build.choices.racialBonus2 : null]);
@@ -159,6 +177,7 @@ export function AbilitiesStep({ build, update, options }) {
         </label>
       </fieldset>
 
+      {npc && <NpcScores onPick={(abilities) => update({ abilityMethod: 'rolled', abilities })} />}
       {pointBuy ? (
         <div className="point-buy-bar">
           <label>

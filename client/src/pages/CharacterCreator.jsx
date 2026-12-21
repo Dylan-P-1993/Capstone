@@ -217,7 +217,7 @@ function Creator({ options, character, campaignId, npc }) {
         <h2 id="step-heading">
           {at + 1}. {label}
         </h2>
-        <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} optionsLoading={optionsLoading} />
+        <StepView build={build} update={update} options={options} classesById={classesById} sheet={preview.sheet} optionsLoading={optionsLoading} npc={npc} />
         <div className="step-buttons">
           <button type="button" className="button ghost" disabled={at === 0} onClick={() => setStep(at - 1)}>
             Back

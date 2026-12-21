@@ -17,6 +17,7 @@ import Inventory from '../sheet/Inventory.jsx';
 import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
 import Skills from '../sheet/Skills.jsx';
+import { npcSummary } from '../../../shared/pf1e/npc.js';
 
 const ABILITY_NAMES = {
   str: 'Strength',
@@ -187,6 +188,7 @@ export default function CharacterSheet() {
             {ch.alignment && ` · ${ch.alignment}`}
             {s.mythic && ` · ${s.mythic.pathName} tier ${s.mythic.tier}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
           </p>
+          {ch.npcOf && <NpcRules classes={ch.classes} />}
         </div>
         <div className="sheet-corner">
           <LevelCorner ch={ch} progress={live.data?.progress} />
@@ -533,6 +535,18 @@ function WorkedAbilities({ list }) {
         );
       })}
     </div>
+  );
+}
+
+/** An NPC's CR, the XP it's worth and the gear the Core Rulebook gives an NPC of its level. */
+function NpcRules({ classes }) {
+  const n = npcSummary(classes);
+  const gp = (v) => `${v.toLocaleString()} gp`;
+  return (
+    <p className="small npc-rules">
+      <strong>NPC, CR {n.cr}</strong> ({n.xp?.toLocaleString()} XP) · {n.heroic ? 'heroic' : 'basic'} NPC · gear worth {gp(n.gear.total)}
+      <span className="muted"> (weapons {gp(n.gear.weapons)}, protection {gp(n.gear.protection)}{n.gear.magic ? `, magic ${gp(n.gear.magic)}` : ''}, limited use {gp(n.gear.limited)}, other gear {gp(n.gear.gear)})</span>
+    </p>
   );
 }
 
