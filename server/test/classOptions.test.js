@@ -336,3 +336,12 @@ test('a shaman’s spirit hexes follow the spirits picked', async () => {
   assert.deepEqual(names('hex', { spirit: ['battle'] }), ['Evil Eye', 'Battle Ward']);
   assert.deepEqual(names('wanderingHex', { spirit: ['battle'], wanderingSpirit: ['flame'] }), ['Battle Ward', 'Fire Nimbus']);
 });
+
+test('hunter animal foci and shifter aspects read with their numbers', async () => {
+  const { readRuleBatches, EXTRA_FILES } = await import('../src/db/seedRules.js');
+  const fixes = new Map();
+  for await (const batch of readRuleBatches(EXTRA_FILES().find((f) => f.endsWith('pf1e-extra-fixes.ndjson.gz')))) for (const r of batch) fixes.set(r.id, r.bodyHtml.replace(/<[^>]+>/g, ' '));
+  assert.match(fixes.get('pf1e:acg:class-features/hunter-animal-focus/bat'), /darkvision to a range of 60 feet/);
+  assert.match(fixes.get('pf1e:uw:class-features/shifter-aspect/minor-aspect-of-the-bull'), /\+2 enhancement bonus to your Strength/);
+  assert.match(fixes.get('pf1e:acg:class-features/shaman/touch-of-flame'), /3 \+ her Charisma modifier/);
+});
