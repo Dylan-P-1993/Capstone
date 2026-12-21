@@ -266,7 +266,7 @@ export function readFeature(text, name = '') {
       lastSigned = i;
       return `${pre}{${i}}`;
     });
-    s = s.replace(/\b(speed (?:increases|is increased) by |damage reduction |DR |resistance |gains? an? )(\d+)(?=[/ -]| feet)/gi, (all, pre, n) => {
+    s = s.replace(/\b(speed (?:increases|is increased) by |damage reduction |DR |resistance |gains? an? )(\d+)(?=[/ .,;-]| feet|$)/gi, (all, pre, n) => {
       const i = add({ c: Number(n) });
       last = i;
       if (/resistance|reduction|DR/i.test(pre)) lastResist = i;
