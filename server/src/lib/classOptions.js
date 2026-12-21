@@ -114,8 +114,15 @@ export const OPTION_GROUPS = {
   slayer: [{ key: 'talent', label: 'Slayer talents', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/slayer-talent' },
     { under: 'pf1e:acg:class-features/slayer', talents: true }, extra('slayer-talents')] }],
   shaman: [
-    { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')] },
-    { key: 'hex', label: 'Hexes', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }, extra('shaman-hexes')] },
+    // A spirit's own hexes are listed with it, and only its shaman can take them. Its abilities come at 1st, 8th and 16th level.
+    { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', hexList: /^hexes$/i, parts: { spirit: 1, greater: 8, true: 16, manifestation: 20 },
+      from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')] },
+    // Picked again each day: a second spirit's abilities at 4th, 12th and 20th level, but not its hexes.
+    { key: 'wanderingSpirit', label: 'Wandering spirit', path: true, slots: [4], feature: 'wandering spirit', copyOf: 'spirit', parts: { spirit: 4, greater: 12, true: 20 } },
+    { key: 'hex', label: 'Hexes', slots: every(2, 2), limit: { groups: ['spirit'], field: 'hexes' },
+      from: [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }, { under: 'pf1e:uw:class-features/shaman-spirit-hex' }, extra('shaman-hexes')] },
+    // Also picked each day: a hex of either spirit, two from 14th level.
+    { key: 'wanderingHex', label: 'Wandering hexes', slots: [6, 14], feature: 'wandering hex', copyOf: 'hex', limit: { groups: ['spirit', 'wanderingSpirit'], field: 'hexes', only: true } },
   ],
   kineticist: [
     { key: 'element', label: 'Element', path: true, slots: [1], feature: 'elemental focus', from: [{ under: 'pf1e:oa:class-features/kineticist-primary-element' }, extra('kineticist-elements')] },
@@ -149,7 +156,7 @@ export const OPTION_GROUPS = {
 // Sections of an option that aren't abilities to show, like an order's edicts or a mystery's deities.
 const SKIP = /^(edicts|deities|associated domains?(?:\(s\))?|subdomains?|associated deities|table: .*)$/i;
 // Headings that only introduce the abilities under them.
-const INTRO = /^(bloodline powers|order abilities|revelations|replacement power|powers|abilities|.* abilities)$/i;
+const INTRO = /^(bloodline powers|order abilities|revelations|replacement power|powers|abilities|.* abilities|(?:greater |true )?spirit ability)$/i;
 const MOST = 1500;
 const cleanName = (n) => plain(n).replace(/^[•·]\s*/, '').replace(/\*+$/, '').replace(/\s*\((Ex|Su|Sp)[^)]*\)\s*$/i, '').replace(/:$/, '').trim();
 const slug = (n) => String(n).toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -250,9 +257,23 @@ function pathOption(node, id, group) {
   const sub = {};
   let replaces = null;
   // Powers whose text doesn't say their level come at the usual ones, in order (a bloodrager's at 1st, 4th, 8th...).
-  const walk = (children, ladder = null) => {
+  let hexes = null;
+  let hexOptions = null;
+  // part: which of a shaman spirit's abilities a heading holds, so it comes at its own level.
+  const partOf = (name) => (/^spirit ability$/i.test(name) ? 'spirit' : /^greater spirit ability$/i.test(name) ? 'greater'
+    : /^true spirit ability$/i.test(name) ? 'true' : /^manifestation$/i.test(name) ? 'manifestation' : null);
+  const walk = (children, ladder = null, part = null) => {
     for (const c of children) {
       if (SKIP.test(c.name)) continue;
+      // The hexes a spirit offers are a list to pick from, not abilities the spirit gives.
+      if (group.hexList?.test(c.name)) {
+        hexes = c.children.map((d) => cleanName(d.name));
+        // Kept as options too, for spirits whose hexes have no entries of their own.
+        hexOptions = c.children.map((d) => talentOption(d, `${id}#${slug(cleanName(d.name))}`, { label: 'Hexes' }, {})).filter(Boolean);
+        continue;
+      }
+      const here = group.parts ? partOf(c.name) || part : null;
+      const at = here ? group.parts[here] : null;
       // A subdomain swaps one power of its domain: "replaces the holy lance power of the Good domain".
       const swap = /replaces the (.+?) (?:granted )?(?:power|ability) of the (.+?) domain/i.exec(plain(c.html));
       if (/^replacement power$/i.test(c.name) && swap) replaces = { power: swap[1], domain: swap[2] };
@@ -263,18 +284,18 @@ function pathOption(node, id, group) {
       if (c.children.length) {
         // A heading's own text comes first, unless it only introduces what's under it.
         const own = shortText(c.html);
-        if (own && !INTRO.test(c.name)) features.push(feature(cleanName(c.name), own));
-        walk(c.children, group.ladder && /powers/i.test(c.name) ? group.ladder : null);
+        if (own && !INTRO.test(c.name)) features.push({ ...feature(cleanName(c.name), own, at), ...(here && { part: here }) });
+        walk(c.children, group.ladder && /powers/i.test(c.name) ? group.ladder : null, here);
       } else if (!INTRO.test(c.name)) {
         const text = shortText(c.html);
-        if (text) features.push(feature(cleanName(c.name), text, null, ladder?.[children.indexOf(c)]));
+        if (text) features.push({ ...feature(cleanName(c.name), text, at, ladder?.[children.indexOf(c)]), ...(here && { part: here }) });
       }
     }
   };
   walk(node.children);
   const summary = shortText(node.html).slice(0, 400);
   if (!features.length && summary) features.push(feature(cleanName(node.name), shortText(node.html)));
-  return { id, name: cleanName(node.name), summary, features, ...(Object.keys(sub).length && { sub }), ...(replaces && { replaces }) };
+  return { id, name: cleanName(node.name), summary, features, ...(Object.keys(sub).length && { sub }), ...(replaces && { replaces }), ...(hexes && { hexes, hexOptions }) };
 }
 
 /** Every option one source gives. pages holds class pages by id; entries is every entry the sources need. */
@@ -361,12 +382,26 @@ function withDomains(options) {
  */
 export function classOptionGroups(cls, pages, entries) {
   const groups = OPTION_GROUPS[cls.id.split('/').pop()] || [];
+  const made = {};
   return groups.map((g) => {
-    const read = withDomains(unique(g.from.flatMap((s) => optionsFrom(s, g, cls, pages, entries))));
+    // A choice made again each day (a shaman's wandering spirit) offers the same options, its abilities at its own levels.
+    if (g.copyOf) {
+      const from = (made[g.copyOf] || []).map(({ hexOptions: _hexOptions, ...o }) => o);
+      const options = g.parts
+        ? from.map((o) => ({ ...o, features: o.features.filter((x) => g.parts[x.part]).map((x) => ({ ...x, level: g.parts[x.part] })) }))
+        : from;
+      return { key: g.key, label: g.label, path: Boolean(g.path), slots: slotsOf(g, cls), options, ...(g.limit && { limit: g.limit }) };
+    }
+    // A limited group also offers the hexes its spirits list that have no entries of their own (the Wood or Mammoth spirit's).
+    const listed = g.limit ? g.limit.groups.flatMap((k) => made[k] || []).flatMap((o) => o.hexOptions || []) : [];
+    const read = withDomains(unique([...g.from.flatMap((s) => optionsFrom(s, g, cls, pages, entries)), ...listed]));
     const options = g.situational ? read.map((o) => ({ ...o, features: o.features.map((f) => ({ ...f, fx: { ...f.fx, stats: [] } })) })) : read;
     const slots = slotsOf(g, cls);
+    made[g.key] = options;
+    // The spirits' hex texts were only needed to build the hex list.
+    const sent = options.map(({ hexOptions: _hexOptions, ...o }) => o);
     return {
-      key: g.key, label: g.label, path: Boolean(g.path), slots, options,
+      key: g.key, label: g.label, path: Boolean(g.path), slots, options: sent, ...(g.limit && { limit: g.limit }),
       ...(g.sub && { sub: { key: g.sub.key, label: g.sub.label, slots: slotsOf(g.sub, cls) } }),
     };
   }).filter((g) => g.options.length && g.slots.length);
@@ -375,7 +410,7 @@ export function classOptionGroups(cls, pages, entries) {
 /** The entries one class's choices are read from: class pages and every entry under the paths named. */
 function sourcesOf(classId) {
   const groups = OPTION_GROUPS[classId.split('/').pop()] || [];
-  const all = groups.flatMap((g) => g.from);
+  const all = groups.flatMap((g) => g.from || []);
   return {
     pages: [classId, ...all.map((s) => s.of).filter(Boolean)],
     prefixes: all.flatMap((s) => [s.under, s.bundle, s.parts].filter(Boolean)),

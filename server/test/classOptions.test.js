@@ -321,3 +321,18 @@ test('main entries whose numbers were lost ("X times per day") are replaced with
   const X = /(?<![\w-])X(?![\w-])/;
   assert.ok([...fixes.values()].filter((r) => X.test(r.bodyHtml.replace(/<[^>]+>/g, ' '))).length < 10);
 });
+
+test('a shaman’s spirit hexes follow the spirits picked', async () => {
+  const { classChoices } = await import('../../shared/pf1e/classOptions.js');
+  const spirit = (id, hexes) => ({ id, name: id, features: [], hexes });
+  const hex = (name) => ({ id: name, name, features: [] });
+  const cls = { id: 'pf1e:acg:classes/shaman', name: 'Shaman', levels: 6, optionGroups: [
+    { key: 'spirit', label: 'Spirit', path: true, slots: [{ level: 1 }], options: [spirit('battle', ['Battle Ward (Su)']), spirit('flame', ['Fire Nimbus (Su)'])] },
+    { key: 'wanderingSpirit', label: 'Wandering spirit', path: true, slots: [{ level: 4 }], options: [spirit('battle', ['Battle Ward (Su)']), spirit('flame', ['Fire Nimbus (Su)'])] },
+    { key: 'hex', label: 'Hexes', slots: [{ level: 2 }], limit: { groups: ['spirit'], field: 'hexes' }, options: [hex('Evil Eye'), hex('Battle Ward'), hex('Fire Nimbus')] },
+    { key: 'wanderingHex', label: 'Wandering hexes', slots: [{ level: 6 }], limit: { groups: ['spirit', 'wanderingSpirit'], field: 'hexes', only: true }, options: [hex('Evil Eye'), hex('Battle Ward'), hex('Fire Nimbus')] },
+  ] };
+  const names = (key, picks) => classChoices(cls, { classOptions: { [cls.id]: picks } }).find((g) => g.key === key).options.map((o) => o.name);
+  assert.deepEqual(names('hex', { spirit: ['battle'] }), ['Evil Eye', 'Battle Ward']);
+  assert.deepEqual(names('wanderingHex', { spirit: ['battle'], wanderingSpirit: ['flame'] }), ['Battle Ward', 'Fire Nimbus']);
+});

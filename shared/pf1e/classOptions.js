@@ -4,6 +4,20 @@
 // The picks are saved as choices.classOptions: { classId: { groupKey: [optionId, ...] } }, one id per slot in order.
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 
+const nameKey = (n) => String(n).toLowerCase().replace(/[’']/g, '').replace(/\s*\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * A group's options when some are tied to another pick, like a shaman's spirit hexes: an option one of the listing
+ * options names (in their field, like hexes) is only offered if a picked one names it. With only, nothing else is offered.
+ */
+function limited(cls, g, picks) {
+  const parents = cls.optionGroups.filter((x) => g.limit.groups.includes(x.key));
+  const listed = new Set(parents.flatMap((x) => x.options.flatMap((o) => o[g.limit.field] || [])).map(nameKey));
+  const picked = new Set(g.limit.groups.flatMap((k) => picks[k] || []));
+  const mine = new Set(parents.flatMap((x) => x.options.filter((o) => picked.has(o.id)).flatMap((o) => o[g.limit.field] || [])).map(nameKey));
+  return g.options.filter((o) => (listed.has(nameKey(o.name)) ? mine.has(nameKey(o.name)) : !g.limit.only));
+}
+
 /** The picks saved for one class: { groupKey: [ids] }. */
 const picksFor = (cls, choices = {}) => choices.classOptions?.[cls?.id] || {};
 
@@ -20,7 +34,7 @@ export function classChoices(cls, choices = {}) {
   for (const g of cls.optionGroups) {
     const slots = g.slots.filter((s) => s.level <= cls.levels && !(g.path && replaced.some((r) => covers(r, s.feature))));
     if (!slots.length) continue;
-    out.push({ key: g.key, label: g.label, path: g.path, slots, options: g.options });
+    out.push({ key: g.key, label: g.label, path: g.path, slots, options: g.limit ? limited(cls, g, picks) : g.options });
     if (!g.sub) continue;
     // The sub-choice's options are the picked option's own list, like the revelations of the mystery picked.
     const parent = g.options.find((o) => o.id === picks[g.key]?.[0]);
