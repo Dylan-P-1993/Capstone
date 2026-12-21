@@ -140,9 +140,27 @@ export const seedClassOptions = (client, { file = CLASS_OPTIONS_FILE, log = cons
 export const EXTRA_FILES = () => readdirSync(path.join(here, '../../data')).filter((f) => /^pf1e-extra-.*\.ndjson\.gz$/.test(f)).sort()
   .map((f) => path.join(here, '../../data', f));
 
-/** Adds every pf1e-extra-*.ndjson.gz file. */
+// Entries taken out of the library (the setting's own characters and relics), by id.
+export const REMOVED_FILE = path.join(here, '../../data/pf1e-removed.json');
+
+/** Adds every pf1e-extra-*.ndjson.gz file, then deletes the entries that were taken out. */
 export async function seedExtras(client, { log = console.log } = {}) {
   for (const file of EXTRA_FILES()) await seedExtra(client, file, { label: `extra ${path.basename(file).replace(/^pf1e-extra-|\.ndjson\.gz$/g, '')}`, log });
+  await removeRetired(client, { log });
+}
+
+/** Deletes the removed entries, except any still in an encounter or on a character, so nothing saved breaks. */
+export async function removeRetired(client, { log = console.log } = {}) {
+  const ids = JSON.parse(readFileSync(REMOVED_FILE, 'utf8'));
+  const { rowCount } = await client.query(
+    `DELETE FROM rule_entries r WHERE r.id = ANY($1)
+       AND NOT EXISTS (SELECT 1 FROM combatants WHERE monster_id = r.id)
+       AND NOT EXISTS (SELECT 1 FROM characters WHERE race_id = r.id)
+       AND NOT EXISTS (SELECT 1 FROM character_classes WHERE class_id = r.id)
+       AND NOT EXISTS (SELECT 1 FROM character_feats WHERE feat_id = r.id)
+       AND NOT EXISTS (SELECT 1 FROM character_spells WHERE spell_id = r.id)`, [ids]);
+  if (rowCount) log(`${rowCount} removed entries deleted`);
+  return rowCount;
 }
 
 /** Adds the extra archetypes, or updates them when the file changed. */
