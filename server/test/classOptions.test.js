@@ -247,7 +247,8 @@ test('every extra rules file has a license notice, a book and a unique id for ea
   const section15 = JSON.parse(readFileSync(new URL('../data/pf1e-section15.json', import.meta.url), 'utf8'));
   const ids = new Set();
   const kinds = {};
-  for (const file of [...EXTRA_FILES(), CLASS_OPTIONS_FILE]) {
+  // The fixes file corrects main rulebook entries, which keep the main library's own attribution.
+  for (const file of [...EXTRA_FILES().filter((f) => !f.endsWith('pf1e-extra-fixes.ndjson.gz')), CLASS_OPTIONS_FILE]) {
     for await (const batch of readRuleBatches(file)) {
       for (const r of batch) {
         assert.ok(r.source?.book && r.license?.attribution && r.name, r.id);
@@ -279,4 +280,33 @@ test('added prestige classes load like the library’s own, with their skills, h
   assert.equal(grave.data.progression.babProgression, '1/2');
   assert.deepEqual(grave.data.progression.saves, { fortitude: 'good', reflex: 'poor', will: 'good' });
   assert.ok(grave.data.classSkills.includes('Knowledge (arcana)'));
+});
+
+test('no setting names: the setting’s places, gods and people are said plainly everywhere', async () => {
+  const { readRuleBatches, EXTRA_FILES, CLASS_OPTIONS_FILE, ARCHETYPES_FILE, RULES_FILE } = await import('../src/db/seedRules.js');
+  const NAMES = ['Golarion', 'Absalom', 'Varisia', 'Sandpoint', 'Cheliax', 'Katapesh', 'Pharasma', 'Sarenrae', 'Iomedae', 'Rovagug', 'Baba Yaga', 'Ezren', 'Valeros',
+    'Kalistrade', 'Xin-Shalast', 'Deskari', 'Baphomet', 'Kortash Khain', 'Riddleport', 'Pathfinder Society', 'Hellknight', 'Sczarni', 'Pharast', 'Uskwood'];
+  const RE = new RegExp(`(?<![A-Za-z])(${NAMES.join('|')})(?![a-z])`);
+  const textOf = (r) => `${r.name} ${r.summary || ''} ${r.bodyHtml.replace(/<[^>]+>/g, ' ')} ${JSON.stringify(r.data || {})}`;
+  const fixed = new Set();
+  for (const file of [...EXTRA_FILES(), CLASS_OPTIONS_FILE, ARCHETYPES_FILE]) {
+    for await (const batch of readRuleBatches(file)) {
+      for (const r of batch) {
+        if (file.endsWith('pf1e-extra-fixes.ndjson.gz')) fixed.add(r.id);
+        assert.ok(!RE.test(textOf(r)), `${r.id}: ${RE.exec(textOf(r))?.[1]}`);
+      }
+    }
+  }
+  // Main rulebook entries that name the setting are replaced by a fixed copy.
+  for await (const batch of readRuleBatches(RULES_FILE)) {
+    for (const r of batch) if (RE.test(textOf(r))) assert.ok(fixed.has(r.id), `${r.id} names ${RE.exec(textOf(r))[1]} and has no fix`);
+  }
+});
+
+test('every removed entry is gone from the data files', async () => {
+  const { readRuleBatches, EXTRA_FILES, REMOVED_FILE } = await import('../src/db/seedRules.js');
+  const { readFileSync } = await import('node:fs');
+  const removed = new Set(JSON.parse(readFileSync(REMOVED_FILE, 'utf8')));
+  assert.ok(removed.has('pf1e:extra:monsters/baba-yaga'));
+  for (const file of EXTRA_FILES()) for await (const batch of readRuleBatches(file)) for (const r of batch) assert.ok(!removed.has(r.id), r.id);
 });
