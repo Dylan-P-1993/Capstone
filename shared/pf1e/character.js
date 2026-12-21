@@ -12,6 +12,7 @@ import { classFeatures } from './classFeatures.js';
 import { mythicBoosts, mythicSheet } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
+import { dailyUses } from './dailyUses.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -241,6 +242,7 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
  *                                      damageDice (Medium size), crit, attackAbility, ranged, twoHanded, equipped }]
  * @param {string[]} [c.conditions]  active condition names (see conditions.js)
  * @param {number} [c.mythicPowerUsed] uses of mythic power spent today (choices.mythic holds the mythic build)
+ * @param {object} [c.dailyUsed]     uses spent today of abilities with daily uses: { key: n } (see dailyUses.js)
  * @param {Array}  [c.effects]       spells and potions working on the character: [{ name, bonuses: [{ stat, type, value }] }]
  * @param {Array}  [c.spellbook]     spells known or prepared: [{ id, classId, spellId, name, level, prepared, cast }]
  * @param {object} [c.spellSlotsUsed] spontaneous casters' slots used today: { classId: { level: used } }
@@ -548,6 +550,11 @@ export function computeCharacter(c) {
   const resistText = [!plainResist && race.resist, ...Object.entries(resistBest).filter(([, v]) => v > 0).map(([t, v]) => `${t} ${v}`)]
     .filter(Boolean).join(', ') || null;
 
+  const abilityTexts = classAbilities(classes, choices, m);
+  const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
+    classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
+  }));
+
   return {
     race: race.name,
     // Heritage and alternate racial traits taken: [{ id, name, replaces, description }]
@@ -577,11 +584,16 @@ export function computeCharacter(c) {
     defenses: { spellResistance, resist: resistText, dr: drText },
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
     // Each class's own features the same way, for classes outside the Core Rulebook.
-    classAbilities: classAbilities(classes, choices, m),
+    classAbilities: abilityTexts,
     // The class's picked options the same way, marked choice.
-    archetypeFeatures: archDone.filter((p) => p.r.text).map((p) => ({
-      classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
-    })),
+    archetypeFeatures: optionTexts,
+    // Abilities used so many times a day, with how many are spent today, for the sheet's boxes.
+    daily: dailyUses({
+      classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
+      replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
+      featIds: feats.map((f) => f.id),
+      worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
+    }),
     situational,
     conditions,
     warnings,
