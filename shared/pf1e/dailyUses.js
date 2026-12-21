@@ -43,7 +43,8 @@ const EXTRA = [
   ['extra-arcane-pool', /arcane pool/i, 1], ['extra-panache', /panache/i, 2],
 ];
 
-const WORD = { once: 1, twice: 2, thrice: 3, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
+const WORD = { once: 1, twice: 2, thrice: 3, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const COUNT = '\\d+|one|two|three|four|five|six|seven|eight|nine|ten';
 
 /**
  * How often a worked-out ability can be used, from its text: { max, unit } or null.
@@ -52,11 +53,11 @@ const WORD = { once: 1, twice: 2, thrice: 3, one: 1, two: 2, three: 3, four: 4, 
 export function usesInText(text) {
   const t = String(text || '');
   let m;
-  if ((m = /\ba number(?: of)? (times|rounds|minutes) (?:per|each) day equal to (\d+)/i.exec(t))) return { max: Number(m[2]), unit: m[1] === 'times' ? 'uses' : m[1] };
+  if ((m = /\ba (?:total )?number(?: of)? (times|rounds|minutes) (?:per|each) day equal to (\d+)/i.exec(t))) return { max: Number(m[2]), unit: m[1] === 'times' ? 'uses' : m[1] };
   if ((m = /\b(\d+) (rounds|minutes) (?:per|each|a) day\b/i.exec(t))) return { max: Number(m[1]), unit: m[2] };
   if ((m = /\b(?:pool|reservoir) of (?:[\w-]+ ){0,2}points?[^.]{0,80}?equal to (\d+)/i.exec(t))
     || (m = /\bnumber of (?:[\w-]+ ){0,2}points (?:in (?:his|her|its|their) pool )?equal to (\d+)/i.exec(t))) return { max: Number(m[1]), unit: 'points' };
-  if ((m = /\b(once|twice|thrice|(\d+|one|two|three|four|five|six) times) (?:per|each|a) day\b/i.exec(t))) {
+  if ((m = new RegExp(`\\b(once|twice|thrice|(${COUNT}) times)(?: each)? (?:per|each|a) day\\b`, 'i').exec(t))) {
     return { max: m[2] ? WORD[m[2].toLowerCase()] ?? Number(m[2]) : WORD[m[1].toLowerCase()], unit: 'uses' };
   }
   return null;
@@ -71,6 +72,13 @@ const POWER = /\b([A-Z][\w’'-]*(?: (?:of|the|and|to|in|a|[A-Z][\w’'-]*)){0,5
  */
 export function usesByPower(name, text) {
   const t = String(text || '');
+  // "cast dancing lights, darkness, and faerie fire, once each per day": a row for each spell.
+  const list = /\bcast ((?:[a-z][\w' /-]*?,\s*)+(?:and|or) [a-z][\w' /-]*?),?\s+(once|twice|three times) each (?:per|a) day/i.exec(t);
+  if (list) {
+    const n = WORD[list[2].split(' ')[0].toLowerCase()];
+    return list[1].split(/,\s*(?:and |or )?|\s+(?:and|or)\s+/).map((x) => x.trim()).filter(Boolean)
+      .map((spell) => ({ name: `${name}: ${spell.charAt(0).toUpperCase()}${spell.slice(1)}`, max: n, unit: 'uses' }));
+  }
   const heads = [...t.matchAll(POWER)];
   if (heads.length < 2) {
     const u = usesInText(t);
@@ -140,4 +148,24 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
   }
 
   return out.map((a) => ({ ...a, used: Math.min(a.max, Math.max(0, Number(usedToday[a.key]) || 0)) }));
+}
+
+/** An item's daily uses from its rules text: "3/day", "once per day", "10 rounds per day", "3 charges per day". */
+export function itemUsesInText(name, text) {
+  const t = String(text || '').replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ').replace(/\s+/g, ' ');
+  const found = usesByPower(name, t);
+  if (found.length) return found;
+  const m = /\b(\d+)\/day\b/i.exec(t) || /\b(\d+) charges? (?:per|each|a) day\b/i.exec(t);
+  return m ? [{ name, max: Number(m[1]), unit: 'uses' }] : [];
+}
+
+/**
+ * Rows for the character's magic items that work so many times a day: items are [{ id, name, text }], each kept by
+ * its own id so two of the same item count apart.
+ */
+export function itemDailyUses(items, usedToday = {}) {
+  return items.flatMap((i) => itemUsesInText(i.name, i.text).map((u, n) => {
+    const key = `item:${i.id}${n ? `:${n}` : ''}`;
+    return { key, name: u.name, from: 'Item', max: u.max, unit: u.unit, used: Math.min(u.max, Math.max(0, Number(usedToday[key]) || 0)) };
+  }));
 }

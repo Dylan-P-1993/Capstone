@@ -30,6 +30,12 @@ const TERRAINS = ['Cold (ice, glaciers, snow, and tundra)', 'Desert (sand and wa
   'Urban (buildings, streets, and sewers)', 'Water (above and below the surface)'];
 const made = (names, text) => names.map((name) => ({ name, text: text(name) }));
 
+// A wizard's arcane bond, from the Core Rulebook: a bonded object (a spell a day from it) or a familiar.
+const ARCANE_BONDS = [
+  { name: 'Bonded object', text: 'The wizard bonds with an amulet, ring, staff, wand or weapon. Once per day, the bonded object can be used to cast any one spell that the wizard has in his spellbook and is capable of casting, even if the spell is not prepared. Without the object worn or in hand, the wizard must make a concentration check (DC 20 + the spell\'s level) to cast a spell.' },
+  { name: 'Familiar', text: 'The wizard gains a familiar, a magical animal that grants him a special ability and becomes stronger as he gains levels.' },
+];
+
 // The domains a druid can take with nature bond.
 const DRUID_DOMAINS = ['Air Domain', 'Animal Domain', 'Earth Domain', 'Fire Domain', 'Plant Domain', 'Water Domain', 'Weather Domain'];
 
@@ -101,7 +107,8 @@ export const OPTION_GROUPS = {
       extra('witch-hexes'), extra('witch-hexes-level-10', 10), extra('witch-hexes-level-18', 18)] },
   ],
   wizard: [{ key: 'school', label: 'Arcane school', path: true, slots: [1], feature: 'arcane school', from: [{ page: ['Arcane Schools'] },
-    { under: `${APG}/wizard/elemental-arcane-schools` }, { under: `${APG}/wizard/focused-arcane-schools` }, extra('wizard-schools')] }],
+    { under: `${APG}/wizard/elemental-arcane-schools` }, { under: `${APG}/wizard/focused-arcane-schools` }, extra('wizard-schools')] },
+  { key: 'bond', label: 'Arcane bond', path: true, slots: [1], feature: 'arcane bond', from: [{ made: ARCANE_BONDS }] }],
   arcanist: [{ key: 'exploit', label: 'Arcanist exploits', slots: every(1, 2), from: [{ under: 'pf1e:acg:class-features/arcanist-exploit' }, extra('arcanist-exploits'), extra('arcanist-exploits-level-11', 11)] }],
   investigator: [{ key: 'talent', label: 'Investigator talents', slots: every(3, 2), from: [{ under: 'pf1e:acg:class-features/investigator', talents: true }, extra('investigator-talents')] }],
   slayer: [{ key: 'talent', label: 'Slayer talents', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/slayer-talent' },

@@ -6,6 +6,7 @@ import { pickedOptions } from '../../../shared/pf1e/classOptions.js';
 import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
+import { itemDailyUses } from '../../../shared/pf1e/dailyUses.js';
 
 /** One item row as the sheet and the creator see it. */
 export const itemFromRow = (i) => ({
@@ -85,6 +86,12 @@ export async function loadCharacter(db, id) {
     dailyUsed: ch.daily_used || {},
   };
   const sheet = computeCharacter(input);
+  // Magic items that work so many times a day get boxes too, read from their rules text (or a homebrew item's own).
+  const known = items.rows.filter((i) => i.identified);
+  const itemText = known.some((i) => i.entry_id)
+    ? Object.fromEntries((await db.query('SELECT id, body_html FROM rule_entries WHERE id = ANY($1)', [known.map((i) => i.entry_id).filter(Boolean)])).rows.map((r) => [r.id, r.body_html]))
+    : {};
+  sheet.daily.push(...itemDailyUses(known.map((i) => ({ id: i.id, name: i.name, text: itemText[i.entry_id] || i.description || '' })), ch.daily_used || {}));
 
   // Names for the mythic picks, which are stored as rules library ids.
   const m = sheet.mythic;

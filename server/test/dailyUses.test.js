@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyUses, usesByPower, usesInText } from '../../shared/pf1e/dailyUses.js';
+import { dailyUses, itemDailyUses, usesByPower, usesInText } from '../../shared/pf1e/dailyUses.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 import { featureAt, readFeature } from '../../shared/pf1e/featureEffects.js';
 
@@ -59,4 +59,27 @@ test('a bloodline’s powers each get their own row', () => {
     { name: 'Efreeti: Efreeti Form', max: 1, unit: 'uses' },
   ]);
   assert.match(worked, /fire resistance 20/);
+});
+
+test('uses that grow every level, "equal" without "to", and a Charisma bonus with a minimum', () => {
+  const at = (text, level) => usesInText(featureAt(readFeature(text, 'x'), level, { cha: 3 }).text);
+  assert.deepEqual(at('An elegist can keep his apparition manifested for a total number of rounds each day equal to 3 + his Charisma modifier. '
+    + 'For each skald level beyond 1st, he can manifest his apparition 2 additional rounds per day.', 10), { max: 24, unit: 'rounds' });
+  assert.deepEqual(at('She can use this ability for a number of rounds per day equal 1/2 her cavalier level; this need not be continuous.', 10), { max: 5, unit: 'rounds' });
+  assert.deepEqual(at('A number of times per day equal to his Charisma bonus (minimum 1 per day), he can breathe.', 4), { max: 3, unit: 'uses' });
+  assert.deepEqual(usesInText('Up to seven times per day, you may speak.'), { max: 7, unit: 'uses' });
+});
+
+test('spells cast "once each per day" get a row each', () => {
+  assert.deepEqual(usesByPower('Drow Magic', 'She can cast dancing lights, darkness, and faerie fire, once each per day.').map((u) => u.name),
+    ['Drow Magic: Dancing lights', 'Drow Magic: Darkness', 'Drow Magic: Faerie fire']);
+});
+
+test('magic items with daily uses, each copy counted apart', () => {
+  const rows = itemDailyUses([
+    { id: 7, name: 'Boots of speed', text: '<p>As a free action, the wearer can activate the boots, acting as if affected by haste for up to 10 rounds per day.</p>' },
+    { id: 8, name: 'Bag of tricks', text: 'Usable 3/day.' },
+    { id: 9, name: 'Cloak of resistance +1', text: 'This cloak grants a +1 resistance bonus on all saves.' },
+  ], { 'item:8': 1 });
+  assert.deepEqual(rows.map((r) => [r.key, r.max, r.unit, r.used]), [['item:7', 10, 'rounds', 0], ['item:8', 3, 'uses', 1]]);
 });
