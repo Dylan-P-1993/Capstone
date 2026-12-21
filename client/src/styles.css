@@ -314,6 +314,16 @@ input:focus, select:focus, textarea:focus {
 .power-pips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 0.25rem; }
 .pip { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--gold); }
 .pip.full { background: var(--gold); }
+.daily-list { list-style: none; margin: 0.25rem 0; padding: 0; }
+.daily-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; padding: 0.3rem 0; border-bottom: 1px dotted var(--gold); }
+.daily-name { flex: 1 1 10rem; min-width: 0; }
+.daily-boxes { display: flex; flex-wrap: wrap; gap: 4px; max-width: 16rem; }
+.daily-box { width: 16px; height: 16px; padding: 0; border: 1.5px solid var(--gold); border-radius: 3px; background: transparent; cursor: pointer; }
+.daily-box.full { background: var(--gold); }
+.daily-box:disabled { cursor: default; }
+.daily-box:not(:disabled):hover { box-shadow: 0 0 0 2px rgba(201, 163, 90, 0.45); }
+.daily-count { display: flex; gap: 0.3rem; }
+.daily-left { margin-left: auto; min-width: 4.5rem; text-align: right; color: var(--ink-soft); }
 .mythic-list { margin: 0.25rem 0; padding-left: 1.2rem; }
 .mythic-list li { margin: 0.2rem 0; }
 .hp-controls { display: flex; gap: 0.4rem; flex-wrap: wrap; }

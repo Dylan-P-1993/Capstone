@@ -160,6 +160,11 @@ export default function CharacterSheet() {
       const { mythic } = await api(`/characters/${ch.id}/mythic-power`, { method: 'PATCH', body: { used } });
       update({ sheet: { ...s, mythic: { ...s.mythic, powerUsed: mythic.powerUsed } } });
     });
+  const setDaily = (ability, used) =>
+    run(async () => {
+      const { daily } = await api(`/characters/${ch.id}/daily`, { method: 'PATCH', body: { key: ability.key, used } });
+      update({ sheet: { ...s, daily } });
+    });
   const changeHp = (body) =>
     run(async () => {
       const { hp } = await api(`/characters/${ch.id}/hp`, { method: 'PATCH', body });
@@ -275,6 +280,7 @@ export default function CharacterSheet() {
       {s.mythic && (
         <Mythic mythic={s.mythic} names={ch.mythicNames || {}} canEdit={ch.canEdit} onPower={setMythicPower} rulesBase={rulesBase} />
       )}
+      <DailyUses list={s.daily} canEdit={ch.canEdit} onUsed={setDaily} />
       <section>
         <h2>Attacks</h2>
         <table className="table">
@@ -527,6 +533,57 @@ function WorkedAbilities({ list }) {
         );
       })}
     </div>
+  );
+}
+
+// Pools bigger than this show a count with buttons instead of a box for each use.
+const MOST_BOXES = 30;
+
+/** "3 rounds", "1 use". */
+const amount = (n, unit) => `${n} ${n === 1 ? unit.replace(/s$/, '') : unit}`;
+
+/**
+ * Abilities used so many times a day, a box for each use. A filled box is a use still there: click one to spend it
+ * (and any after it), or click an empty one to get it back. Rest refills them all.
+ */
+function DailyUses({ list, canEdit, onUsed }) {
+  if (!list?.length) return null;
+  return (
+    <section className="daily-uses" aria-labelledby="daily-heading">
+      <h2 id="daily-heading">Daily uses <span className="muted small">(filled boxes are left today; Rest refills them)</span></h2>
+      <ul className="daily-list">
+        {list.map((a) => {
+          const left = a.max - a.used;
+          return (
+            <li key={a.key}>
+              <span className="daily-name"><strong>{a.name}</strong> <span className="muted small">{a.from}</span></span>
+              {a.max <= MOST_BOXES ? (
+                <span className="daily-boxes" role="group" aria-label={`${a.name}: ${amount(left, a.unit)} left of ${a.max}`}>
+                  {Array.from({ length: a.max }, (_, i) => (
+                    <button
+                      type="button"
+                      key={i}
+                      className={i < left ? 'daily-box full' : 'daily-box'}
+                      disabled={!canEdit}
+                      aria-label={i < left ? `Spend ${a.name} ${i + 1}` : `Get back ${a.name} ${i + 1}`}
+                      onClick={() => onUsed(a, i < left ? a.max - i : a.max - i - 1)}
+                    />
+                  ))}
+                </span>
+              ) : (
+                canEdit && (
+                  <span className="daily-count">
+                    <button type="button" className="button small" disabled={left === 0} onClick={() => onUsed(a, a.used + 1)}>Use 1</button>
+                    <button type="button" className="button ghost small" disabled={a.used === 0} onClick={() => onUsed(a, a.used - 1)}>Undo</button>
+                  </span>
+                )
+              )}
+              <span className="daily-left small">{left}/{amount(a.max, a.unit)}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
