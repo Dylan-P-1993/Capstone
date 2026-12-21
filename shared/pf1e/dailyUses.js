@@ -43,6 +43,7 @@ const EXTRA = [
   ['extra-arcane-pool', /arcane pool/i, 1], ['extra-panache', /panache/i, 2],
 ];
 
+const ORDINAL = ['0th', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const WORD = { once: 1, twice: 2, thrice: 3, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const COUNT = '\\d+|one|two|three|four|five|six|seven|eight|nine|ten';
 
@@ -99,7 +100,7 @@ export function usesByPower(name, text) {
  * so uses spent are kept by it. used is how many are spent today (from usedToday, { key: n }).
  */
 export function dailyUses({ classes = [], replacedFor = () => [], covers = () => false, m, scores = {}, raceName = '', level = 1,
-  raceTraits = [], featIds = [], worked = [], usedToday = {} }) {
+  raceTraits = [], featIds = [], worked = [], spells = [], usedToday = {} }) {
   const out = [];
   const push = (key, name, from, max, unit) => {
     if (!(max > 0)) return;
@@ -121,6 +122,13 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
   // Other classes, archetypes and picked options, from their worked-out text.
   for (const f of worked) {
     for (const u of usesByPower(f.name, f.text)) push(`${f.classId}:${slug(f.from)}:${slug(u.name)}`, u.name, f.from, u.max, u.unit);
+  }
+
+  // A shaman's spirit magic: one spell a day of each level she can cast, from 1st on up, from her spirits' lists.
+  for (const sp of spells.filter((x) => /:classes\/shaman$/.test(x.classId))) {
+    for (const l of sp.levels.filter((x) => x.level >= 1 && x.perDay > 0)) {
+      push(`${sp.classId}:spirit-magic-${l.level}`, `Spirit magic, ${ORDINAL[l.level]}-level spell`, sp.className, 1, 'uses');
+    }
   }
 
   // Stunning Fist taken as a feat by someone who isn't a monk: once a day for every 4 levels.

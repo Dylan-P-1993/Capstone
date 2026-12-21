@@ -185,6 +185,16 @@ export function readFeature(text, name = '') {
       (vals[lastTimes].steps ||= []).push({ at: Number(eachLevel[1]) + 1, every: 1, by: num(extraUses[1]) });
       continue;
     }
+    // "At 8th and 16th levels, the duration of this hex is extended by 1 round": the rounds said earlier grow at each.
+    const longer = new RegExp(`^at ${ORD}(?: level)?,? and ${ORD} levels?,? the duration of (?:this|the) (?:hex|ability|effect) (?:is extended|increases) by (\\d+|one|two) rounds?`, 'i').exec(s);
+    if (longer) {
+      const k = lines.map((l) => /\b(\d+) rounds?\b/.test(l.text)).lastIndexOf(true);
+      if (k >= 0) {
+        const by = num(longer[3]);
+        lines[k] = { ...lines[k], text: lines[k].text.replace(/\b(\d+) (rounds?)\b(?![\s\S]*\b\d+ rounds?\b)/, (all, n, w) => `{${add({ c: Number(n), steps: [{ at: Number(longer[1]), every: 100, by }, { at: Number(longer[2]), every: 100, by }] })}} ${w}`) };
+        continue;
+      }
+    }
     const every = new RegExp(`every (\\w+) (?:[\\w-]+ )?levels?`, 'i').exec(s);
     const by = /\bincreases? (?:by )?(?:an additional |another |a further )?\+?(\d+d\d+|\d+|one|two)\b/i.exec(s)
       || /\bby (?:an additional |another )?\+?(\d+d\d+|\d+)\b/i.exec(s);

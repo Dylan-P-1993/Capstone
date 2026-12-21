@@ -83,3 +83,13 @@ test('magic items with daily uses, each copy counted apart', () => {
   ], { 'item:8': 1 });
   assert.deepEqual(rows.map((r) => [r.key, r.max, r.unit, r.used]), [['item:7', 10, 'rounds', 0], ['item:8', 3, 'uses', 1]]);
 });
+
+test('a shaman gets a spirit magic box for each spell level she can cast', () => {
+  const rows = dailyUses({ m: {}, spells: [{ classId: 'pf1e:acg:classes/shaman', className: 'Shaman', levels: [{ level: 0, perDay: 4 }, { level: 1, perDay: 5 }, { level: 2, perDay: 3 }, { level: 3, perDay: 0 }] }] });
+  assert.deepEqual(rows.map((r) => [r.name, r.max]), [['Spirit magic, 1st-level spell', 1], ['Spirit magic, 2nd-level spell', 1]]);
+});
+
+test('a hex that lasts longer at 8th and 16th level', () => {
+  const t = 'The shaman grants a creature within 30 feet a bit of good luck for 1 round. At 8th and 16th levels, the duration of this hex is extended by 1 round.';
+  assert.deepEqual([2, 8, 16].map((lv) => /for (\d+) rounds?/.exec(featureAt(readFeature(t, 'Fortune'), lv, {}).text)[1]), ['1', '2', '3']);
+});

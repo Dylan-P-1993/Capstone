@@ -550,6 +550,7 @@ export function computeCharacter(c) {
   const resistText = [!plainResist && race.resist, ...Object.entries(resistBest).filter(([, v]) => v > 0).map(([t, v]) => `${t} ${v}`)]
     .filter(Boolean).join(', ') || null;
 
+  const spells = spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)));
   const abilityTexts = classAbilities(classes, choices, m);
   const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
     classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
@@ -578,7 +579,7 @@ export function computeCharacter(c) {
     skills,
     skillRanks: { available: ranksAvailable, spent: ranksSpent },
     featSlots: { available: featSlots, chosen: feats.length },
-    spells: spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id))),
+    spells,
     effects: c.effects || [],
     mythic,
     defenses: { spellResistance, resist: resistText, dr: drText },
@@ -591,7 +592,7 @@ export function computeCharacter(c) {
     daily: dailyUses({
       classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
       replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
-      featIds: feats.map((f) => f.id),
+      featIds: feats.map((f) => f.id), spells,
       worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
     }),
     situational,
