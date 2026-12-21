@@ -178,6 +178,13 @@ export function readFeature(text, name = '') {
       (vals[last].steps ||= []).push({ at: Number(again[1]), every: 100, by: Number(again[3]) }, { at: Number(again[2]), every: 100, by: Number(again[3]) });
       continue;
     }
+    // "For each skald level beyond 1st, he can manifest his apparition 2 additional rounds per day": uses that grow every level.
+    const eachLevel = new RegExp(`\\beach (?:[\\w-]+ )?level (?:beyond|after|above) ${ORD}`, 'i').exec(s);
+    const extraUses = /\b(\d+|one|two|three|four) additional (?:rounds?|minutes?|times|uses)\b/i.exec(s);
+    if (eachLevel && extraUses && lastTimes != null) {
+      (vals[lastTimes].steps ||= []).push({ at: Number(eachLevel[1]) + 1, every: 1, by: num(extraUses[1]) });
+      continue;
+    }
     const every = new RegExp(`every (\\w+) (?:[\\w-]+ )?levels?`, 'i').exec(s);
     const by = /\bincreases? (?:by )?(?:an additional |another |a further )?\+?(\d+d\d+|\d+|one|two)\b/i.exec(s)
       || /\bby (?:an additional |another )?\+?(\d+d\d+|\d+)\b/i.exec(s);
@@ -228,8 +235,8 @@ export function readFeature(text, name = '') {
       return `DC {${add(f)}}`;
     });
     // "equal to 1/2 her class level", "equal to 3 + her Charisma modifier (minimum 1)".
-    s = s.replace(/\ba number of times per day equal to /gi, (all) => { pendingTimes = true; return all; });
-    s = s.replace(new RegExp(`\\bequal to ((?:(?:\\d+|1/2|half|one-half|1/3|1/4|twice|${WHOSE}[\\w’'-]+)[^.;,()]*?)(?:\\s+(?:\\+|plus)\\s+[^.;,()]+?)*)(\\s*\\(minimum (?:of )?(\\d+)\\))?(?=\\.|;|,|\\)| on | to | for | and | per | when | in | as |$)`, 'gi'), (all, terms, minText, min) => {
+    s = s.replace(/\ba (?:total )?number(?: of)? (?:times|rounds|minutes) (?:per|each) day equal to /gi, (all) => { pendingTimes = true; return all; });
+    s = s.replace(new RegExp(`\\bequal (?:to )?((?:(?:\\d+|1/2|half|one-half|1/3|1/4|twice|${WHOSE}[\\w’'-]+)[^.;,()]*?)(?:\\s+(?:\\+|plus)\\s+[^.;,()]+?)*)(\\s*\\(minimum (?:of )?(\\d+)[^)]*\\))?(?=\\.|;|,|\\)| \\(| on | to | for | and | per | when | in | as |$)`, 'gi'), (all, terms, minText, min) => {
       const f = readTerms(terms);
       if (!f) return all;
       if (min) f.min = Number(min);
