@@ -171,6 +171,18 @@ characters.patch('/:id/mythic-power', wrap(async (req, res) => {
   res.json({ mythic: { powerUsed: used, powerMax: m.powerMax } });
 }));
 
+// PATCH /api/characters/:id/daily { key, used }  ->  { daily: [...] }
+// Uses spent today of one ability with daily uses (see dailyUses.js), from 0 up to the most it has.
+characters.patch('/:id/daily', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const a = (c.sheet.daily || []).find((x) => x.key === req.body.key);
+  if (!a) throw new HttpError(400, `${c.name} has no ability like that to count`);
+  const used = Number(req.body.used);
+  if (!Number.isInteger(used) || used < 0 || used > a.max) throw new HttpError(400, `Uses spent must be from 0 to ${a.max}`);
+  await query('UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb($2::int)), updated_at = now() WHERE id = $3', [a.key, used, c.id]);
+  res.json({ daily: c.sheet.daily.map((x) => (x.key === a.key ? { ...x, used } : x)) });
+}));
+
 // PATCH /api/characters/:id { name?, alignment?, str?, dex?, con?, int?, wis?, cha? }
 // Ability scores can only change while the sheet is unlocked, so nobody changes them by accident.
 const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];

@@ -82,6 +82,7 @@ export async function loadCharacter(db, id) {
     hpCurrent: ch.hp_current,
     hpTemp: ch.hp_temp,
     mythicPowerUsed: ch.mythic_power_used,
+    dailyUsed: ch.daily_used || {},
   };
   const sheet = computeCharacter(input);
 

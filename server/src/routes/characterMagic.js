@@ -425,7 +425,7 @@ export function addMagicRoutes(router, loadForUser) {
     await reply(req, res, `${effect.name} ended.`);
   }));
 
-  // POST /:id/rest  ->  a night's rest: spells and mythic power come back, effects end, and 1 HP per level heals
+  // POST /:id/rest  ->  a night's rest: spells, mythic power and daily abilities come back, effects end, and 1 HP per level heals
   router.post('/:id/rest', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const message = await transaction(async (client) => {
@@ -433,7 +433,7 @@ export function addMagicRoutes(router, loadForUser) {
       const { hp, level } = (await loadCharacter(client, c.id)).sheet;
       const healed = Math.max(0, Math.min(level, hp.max - hp.current));
       await client.query(
-        `UPDATE characters SET hp_current = hp_current + $1, hp_temp = 0, spell_slots_used = '{}', mythic_power_used = 0,
+        `UPDATE characters SET hp_current = hp_current + $1, hp_temp = 0, spell_slots_used = '{}', mythic_power_used = 0, daily_used = '{}',
            updated_at = now() WHERE id = $2`, [healed, c.id]);
       await client.query('UPDATE character_spells SET times_cast = 0 WHERE character_id = $1', [c.id]);
       await syncCombat(client, c.id);
@@ -442,6 +442,7 @@ export function addMagicRoutes(router, loadForUser) {
         healed ? `heals ${healed} HP` : null,
         c.sheet.spells.length ? 'gets every spell back' : null,
         c.sheet.mythic ? 'gets mythic power back' : null,
+        c.sheet.daily?.some((a) => a.used > 0) ? 'gets daily abilities back' : null,
         ended ? `${ended} effect${ended === 1 ? ' ends' : 's end'}` : null,
       ].filter(Boolean);
       return parts.length ? `${c.name} rests for the night: ${listWords(parts)}.` : `${c.name} rests for the night.`;
