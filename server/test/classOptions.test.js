@@ -310,3 +310,14 @@ test('every removed entry is gone from the data files', async () => {
   assert.ok(removed.has('pf1e:extra:monsters/baba-yaga'));
   for (const file of EXTRA_FILES()) for await (const batch of readRuleBatches(file)) for (const r of batch) assert.ok(!removed.has(r.id), r.id);
 });
+
+test('main entries whose numbers were lost ("X times per day") are replaced with the book’s text', async () => {
+  const { readRuleBatches, EXTRA_FILES } = await import('../src/db/seedRules.js');
+  const fixes = new Map();
+  for await (const batch of readRuleBatches(EXTRA_FILES().find((f) => f.endsWith('pf1e-extra-fixes.ndjson.gz')))) for (const r of batch) fixes.set(r.id, r);
+  const text = (id) => fixes.get(id)?.bodyHtml.replace(/<[^>]+>/g, ' ') || '';
+  assert.match(text('pf1e:acg:feats/winters-strike'), /number of times per day equal to your Wisdom modifier/);
+  assert.match(text('pf1e:acg:class-features/swashbuckler/charmed-life'), /Three times per day/);
+  const X = /(?<![\w-])X(?![\w-])/;
+  assert.ok([...fixes.values()].filter((r) => X.test(r.bodyHtml.replace(/<[^>]+>/g, ' '))).length < 10);
+});
