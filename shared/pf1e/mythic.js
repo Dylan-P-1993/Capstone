@@ -72,6 +72,8 @@ export const BASE_ABILITIES = [
 // Path abilities that can be taken more than once, and how many times. Every other one, once.
 const REPEATS = { 'extra-mythic-power': 3, 'armor-master': 3, 'impervious-body': 3, 'enhanced-ability': 6, 'quick-recovery': 2, 'mythic-sight': 2,
   farwalker: 2, 'fast-healing': 3, confidence: 3, 'supreme-stealth': 3, 'blessed-companion': 3, 'defensive-move': 10 };
+// The tier each extra pick needs, for abilities whose rules say so (Impervious Body a second time at 6th tier, a third at 9th).
+const REPEAT_TIERS = { 'impervious-body': [3, 6, 9], 'fast-healing': [1, 3, 6], 'blessed-companion': [3, 6, 9] };
 /** How many times a path ability can be taken. */
 export const timesAllowed = (id) => REPEATS[String(id || '').split('/').pop()] || 1;
 
@@ -124,6 +126,11 @@ export function mythicProblems(mythic, level) {
     for (const id of abilities) counts[id] = (counts[id] || 0) + 1;
     for (const [id, n] of Object.entries(counts)) {
       if (n > timesAllowed(id)) problems.push(timesAllowed(id) > 1 ? `Mythic: a path ability is picked more than the ${timesAllowed(id)} times it allows.` : 'Mythic: that path ability can only be picked once.');
+    }
+    // Picks after the first can need a higher tier.
+    for (const [slug, tiers] of Object.entries(REPEAT_TIERS)) {
+      abilities.map((id, i) => (String(id).endsWith(`/${slug}`) ? i + 1 : null)).filter(Boolean)
+        .forEach((at, n) => { if (n > 0 && at < tiers[n]) problems.push(`Mythic: taking that path ability a ${n === 1 ? 'second' : 'third'} time needs tier ${tiers[n]}.`); });
     }
     if (abilities.length < tier) problems.push(`Mythic: choose ${tier - abilities.length} more path abilit${tier - abilities.length === 1 ? 'y' : 'ies'}.`);
 
@@ -197,7 +204,7 @@ const PATH_EFFECTS = {
   'impossible-speed': () => ({ bonuses: [{ stat: 'speed', type: 'untyped', value: 30 }] }),
   'climbing-master': () => ({ bonuses: [{ stat: 'skill:Climb', type: 'racial', value: 8 }], speed: 'climb' }),
   'swimming-master': () => ({ bonuses: [{ stat: 'skill:Swim', type: 'racial', value: 8 }], speed: 'swim' }),
-  'eldritch-flight': (t) => ({ bonuses: [{ stat: 'skill:Fly', type: 'untyped', value: t }], ...(t >= 6 && { fly: 60 }) }),
+  'eldritch-flight': (t) => ({ bonuses: [{ stat: 'skill:Fly', type: 'untyped', value: t }], ...(t >= 6 && { fly: 60, note: ['speed', 'Fly speed 40 ft. in medium or heavy armor or with a medium or heavy load'] }) }),
   'impervious-body': (t, n) => ({ dr: { type: 'epic', value: 5 * n } }),
   'enhanced-ability': (t, n, picks) => ({ bonuses: [...new Set(picks)].filter((ab) => ABILITIES.includes(ab)).map((ab) => ({ stat: ab, type: 'untyped', value: 2 })) }),
   'armor-master': (t, n) => ({ armorMaster: Math.min(3, n) }),
@@ -241,7 +248,7 @@ export const pathPickFor = (id) => PATH_PICKS[slugOf(id)] || null;
  * names: rules id -> name, for where each bonus comes from.
  */
 export function mythicEffects(mythic, names = {}) {
-  const out = { effects: [], dr: [], notes: [], immune: [], senses: [], speeds: [], fly: 0, armorMaster: 0, armoredMight: 0, beyondMorality: false, unpicked: [] };
+  const out = { effects: [], dr: [], notes: [], immune: [], senses: [], speeds: [], fly: 0, armorMaster: 0, armoredMight: 0, beyondMorality: false, unpicked: [], repeats: [] };
   const tier = Math.min(mythicTier(mythic), MAX_TIER);
   if (!tier || !MYTHIC_PATHS[mythic?.path]) return out;
   const ids = (mythic.abilities || []).slice(0, tier);
@@ -255,6 +262,7 @@ export function mythicEffects(mythic, names = {}) {
     const picks = ids.map((x, i) => (slugOf(x) === slug ? mythic.picks?.[i] : null)).filter(Boolean);
     const name = names[id] || slug.replace(/-/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
     if (PATH_PICKS[slug] && picks.length < n) out.unpicked.push(name);
+    if (slug === 'enhanced-ability' && new Set(picks).size < picks.length) out.repeats.push(`${name} must raise a different score each time.`);
     const r = fn(tier, n, picks);
     if (r.bonuses?.length) out.effects.push({ name, bonuses: r.bonuses });
     if (r.dr) out.dr.push(r.dr);

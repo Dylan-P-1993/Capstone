@@ -67,3 +67,14 @@ test('some path abilities can be taken more than once, and the build allows it',
   assert.ok(!ok.problems.some((p) => /Mythic/.test(p)), ok.problems.join(' | '));
   assert.deepEqual(mythicEffects(null).effects, []);
 });
+
+test('extra picks of Impervious Body need 6th and 9th tier, and Enhanced Ability raises a different score each time', () => {
+  const build = (abilities, picks = {}) => checkBuild({
+    name: 'Bastion', raceId: 'pf1e:crb:races/humans', racialBonus: 'con', abilities: { str: 14, dex: 14, con: 14, int: 10, wis: 10, cha: 10 },
+    classes: [{ id: 'fighter', levels: 6 }], skills: {}, feats: [], items: [],
+    choices: { mythic: { path: 'guardian', tierLevels: [1, 2, 3, 4], feature: CALL, abilities, boosts: ['str', 'con'], picks } },
+  }, { fighter: FIGHTER });
+  assert.ok(build([ARMOR_MASTER, FEARLESS, IMPERVIOUS, IMPERVIOUS]).problems.some((p) => /second time needs tier 6/.test(p)));
+  const twice = build([ARMOR_MASTER, FEARLESS, ENHANCED, ENHANCED], { 2: 'str', 3: 'str' });
+  assert.ok(twice.sheet.warnings.some((w) => /different score/.test(w)), twice.sheet.warnings.join(' | '));
+});

@@ -292,6 +292,7 @@ export function computeCharacter(c) {
   for (const [target, text, from] of mfx.notes) note(target, text, from);
   if (mfx.immune.length) note('saves', `Immune to ${mfx.immune.join('; ')}`, 'Mythic');
   if (mfx.senses.length) note('other', `Senses: ${mfx.senses.join(', ')}`, 'Mythic');
+  warnings.push(...mfx.repeats);
   for (const name of mfx.unpicked) warnings.push(`${name}: pick what it applies to in the Mythic step.`);
   for (const g of gifts) for (const n of g.notes || []) note('skills', n, g.name);
   const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects]);
