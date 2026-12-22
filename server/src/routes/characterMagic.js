@@ -12,6 +12,7 @@ import { syncCombat, changingEffects, addCondition } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
+import { restCompanions } from './companions.js';
 
 const ORDINALS = ['cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const levelName = (n) => (n === 0 ? 'cantrips' : `${ORDINALS[n]}-level spells`);
@@ -452,6 +453,7 @@ export function addMagicRoutes(router, loadForUser) {
            updated_at = now() WHERE id = $2`, [healed, c.id]);
       await client.query('UPDATE character_spells SET times_cast = 0 WHERE character_id = $1', [c.id]);
       await syncCombat(client, c.id);
+      const companions = await restCompanions(client, c);
       const ended = c.sheet.effects.length;
       const parts = [
         healed ? `heals ${healed} HP` : null,
@@ -460,6 +462,7 @@ export function addMagicRoutes(router, loadForUser) {
         c.sheet.daily?.some((a) => a.used > 0) ? 'gets daily abilities back' : null,
         c.sheet.hp.nonlethal ? 'shakes off nonlethal damage' : null,
         Object.keys(c.sheet.wear?.damage || {}).length ? 'heals 1 point of each ability damage' : null,
+        companions ? `${companions === 1 ? 'a companion heals' : 'companions heal'}` : null,
         ended ? `${ended} effect${ended === 1 ? ' ends' : 's end'}` : null,
       ].filter(Boolean);
       return parts.length ? `${c.name} rests for the night: ${listWords(parts)}.` : `${c.name} rests for the night.`;

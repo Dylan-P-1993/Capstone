@@ -7,6 +7,7 @@ import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/a
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
 import { itemDailyUses } from '../../../shared/pf1e/dailyUses.js';
+import { familiarGift } from '../../../shared/pf1e/companions.js';
 
 /** One item row as the sheet and the creator see it. */
 export const itemFromRow = (i) => ({
@@ -35,7 +36,7 @@ export async function loadCharacter(db, id) {
      WHERE ch.id = $1`, [id]);
   if (!rows[0]) return null;
   const ch = rows[0];
-  const [classes, skills, feats, items, conds, spells, effects] = await Promise.all([
+  const [classes, skills, feats, items, conds, spells, effects, companions] = await Promise.all([
     db.query(
       `SELECT cc.class_id, cc.levels, cc.track, r.name, r.data
        FROM character_classes cc JOIN rule_entries r ON r.id = cc.class_id
@@ -52,6 +53,7 @@ export async function loadCharacter(db, id) {
       `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary
        FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft" FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
+    db.query('SELECT id, kind, name, base FROM companions WHERE character_id = $1 ORDER BY id', [id]),
   ]);
   // Each item's weight from its rules entry ("3 lbs.", "1/2 lb."), or its own for homebrew gear.
   const entryIds = items.rows.map((i) => i.entry_id).filter(Boolean);
@@ -100,6 +102,8 @@ export async function loadCharacter(db, id) {
     alignment: ch.alignment,
     abilityDamage: ch.ability_damage || {}, abilityDrain: ch.ability_drain || {}, negativeLevels: ch.negative_levels || 0, nonlethal: ch.nonlethal || 0,
     dailyUsed: ch.daily_used || {},
+    // A familiar's gift to its master, like a cat's +3 on Stealth.
+    companionGifts: companions.rows.map(familiarGift),
   };
   const sheet = computeCharacter(input);
   // Magic items that work so many times a day get boxes too, read from their rules text (or a homebrew item's own).
@@ -151,6 +155,8 @@ export async function loadCharacter(db, id) {
     skills: input.skills,
     abilities: input.abilities,
     activeConditions: conds.rows,
+    // Animal companions, familiars and eidolons, which have their own sheets.
+    companions: companions.rows,
     mythicNames,
     sheet,
   };

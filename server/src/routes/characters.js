@@ -7,6 +7,7 @@ import { buildProblems, validateBuild, saveBuildParts } from '../lib/characterBu
 import { touchEncounter } from './encounters.js';
 import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement.js';
 import { addMagicRoutes } from './characterMagic.js';
+import { addCompanionRoutes } from './companions.js';
 
 /** A campaign's leveling settings, in the shape levelUpStatus wants. */
 const levelingOf = (row) => row && ({
@@ -113,6 +114,8 @@ async function loadForUser(req, { write = false } = {}) {
 
 // Spells, potions and gear, magic effects and resting (see characterMagic.js).
 addMagicRoutes(characters, loadForUser);
+// Animal companions, familiars and eidolons (see companions.js).
+addCompanionRoutes(characters, loadForUser);
 
 // GET /api/characters/:id -> the full sheet
 characters.get('/:id', wrap(async (req, res) => {

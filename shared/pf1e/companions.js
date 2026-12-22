@@ -293,7 +293,7 @@ export function companionSheet(comp, master = {}) {
   const hpMax = kind === 'familiar'
     ? Math.max(1, Math.floor((master.hpMax || 2) / 2))
     : Math.max(hd, Math.floor(hd * (die + 1) / 2) + m.con * hd + toughness);
-  const hp = { max: hpMax, current: comp.hpCurrent ?? hpMax };
+  const hp = { max: hpMax, current: Math.min(hpMax, comp.hpCurrent ?? hpMax) };
 
   const sizeMod = SIZE_MOD[size] ?? 0;
   // Bigger creatures get more on combat maneuvers, smaller ones less.
@@ -376,7 +376,9 @@ export function companionSheet(comp, master = {}) {
     level: lv, from, type: kind === 'animal' ? 'animal' : kind === 'familiar' ? 'magical beast' : 'outsider',
     size, speed, senses: [...new Set(senses)], abilities, mods: m, hd, hp, ac, bab, cmb, cmd, initiative, saves: savesOut,
     attacks: attackList, skills, skillRanks: { available: kind === 'familiar' ? null : ranksAvailable, spent },
-    feats: [...familiarFeats, ...feats], featSlots: kind === 'familiar' ? null : featCount, special, notes,
+    feats: [...familiarFeats, ...feats], featSlots: kind === 'familiar' ? null : featCount, special,
+    // Its special attacks and qualities, evolutions' notes and the like, as lines of text
+    abilityNotes: [...new Set(notes)],
     increases: { at: increasesAt, picked: increases }, tricks, evolutions: kind === 'eidolon' ? (comp.evolutions || []) : null,
     pool: extra.pool || null, resist: extra.resist, warnings,
   };
@@ -392,5 +394,34 @@ export function familiarGift(comp) {
     bonuses: f.master.stat ? [{ stat: f.master.stat, type: 'untyped', value: f.master.value }] : [],
     // The Alertness feat only counts while the familiar is within arm's reach.
     notes: [f.master.note, 'Alertness (+2 Perception and Sense Motive, +4 with 10 ranks) while the familiar is within arm’s reach'].filter(Boolean),
+  };
+}
+
+/** A companion's picks from a request, checked: { build } or { problem }. */
+export function cleanCompanionBuild(raw = {}) {
+  const b = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+  const text = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  const skills = {};
+  for (const [n, r] of Object.entries(b.skills && typeof b.skills === 'object' ? b.skills : {})) {
+    if (!SKILLS.includes(n)) return { problem: `${n} isn’t a skill.` };
+    if (!Number.isInteger(r) || r < 0 || r > 20) return { problem: 'Skill ranks must be whole numbers from 0 to 20.' };
+    if (r) skills[n] = r;
+  }
+  const evolutions = [];
+  for (const e of list(b.evolutions, 40)) {
+    if (!EVOLUTION_BY_KEY[e?.key]) return { problem: 'That isn’t an evolution the app knows.' };
+    evolutions.push({ key: e.key, ...(text(e.choice, 40) && { choice: text(e.choice, 40) }) });
+  }
+  return {
+    build: {
+      increases: list(b.increases, 4).filter((a) => ABILITIES.includes(a)),
+      feats: list(b.feats, 12).map((f) => text(f, 60)).filter(Boolean),
+      skills,
+      evolutions,
+      tricks: list(b.tricks, 20).filter((t) => TRICKS.includes(t)),
+      classSkills: list(b.classSkills, 4).filter((n) => SKILLS.includes(n)),
+      subtype: text(b.subtype, 40),
+    },
   };
 }

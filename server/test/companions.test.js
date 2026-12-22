@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { companionSheet, familiarGift, masterLevelFor, parseAttacks, ANIMALS } from '../../shared/pf1e/companions.js';
+import { companionSheet, familiarGift, masterLevelFor, parseAttacks, cleanCompanionBuild, ANIMALS } from '../../shared/pf1e/companions.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 
 const druid = (levels) => [{ id: 'pf1e:crb:classes/druid', name: 'Druid', levels }];
@@ -86,4 +86,14 @@ test('natural attacks read from text, and every animal has scores and an advance
     assert.ok([4, 7, 9].includes(a.at), a.name);
     assert.ok(a.size && a.speed && a.scores.length === 6, a.name);
   }
+});
+
+test('a companion’s picks are checked before they’re saved', () => {
+  const { build } = cleanCompanionBuild({ increases: ['str', 'luck'], feats: ['  Dodge ', ''], skills: { Perception: 2, Stealth: 0 },
+    evolutions: [{ key: 'bite' }, { key: 'skilled', choice: 'Stealth' }], tricks: ['Come', 'Juggle'], classSkills: ['Fly'], subtype: 'Angel' });
+  assert.deepEqual(build, { increases: ['str'], feats: ['Dodge'], skills: { Perception: 2 }, evolutions: [{ key: 'bite' }, { key: 'skilled', choice: 'Stealth' }],
+    tricks: ['Come'], classSkills: ['Fly'], subtype: 'Angel' });
+  assert.match(cleanCompanionBuild({ skills: { Juggling: 1 } }).problem, /isn’t a skill/);
+  assert.match(cleanCompanionBuild({ skills: { Perception: 1.5 } }).problem, /whole numbers/);
+  assert.match(cleanCompanionBuild({ evolutions: [{ key: 'laser-eyes' }] }).problem, /evolution/);
 });
