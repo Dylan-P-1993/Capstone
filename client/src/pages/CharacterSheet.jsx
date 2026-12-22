@@ -331,8 +331,15 @@ export default function CharacterSheet() {
               {f.choice && ` (${f.choice})`}
             </li>
           ))}
+          {(s.grantedFeats || []).map((f) => (
+            <li key={`granted|${f.id}|${f.choice}`}>
+              <Link to={`${rulesBase}/entry/${f.id}`}>{featName(f.id)}</Link>
+              {f.choice && ` (${f.choice})`}
+              <span className="muted small"> · from {f.from}</span>
+            </li>
+          ))}
         </ul>
-        {!ch.feats.length && <p className="muted">No feats chosen.</p>}
+        {!ch.feats.length && !s.grantedFeats?.length && <p className="muted">No feats chosen.</p>}
       </section>
       <Situational notes={s.situational} />
       {ch.viewerRole !== 'gm' && ch.canEdit && <CampaignPlace character={ch} onMoved={(moved) => setData(() => ({ character: moved }))} />}
@@ -538,6 +545,9 @@ function WorkedAbilities({ list }) {
     </div>
   );
 }
+
+/** A feat's name from its id: 'pf1e:crb:feats/skill-focus' -> 'Skill Focus'. */
+const featName = (id) => id.split('/').pop().split('-').map((w) => (['of', 'the', 'and', 'in'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 
 /** An NPC's CR, the XP it's worth and the gear the Core Rulebook gives an NPC of its level. */
 function NpcRules({ classes }) {

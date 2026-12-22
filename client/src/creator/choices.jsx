@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useApi } from '../hooks/useApi.js';
 import { KNOWLEDGES, SKILLS } from '../../../shared/pf1e/character.js';
 import { GEAR_GROUPS, WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
 import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
@@ -38,6 +39,66 @@ export function KindSkillInput({ kinds = KINDED, value, onChange, label }) {
       </label>
     </div>
   );
+}
+
+const ABILITY_LABELS = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const ORDINALS = ['0', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th', '12th', '13th', '14th', '15th', '16th'];
+
+/**
+ * What an alternate racial trait asks the player to pick: skills, an energy type, an ability score, a skill with a kind
+ * (Perform (sing)), the skill or school for a feat it grants, or spells it can cast. onPick(i, value) sets one pick.
+ */
+function TraitPicks({ alt, picks, onPick, build }) {
+  const c = alt.choose;
+  const others = (i) => picks.filter((p, n) => n !== i && p);
+  const menu = (i, label, options, blank, show = (o) => o) => (
+    <select key={i} value={picks[i] || ''} onChange={(e) => onPick(i, e.target.value)} aria-label={`${alt.name} ${label} ${i + 1}`}>
+      <option value="">{blank}</option>
+      {options.filter((o) => !others(i).includes(o)).map((o) => <option key={o} value={o}>{show(o)}</option>)}
+    </select>
+  );
+  let body;
+  if (c.kind === 'skills') body = Array.from({ length: c.count || 1 }, (_, i) => menu(i, 'skill', c.from, 'Pick a skill…'));
+  else if (c.kind === 'energy') body = menu(0, 'energy type', c.from, 'Pick an energy type…');
+  else if (c.kind === 'ability') body = menu(0, 'ability score', c.from, `Pick an ability score (${c.value > 0 ? '+' : '−'}${Math.abs(c.value)})…`, (o) => ABILITY_LABELS[o]);
+  else if (c.kind === 'skillKind') {
+    body = Array.from({ length: c.count || 1 }, (_, i) => <KindSkillInput key={i} kinds={c.kinds} value={picks[i]} onChange={(v) => onPick(i, v)} label={`${alt.name} skill ${i + 1}`} />);
+  } else if (c.kind === 'feat') {
+    const options = c.choice === 'skill' ? skillOptions(build) : c.from || SPELL_SCHOOLS;
+    body = Array.from({ length: c.count || 1 }, (_, i) => (
+      <span key={i} className="inline-label">
+        {c.levels && <span className="muted small">At {ORDINALS[c.levels[i]]} level </span>}
+        {menu(i, c.choice === 'skill' ? 'Skill Focus skill' : 'school', options, c.choice === 'skill' ? 'Skill Focus in…' : 'Spell Focus in…')}
+      </span>
+    ));
+  } else if (c.kind === 'spells') {
+    let at = 0;
+    body = c.slots.map((s) => {
+      const first = at;
+      at += s.count;
+      return <SpellPicks key={s.level} slot={s} first={first} picks={picks} onPick={onPick} name={alt.name} />;
+    });
+  }
+  return <div className="edit-row trait-picks">{body}</div>;
+}
+
+/** Picks from one class's spells of one level, like three 0-level druid spells. */
+function SpellPicks({ slot, first, picks, onPick, name }) {
+  const q = new URLSearchParams({ kind: 'spell', limit: 100 });
+  q.append('tag', `list:${slot.list}`);
+  q.append('tag', `level:${slot.level}`);
+  const { data } = useApi(`/rules/search?${q}`);
+  const names = (data?.results || []).map((r) => r.name).sort();
+  const others = (i) => picks.filter((p, n) => n !== i && p);
+  return Array.from({ length: slot.count }, (_, k) => {
+    const i = first + k;
+    return (
+      <select key={i} value={picks[i] || ''} onChange={(e) => onPick(i, e.target.value)} aria-label={`${name} ${slot.level ? ORDINALS[slot.level] : '0'}-level spell ${k + 1}`}>
+        <option value="">{slot.level ? `${ORDINALS[slot.level]}-level ${slot.list} spell…` : `0-level ${slot.list} spell…`}</option>
+        {names.filter((n) => !others(i).includes(n)).map((n) => <option key={n}>{n}</option>)}
+      </select>
+    );
+  });
 }
 
 /** Race picks: the gnome's Obsessive skill, the samsaran's two skills, or the half-elf's bonus Skill Focus. */
@@ -227,7 +288,8 @@ export function RaceOptions({ race, build, update }) {
   const setPick = (alt, i, value) => {
     const list = [...(picks[alt.slug] || [])];
     list[i] = value;
-    set({ altTraitPicks: { ...picks, [alt.slug]: list.filter(Boolean) } });
+    // Each pick keeps its place, so Fey Magic's 1st-level spell stays the 1st-level one.
+    set({ altTraitPicks: { ...picks, [alt.slug]: Array.from(list, (x) => x || '') } });
   };
 
   return (
@@ -272,17 +334,7 @@ export function RaceOptions({ race, build, update }) {
                     {clash && <small className="muted"> · clashes with {clash}</small>}
                   </label>
                   <p className="small">{a.summary}</p>
-                  {on && a.choose && (
-                    <p className="edit-row trait-picks">
-                      {Array.from({ length: a.choose.count || 1 }, (_, i) => (
-                        <select key={i} value={picks[a.slug]?.[i] || ''} onChange={(e) => setPick(a, i, e.target.value)}
-                          aria-label={`${a.name} ${a.choose.kind === 'skills' ? 'skill' : 'energy type'} ${i + 1}`}>
-                          <option value="">{a.choose.kind === 'skills' ? 'Pick a skill…' : 'Pick an energy type…'}</option>
-                          {a.choose.from.filter((o) => o === picks[a.slug]?.[i] || !(picks[a.slug] || []).includes(o)).map((o) => <option key={o} value={o}>{o}</option>)}
-                        </select>
-                      ))}
-                    </p>
-                  )}
+                  {on && a.choose && <TraitPicks alt={a} picks={picks[a.slug] || []} onPick={(i, v) => setPick(a, i, v)} build={build} />}
                 </li>
               );
             })}
