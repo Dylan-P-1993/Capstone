@@ -1,6 +1,12 @@
 // Animal companions, familiars and eidolons: their stats worked out from their master's level, as the books' tables say.
 import { ANIMAL_LIST } from './animalCompanions.js';
 import { SKILLS } from './skillNames.js';
+import { FEATS } from './feats.js';
+import { sumConditions, describeConditions, CONDITION_NAMES } from './conditions.js';
+import { eidolonTable, EIDOLON_FORMS, FORM_BY_KEY, EVOLUTION_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules, subtypeGrants, withinOneStep } from './eidolons.js';
+
+// The eidolon rules the companion pages use too.
+export { EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_FORMS, FORM_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules } from './eidolons.js';
 
 const mod = (score) => (score == null ? 0 : Math.floor((score - 10) / 2));
 const plus = (n) => (n >= 0 ? `+${n}` : `${n}`);
@@ -27,19 +33,6 @@ const ANIMAL_TABLE = [
   [16, 12, 10, 5, 16, 8, 12, 6, 7, 'ability score increase'],
 ];
 
-// Table: Eidolon Base Statistics (Advanced Player's Guide), one row per summoner level.
-// [HD, BAB, good saves, bad save, skill ranks, feats, armor bonus, Str/Dex bonus, evolution pool, max attacks, special]
-const EIDOLON_TABLE = [
-  [1, 1, 2, 0, 4, 1, 0, 0, 3, 3, 'darkvision, link, share spells'], [2, 2, 3, 0, 8, 1, 2, 1, 4, 3, 'evasion'],
-  [3, 3, 3, 1, 12, 2, 2, 1, 5, 3], [3, 3, 3, 1, 12, 2, 2, 1, 7, 4], [4, 4, 4, 1, 16, 2, 4, 2, 8, 4, 'ability score increase'],
-  [5, 5, 4, 1, 20, 3, 4, 2, 9, 4, 'devotion'], [6, 6, 5, 2, 24, 3, 6, 3, 10, 4], [6, 6, 5, 2, 24, 3, 6, 3, 11, 4],
-  [7, 7, 5, 2, 28, 4, 6, 3, 13, 5, 'multiattack'], [8, 8, 6, 2, 32, 4, 8, 4, 14, 5, 'ability score increase'],
-  [9, 9, 6, 3, 36, 5, 8, 4, 15, 5], [9, 9, 6, 3, 36, 5, 10, 5, 16, 5], [10, 10, 7, 3, 40, 5, 10, 5, 17, 5],
-  [11, 11, 7, 3, 44, 6, 10, 5, 19, 6, 'improved evasion'], [12, 12, 8, 4, 48, 6, 12, 6, 20, 6, 'ability score increase'],
-  [12, 12, 8, 4, 48, 6, 12, 6, 21, 6], [13, 13, 8, 4, 52, 7, 14, 7, 22, 6], [14, 14, 9, 4, 56, 7, 14, 7, 23, 6],
-  [15, 15, 9, 5, 60, 8, 14, 7, 25, 7], [15, 15, 9, 5, 60, 8, 16, 8, 26, 7],
-];
-
 // Table: Familiar (Core Rulebook), by pairs of master levels: [natural armor adjustment, Int, new special].
 const FAMILIAR_TABLE = [
   [1, 6, 'alertness, improved evasion, share spells, empathic link'], [2, 7, 'deliver touch spells'], [3, 8, 'speak with master'],
@@ -62,67 +55,35 @@ export const FAMILIARS = [
   { key: 'weasel', name: 'Weasel', size: 'Tiny', speed: '20 ft., climb 20 ft.', natural: 1, attacks: 'bite (1d3 plus attach)', scores: [3, 15, 10, 2, 12, 5], saves: [2, 4, 1], feats: ['Weapon Finesse'], skills: { Acrobatics: 10, Climb: 10, 'Escape Artist': 3, Stealth: 14 }, senses: 'low-light vision, scent', master: { stat: 'reflex', value: 2, text: '+2 on Reflex saves' } },
 ];
 
-// Eidolon base forms (Advanced Player's Guide and Ultimate Magic). saves: which are good. free: free evolutions, already counted below.
-export const EIDOLON_FORMS = [
-  { key: 'biped', name: 'Biped', speed: '30 ft.', natural: 2, good: ['fortitude', 'will'], attacks: '2 claws (1d4)', scores: [16, 12, 13, 7, 10, 11], free: 'claws, limbs (arms), limbs (legs)', limbs: ['arms', 'legs'] },
-  { key: 'quadruped', name: 'Quadruped', speed: '40 ft.', natural: 2, good: ['fortitude', 'reflex'], attacks: 'bite (1d6)', scores: [14, 14, 13, 7, 10, 11], free: 'bite, limbs (legs) (2)', limbs: ['legs'] },
-  { key: 'serpentine', name: 'Serpentine', speed: '20 ft., climb 20 ft.', natural: 2, good: ['reflex', 'will'], attacks: 'bite (1d6), tail slap (1d6)', scores: [12, 16, 13, 7, 10, 11], free: 'bite, climb, reach (bite), tail, tail slap', limbs: ['tail'] },
-  { key: 'aquatic', name: 'Aquatic', speed: '20 ft., swim 40 ft.', natural: 4, good: ['fortitude', 'reflex'], attacks: 'bite (1d6)', scores: [16, 12, 13, 7, 10, 11], free: 'bite, improved natural armor, gills, swim (2)', limbs: [] },
-  { key: 'tauric', name: 'Tauric', speed: '40 ft.', natural: 2, good: ['fortitude', 'will'], attacks: '2 claws (1d4)', scores: [14, 14, 13, 7, 10, 11], free: 'claws, limbs (arms), limbs (legs) (2)', limbs: ['arms', 'legs'], small: true },
-];
-
-// Evolutions from the Advanced Player's Guide: [key, name, cost, what it does]. choose: what the player picks with it.
-// attack: a natural attack it gives (Medium damage). size, natural, ability, skill and speed change the numbers; the rest are notes.
-export const EVOLUTIONS = [
-  ['bite', 'Bite', 1, { attack: 'bite (1d6)' }], ['claws', 'Claws', 1, { attack: '2 claws (1d4)', needs: 'limbs' }],
-  ['climb', 'Climb', 1, { speed: 'climb' }], ['gills', 'Gills', 1, { note: 'breathes underwater' }],
-  ['improved-damage', 'Improved damage', 1, { choose: 'attack', stepUp: true }], ['improved-natural-armor', 'Improved natural armor', 1, { natural: 2, repeat: true }],
-  ['magic-attacks', 'Magic attacks', 1, { note: 'natural attacks count as magic (and as its alignment at 10th level)' }],
-  ['mount', 'Mount', 1, { note: 'can serve as a mount' }], ['pincers', 'Pincers', 1, { attack: '2 pincers (1d6)' }],
-  ['pounce', 'Pounce', 1, { note: 'full attack after a charge' }], ['pull', 'Pull', 1, { note: 'pull a foe 5 ft. on a hit with one attack' }],
-  ['push', 'Push', 1, { note: 'push a foe 5 ft. on a hit with one attack' }], ['reach', 'Reach', 1, { choose: 'attack', note: 'reach +5 ft. with one attack' }],
-  ['resistance', 'Resistance', 1, { choose: 'energy', resist: true, repeat: true }], ['scent', 'Scent', 1, { sense: 'scent' }],
-  ['skilled', 'Skilled', 1, { choose: 'skill', skill: 8, repeat: true }], ['slam', 'Slam', 1, { attack: 'slam (1d8)', needs: 'arms' }],
-  ['sting', 'Sting', 1, { attack: 'sting (1d4)', needs: 'tail' }], ['swim', 'Swim', 1, { speed: 'swim' }],
-  ['tail', 'Tail', 1, { note: '+2 racial bonus on Acrobatics checks to balance', limb: 'tail' }], ['tail-slap', 'Tail slap', 1, { attack: 'tail slap (1d6)', needs: 'tail' }],
-  ['tentacle', 'Tentacle', 1, { attack: 'tentacle (1d4)' }], ['wing-buffet', 'Wing buffet', 1, { attack: '2 wings (1d4)', needs: 'flight' }],
-  ['ability-increase', 'Ability increase', 2, { choose: 'ability', ability: 2, repeat: true }], ['constrict', 'Constrict', 2, { note: 'constrict with a grab attack' }],
-  ['energy-attacks', 'Energy attacks', 2, { choose: 'energy', note: 'natural attacks deal +1d6 energy damage' }], ['flight', 'Flight', 2, { speed: 'fly', limb: 'flight' }],
-  ['gore', 'Gore', 2, { attack: 'gore (1d6)' }], ['grab', 'Grab', 2, { note: 'grab with one attack' }], ['immunity', 'Immunity', 2, { choose: 'energy', note: 'immune to one energy type' }],
-  ['limbs', 'Limbs', 2, { choose: 'limbs', limb: true, repeat: true }], ['poison', 'Poison', 2, { note: 'poison on one bite or sting' }],
-  ['rake', 'Rake', 2, { attack: '2 rakes (1d4)', needs: 'legs' }], ['rend', 'Rend', 2, { note: 'rend when both claws hit' }],
-  ['trample', 'Trample', 2, { note: 'trample' }], ['tremorsense', 'Tremorsense', 2, { sense: 'tremorsense 30 ft.' }],
-  ['trip', 'Trip', 2, { note: 'free trip attempt on a bite hit' }], ['weapon-training', 'Weapon training', 2, { note: 'proficient with simple weapons (martial for 2 more points)' }],
-  ['blindsense', 'Blindsense', 3, { sense: 'blindsense 30 ft.' }], ['burrow', 'Burrow', 3, { speed: 'burrow' }],
-  ['damage-reduction', 'Damage reduction', 3, { note: 'DR 5 (opposite alignment)' }], ['frightful-presence', 'Frightful presence', 3, { note: 'frightful presence' }],
-  ['swallow-whole', 'Swallow whole', 3, { note: 'swallow whole' }], ['web', 'Web', 3, { note: 'spins webs' }],
-  ['blindsight', 'Blindsight', 4, { sense: 'blindsight 30 ft.' }], ['breath-weapon', 'Breath weapon', 4, { choose: 'energy', note: 'breath weapon (1d6 per HD, once a day)' }],
-  ['fast-healing', 'Fast healing', 4, { note: 'fast healing 1' }], ['large', 'Large', 4, { size: 'Large' }], ['spell-resistance', 'Spell resistance', 4, { note: 'spell resistance' }],
-].map(([key, name, cost, does]) => ({ key, name, cost, ...does }));
-export const EVOLUTION_BY_KEY = Object.fromEntries(EVOLUTIONS.map((e) => [e.key, e]));
-export const ENERGIES = ['acid', 'cold', 'electricity', 'fire', 'sonic'];
-
 // Tricks an animal can learn (Core Rulebook). "Attack (any creature)" counts as two.
 export const TRICKS = ['Attack', 'Attack (any creature)', 'Come', 'Defend', 'Down', 'Fetch', 'Guard', 'Heel', 'Perform', 'Seek', 'Stay', 'Track', 'Work'];
 
 export const ANIMALS = ANIMAL_LIST;
 export const ANIMAL_BY_KEY = Object.fromEntries(ANIMALS.map((a) => [a.key, a]));
 export const FAMILIAR_BY_KEY = Object.fromEntries(FAMILIARS.map((f) => [f.key, f]));
-export const FORM_BY_KEY = Object.fromEntries(EIDOLON_FORMS.map((f) => [f.key, f]));
 
-/** The choices for a kind of companion: [{ key, name, book? }]. */
-export function companionBases(kind) {
+/** The choices for a kind of companion: [{ key, name, book? }]. Unchained summoners' eidolons have three base forms. */
+export function companionBases(kind, unchained = false) {
   if (kind === 'animal') return ANIMALS.map(({ key, name, book }) => ({ key, name, book }));
   if (kind === 'familiar') return FAMILIARS.map(({ key, name }) => ({ key, name, book: 'Core Rulebook' }));
-  if (kind === 'eidolon') return EIDOLON_FORMS.map(({ key, name }) => ({ key, name }));
+  if (kind === 'eidolon') return EIDOLON_FORMS.filter((f) => !unchained || !f.apgOnly).map(({ key, name }) => ({ key, name }));
   return [];
 }
 
 const SIZES = ['Fine', 'Diminutive', 'Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan', 'Colossal'];
 const SIZE_MOD = { Fine: 8, Diminutive: 4, Tiny: 2, Small: 1, Medium: 0, Large: -1, Huge: -2, Gargantuan: -4, Colossal: -8 };
-// Bigger natural attacks: one step up the damage dice.
+// Size's bonus or penalty on Stealth and Fly checks.
+const SIZE_STEALTH = { Fine: 16, Diminutive: 12, Tiny: 8, Small: 4, Medium: 0, Large: -4, Huge: -8, Gargantuan: -12, Colossal: -16 };
+const SIZE_FLY = { Fine: 8, Diminutive: 6, Tiny: 4, Small: 2, Medium: 0, Large: -2, Huge: -4, Gargantuan: -6, Colossal: -8 };
+const MANEUVER_FLY = { clumsy: -8, poor: -4, average: 0, good: 4, perfect: 8 };
+// One step up the damage dice.
 const STEP_UP = { '1d2': '1d3', '1d3': '1d4', '1d4': '1d6', '1d6': '1d8', '1d8': '2d6', '1d10': '2d8', '1d12': '3d6', '2d4': '2d6', '2d6': '3d6', '2d8': '3d8', '3d6': '4d6', '3d8': '4d8' };
-const SECONDARY = /hoof|hooves|tentacle|wing|pincer|tail slap|rake/i;
+// An eidolon's natural attacks at Medium, Large and Huge size, from the evolutions' text.
+const EIDOLON_DICE = { bite: ['1d6', '1d8', '2d6'], claw: ['1d4', '1d6', '1d8'], pincer: ['1d6', '1d8', '2d6'], slam: ['1d8', '2d6', '2d8'],
+  sting: ['1d4', '1d6', '1d8'], 'tail slap': ['1d6', '1d8', '2d6'], tentacle: ['1d4', '1d6', '1d8'], wing: ['1d4', '1d6', '1d8'],
+  gore: ['1d6', '1d8', '2d6'], rake: ['1d4', '1d6', '1d8'] };
+const SECONDARY = /hoof|hooves|tentacle|wing|pincer|tail slap/i;
+const single = (name) => name.replace(/hooves$/, 'hoof').replace(/s$/, '');
 
 /** "bite (1d4 plus trip), 2 claws (1d3)" -> [{ count, name, dice, rider }]. "x or y" keeps only x as the attack. */
 export function parseAttacks(text) {
@@ -131,24 +92,30 @@ export function parseAttacks(text) {
     const m = /^\s*(\d+)?\s*([a-z][a-z -]*?)\*?\s*\(([^)]*)\)/i.exec(first);
     if (!m) return null;
     const dice = /\d+d\d+/.exec(m[3])?.[0] || null;
-    const rider = m[3].replace(dice || '', '').replace(/^\s*(plus\s*)?/, '').trim();
+    const rider = m[3].replace(dice || '', '').replace(/^\s*,?\s*(plus\s*)?/, '').replace(/^secondary attack$/, '').trim();
     const or = part.includes(' or ') ? part.split(/\s+or\s+/).slice(1).join(' or ').trim() : null;
-    return { count: Number(m[1]) || 1, name: m[2].trim(), dice, rider: rider || null, ...(or && { or }), secondary: SECONDARY.test(m[2]) || /\*/.test(first) };
+    return { count: Number(m[1]) || 1, name: m[2].trim(), dice, rider: rider || null, ...(or && { or }),
+      secondary: SECONDARY.test(m[2]) || /\*/.test(first) || /secondary/.test(m[3]) };
   }).filter(Boolean);
 }
 
-/** The effective level for a kind of companion from the master's class levels: { level, from: ['Druid 5'] }. */
+/**
+ * The effective level for a kind of companion from the master's class levels: { level, from: ['Druid 5'], unchained }.
+ * unchained: the eidolon comes from unchained summoner levels, so it follows Pathfinder Unchained's rules.
+ */
 export function masterLevelFor(kind, classes = [], bonus = 0) {
   const table = COMPANION_CLASSES[kind] || {};
   let level = 0;
+  let unchained = false;
   const from = [];
   for (const c of classes) {
     const slug = /:classes\/([a-z-]+)$/.exec(c.id || '')?.[1];
     if (!(slug in table)) continue;
     const add = Math.max(0, (c.levels || 0) + table[slug]);
     if (add) { level += add; from.push(`${c.name || slug} ${c.levels}${table[slug] ? ` (${table[slug]})` : ''}`); }
+    if (slug === 'summoner-unchained' && add) unchained = true;
   }
-  return { level: Math.max(0, Math.min(20, level + (Number(bonus) || 0))), from };
+  return { level: Math.max(0, Math.min(20, level + (Number(bonus) || 0))), from, unchained };
 }
 
 /** Skill name -> the ability it uses. */
@@ -159,32 +126,57 @@ const SKILL_ABILITY = Object.fromEntries(
     'Swim:str', 'Use Magic Device:cha'].map((s) => s.split(':')),
 );
 const abilityOfSkill = (name) => SKILL_ABILITY[name] || SKILL_ABILITY[name.split(' (')[0]] || 'int';
+// Skills that take the armor check penalty.
+const ARMOR_SKILLS = ['Acrobatics', 'Climb', 'Disable Device', 'Escape Artist', 'Fly', 'Ride', 'Sleight of Hand', 'Stealth', 'Swim'];
 const ANIMAL_SKILLS = ['Acrobatics', 'Climb', 'Escape Artist', 'Fly', 'Intimidate', 'Perception', 'Stealth', 'Survival', 'Swim'];
 const EIDOLON_SKILLS = ['Bluff', 'Craft', 'Knowledge (planes)', 'Perception', 'Sense Motive', 'Stealth'];
 const FAMILIAR_SKILLS = ['Acrobatics', 'Climb', 'Fly', 'Perception', 'Stealth', 'Swim'];
-// A few feats that change a companion's numbers.
-const has = (feats, name) => feats.some((f) => f.toLowerCase().startsWith(name));
+
+// Feats only creatures with natural attacks take, on top of the Core Rulebook feats in feats.js.
+const CREATURE_FEATS = {
+  multiattack: { multiattack: true },
+  'improved-natural-armor': { natural: 1 },
+  'improved-natural-attack': { choice: 'attack', stepUp: true },
+};
+const slugOf = (s) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+/** "Skill Focus (Perception)" -> { name, slug: 'skill-focus', choice: 'Perception', info }. */
+function readFeat(name) {
+  const m = /^(.*?)\s*(?:\(([^)]*)\))?$/.exec(name.trim());
+  const slug = slugOf(m[1]);
+  return { name: name.trim(), slug, choice: m[2] || null, info: CREATURE_FEATS[slug] || FEATS[slug] || null };
+}
+
+const STATUS = (hp, con, kind) => {
+  if (hp.current <= -con) return kind === 'eidolon' ? 'sent back to its home plane' : 'dead';
+  if (hp.current < 0) return 'dying';
+  if (hp.current === 0) return 'disabled';
+  return null;
+};
 
 /**
  * A companion's sheet.
  * @param {object} comp   { kind, name, base, levelBonus, increases: ['str'], feats: ['Power Attack'], skills: { Perception: 2 },
- *                          evolutions: [{ key, choice }], tricks: ['Attack'], classSkills: ['Fly'], subtype, hpCurrent }
- * @param {object} master { name, classes: [{ id, name, levels }], bab, hpMax, baseSaves: { fortitude, reflex, will }, skills: { name: ranks } }
+ *                          evolutions: [{ key, choice }], tricks: ['Attack'], classSkills: ['Fly'], subtype, subtypePicks,
+ *                          conditions: ['shaken'], armor: { name, bonus, maxDex, check }, hpCurrent }
+ * @param {object} master { name, alignment, classes: [{ id, name, levels }], bab, hpMax, baseSaves, skills: { name: ranks } }
  */
 export function companionSheet(comp, master = {}) {
   const kind = comp.kind;
   const warnings = [];
   const notes = [];
-  const { level, from } = masterLevelFor(kind, master.classes, comp.levelBonus);
+  const { level, from, unchained } = masterLevelFor(kind, master.classes, comp.levelBonus);
   if (!level) warnings.push(`${master.name || 'The master'} has no levels in a class that gives ${kind === 'eidolon' ? 'an eidolon' : `a ${COMPANION_KINDS[kind]?.toLowerCase() || 'companion'}`}, so it’s worked out at level 1.`);
   const lv = Math.max(1, level);
-  const feats = (comp.feats || []).filter((f) => typeof f === 'string' && f.trim()).map((f) => f.trim());
+  const ownFeats = (comp.feats || []).filter((f) => typeof f === 'string' && f.trim()).map((f) => f.trim());
   // A familiar keeps its own feats too, like Weapon Finesse.
-  const allFeats = [...(kind === 'familiar' ? FAMILIAR_BY_KEY[comp.base]?.feats || FAMILIARS[0].feats : []), ...feats];
+  const familiarFeats = kind === 'familiar' ? (FAMILIAR_BY_KEY[comp.base] || FAMILIARS[0]).feats : [];
+  const feats = [...familiarFeats, ...ownFeats].map(readFeat);
+  const featHas = (key) => feats.filter((f) => f.info?.[key]);
+  const cond = sumConditions(comp.conditions || []);
 
   let base; let size; let speed; let natural; let attacks; let scores; let hd; let bab; let saves; let special = [];
   let senses = []; let skillRanks = 0; let featCount = 0; let classSkills = []; let increasesAt = []; let tableRow;
-  const extra = { skills: {}, resist: [] };
+  const extra = { skills: {}, resist: {}, immune: [], dr: [], sr: null, pool: null, riders: [], reach: null, subtype: null, maneuver: null };
 
   if (kind === 'animal') {
     base = ANIMAL_BY_KEY[comp.base] || ANIMALS[0];
@@ -193,7 +185,7 @@ export function companionSheet(comp, master = {}) {
     const adv = lv >= base.at ? base.adv : {};
     size = adv.size || base.size;
     speed = base.speed;
-    attacks = adv.attacks || base.attacks;
+    attacks = parseAttacks(adv.attacks || base.attacks);
     natural = base.natural + (adv.natural || 0) + row[6];
     scores = base.scores.map((n, i) => (n == null ? null : n + (adv.scores?.[ABILITIES[i]] || 0) + (i < 2 ? row[7] : 0)));
     hd = row[0]; bab = row[1];
@@ -202,13 +194,15 @@ export function companionSheet(comp, master = {}) {
     special = ANIMAL_TABLE.slice(0, lv).flatMap((r) => (r[9] ? r[9].split(', ') : []));
     increasesAt = [4, 9, 14, 20].filter((n) => lv >= n);
     classSkills = ANIMAL_SKILLS;
-    senses = (base.sq || '').split(', ').filter((s) => /vision|scent|sense|sight/i.test(s));
-    for (const s of [base.sa, base.sq, adv.sa, adv.sq].filter(Boolean)) notes.push(s);
-    if (lv >= base.at && base.at) notes.push(`${base.at}th-level advancement`);
+    senses = [base.sq, adv.sq].filter(Boolean).join(', ').split(', ').filter((s) => /vision|scent|sense|sight/i.test(s));
+    for (const s of [base.sa, adv.sa].filter(Boolean)) notes.push(`Special attacks: ${s}`);
+    const qualities = [base.sq, adv.sq].filter(Boolean).join(', ').split(', ').filter((s) => s && !/vision|scent|sense|sight/i.test(s));
+    if (qualities.length) notes.push(`Special qualities: ${qualities.join(', ')}`);
+    if (base.at) notes.push(lv >= base.at ? `${base.at}th-level advancement reached` : `Grows at ${base.at}th level`);
   } else if (kind === 'familiar') {
     base = FAMILIAR_BY_KEY[comp.base] || FAMILIARS[0];
     const row = FAMILIAR_TABLE[Math.min(9, Math.floor((lv - 1) / 2))];
-    size = base.size; speed = base.speed; attacks = base.attacks;
+    size = base.size; speed = base.speed; attacks = parseAttacks(base.attacks);
     natural = base.natural + row[0];
     scores = base.scores.map((n, i) => (i === 3 ? Math.max(n, row[1]) : n));
     hd = lv; bab = master.bab || 0;
@@ -216,124 +210,106 @@ export function companionSheet(comp, master = {}) {
     const own = { fortitude: base.saves[0] - mod(base.scores[2]), reflex: base.saves[1] - mod(base.scores[1]), will: base.saves[2] - mod(base.scores[4]) };
     saves = Object.fromEntries(['fortitude', 'reflex', 'will'].map((s) => [s, Math.max(own[s], master.baseSaves?.[s] || 0)]));
     special = FAMILIAR_TABLE.slice(0, Math.floor((lv - 1) / 2) + 1).flatMap((r) => (r[2] ? r[2].split(', ') : []));
-    if (lv >= 11) special = special.map((s) => (s === 'spell resistance' ? `spell resistance ${lv + 5}` : s));
+    // A familiar's spell resistance is its master's level + 5.
+    if (lv >= 11) extra.sr = lv + 5;
     classSkills = FAMILIAR_SKILLS;
     senses = base.senses.split(', ');
     if (base.special) notes.push(base.special);
     notes.push(`Master gains: ${base.master.text || base.master.note}`);
   } else {
-    base = FORM_BY_KEY[comp.base] || EIDOLON_FORMS[0];
-    const row = EIDOLON_TABLE[lv - 1];
-    tableRow = row;
-    size = base.small ? 'Small' : 'Medium'; speed = base.speed; attacks = base.attacks;
-    natural = base.natural + row[6];
-    scores = base.scores.map((n, i) => n + (i < 2 ? row[7] : 0));
-    hd = row[0]; bab = row[1];
-    saves = Object.fromEntries(['fortitude', 'reflex', 'will'].map((s) => [s, base.good.includes(s) ? row[2] : row[3]]));
-    skillRanks = row[4]; featCount = row[5];
-    special = EIDOLON_TABLE.slice(0, lv).flatMap((r) => (r[10] ? r[10].split(', ') : []));
+    const e = eidolonParts(comp, lv, unchained, master, warnings, notes);
+    ({ base, size, speed, natural, attacks, scores } = e);
+    tableRow = e.row;
+    hd = e.row[0]; bab = e.row[1];
+    saves = Object.fromEntries(['fortitude', 'reflex', 'will'].map((s) => [s, base.good.includes(s) ? e.row[2] : e.row[3]]));
+    skillRanks = e.row[4]; featCount = e.row[5];
+    special = eidolonTable(unchained).slice(0, lv).flatMap((r) => (r[10] ? r[10].split(', ') : []));
     increasesAt = [5, 10, 15].filter((n) => lv >= n);
     classSkills = [...EIDOLON_SKILLS, ...(comp.classSkills || []).slice(0, 4)];
-    senses = ['darkvision 60 ft.'];
-    notes.push(`Free evolutions: ${base.free}`);
-    if (comp.subtype) notes.push(`Subtype: ${comp.subtype}`);
-
-    // Evolutions bought from the pool.
-    const picked = (comp.evolutions || []).filter((e) => EVOLUTION_BY_KEY[e?.key]);
-    const spent = picked.reduce((s, e) => s + EVOLUTION_BY_KEY[e.key].cost, 0);
-    const pool = row[8];
-    if (spent > pool) warnings.push(`${spent} evolution points spent, but the pool has ${pool}.`);
-    extra.pool = { size: pool, spent };
-    const limbs = new Set([...base.limbs, ...picked.filter((e) => e.key === 'limbs').map((e) => e.choice), ...picked.filter((e) => EVOLUTION_BY_KEY[e.key].limb === 'tail').map(() => 'tail'), ...picked.filter((e) => e.key === 'flight').map(() => 'flight')]);
-    if (base.key === 'serpentine' || base.key === 'aquatic') limbs.add('tail');
-    let list = parseAttacks(attacks);
-    const baseSpeed = parseInt(speed, 10) || 30;
-    for (const e of picked) {
-      const ev = EVOLUTION_BY_KEY[e.key];
-      if (ev.needs && !limbs.has(ev.needs) && !(ev.needs === 'limbs' && (limbs.has('arms') || limbs.has('legs')))) warnings.push(`${ev.name} needs ${ev.needs === 'flight' ? 'the flight evolution' : `${ev.needs === 'limbs' ? 'limbs' : ev.needs}`}.`);
-      if (ev.attack) {
-        const [att] = parseAttacks(ev.attack);
-        const had = list.find((a) => a.name.replace(/s$/, '') === att.name.replace(/s$/, ''));
-        // A second bite makes the first one hit harder; other repeats add another pair.
-        if (had && att.name === 'bite') { had.strong = true; } else list.push(att);
-      }
-      if (ev.natural) natural += ev.natural;
-      if (ev.ability && ABILITIES.includes(e.choice)) scores[ABILITIES.indexOf(e.choice)] += ev.ability;
-      if (ev.ability && !ABILITIES.includes(e.choice)) warnings.push('Ability increase: pick the ability it raises.');
-      if (ev.skill) { if (SKILLS.includes(e.choice)) extra.skills[e.choice] = (extra.skills[e.choice] || 0) + ev.skill; else warnings.push('Skilled: pick the skill it improves.'); }
-      if (ev.speed === 'climb' || ev.speed === 'swim') speed += `, ${ev.speed} ${baseSpeed} ft.`;
-      if (ev.speed === 'fly') speed += `, fly ${baseSpeed} ft. (average)`;
-      if (ev.speed === 'burrow') speed += `, burrow ${Math.floor(baseSpeed / 2 / 5) * 5} ft.`;
-      if (ev.sense) senses.push(ev.sense);
-      if (ev.resist) extra.resist.push(`${e.choice || 'energy'} ${lv >= 10 ? 10 : 5}`);
-      if (ev.stepUp) { const a = list.find((x) => x.name === e.choice); if (a?.dice) a.dice = STEP_UP[a.dice] || a.dice; else warnings.push('Improved damage: pick one of its attacks.'); }
-      if (ev.size === 'Large') {
-        if (lv < 8) warnings.push('Large needs a summoner of 8th level or higher.');
-        size = 'Large'; scores[0] += 8; scores[2] += 4; scores[1] -= 2; natural += 2;
-      }
-      if (ev.note) notes.push(`${ev.name}${e.choice ? ` (${e.choice})` : ''}: ${ev.note}`);
-      if (e.key === 'limbs') notes.push(`Limbs (${e.choice || 'pick arms or legs'})`);
-    }
-    if (size === 'Large') for (const a of list) a.dice = STEP_UP[a.dice] || a.dice;
-    const count = list.reduce((s, a) => s + a.count, 0);
-    if (count > row[9]) warnings.push(`${count} natural attacks, but an eidolon of this level can have ${row[9]}.`);
-    attacks = list;
+    senses = ['darkvision 60 ft.', ...e.senses];
+    Object.assign(extra, { skills: e.skills, resist: e.resist, immune: e.immune, dr: e.dr, sr: e.sr, pool: e.pool, riders: e.riders, reach: e.reach, subtype: e.subtype, maneuver: e.maneuver });
   }
 
+  // Improved evasion takes the place of evasion.
+  if (special.includes('improved evasion')) special = special.filter((x) => x !== 'evasion');
   // Ability score increases (+1 each) at the table's levels.
   const increases = (comp.increases || []).filter((a) => ABILITIES.includes(a)).slice(0, increasesAt.length);
   for (const a of increases) if (scores[ABILITIES.indexOf(a)] != null) scores[ABILITIES.indexOf(a)] += 1;
   if (increases.length < increasesAt.length) warnings.push(`Pick ${increasesAt.length - increases.length} more ability score increase${increasesAt.length - increases.length === 1 ? '' : 's'} (+1 each).`);
+  // Conditions: fatigue and the like lower Strength and Dexterity; helpless drops Dex to 0.
+  scores = scores.map((n, i) => (n == null ? null : cond.zeroScores.includes(ABILITIES[i]) ? 0 : Math.max(0, n + (cond[ABILITIES[i]] || 0))));
   const m = Object.fromEntries(ABILITIES.map((a, i) => [a, mod(scores[i])]));
   const abilities = Object.fromEntries(ABILITIES.map((a, i) => [a, scores[i]]));
 
+  // Armor or barding it wears.
+  const armor = comp.armor?.name ? comp.armor : null;
+  const maxDex = armor && Number.isInteger(armor.maxDex) ? armor.maxDex : Infinity;
+  const armorCheck = armor ? Math.min(0, armor.check || 0) : 0;
+
   // Hit points: the average of each Hit Die (d8, or d10 for an eidolon) plus Con. A familiar has half its master's.
   const die = kind === 'eidolon' ? 10 : 8;
-  const toughness = has(allFeats, 'toughness') ? Math.max(3, hd) : 0;
+  const toughness = featHas('toughness').length ? Math.max(3, hd) : 0;
   const hpMax = kind === 'familiar'
     ? Math.max(1, Math.floor((master.hpMax || 2) / 2))
     : Math.max(hd, Math.floor(hd * (die + 1) / 2) + m.con * hd + toughness);
   const hp = { max: hpMax, current: Math.min(hpMax, comp.hpCurrent ?? hpMax) };
+  hp.status = STATUS(hp, abilities.con ?? 10, kind);
 
   const sizeMod = SIZE_MOD[size] ?? 0;
   // Bigger creatures get more on combat maneuvers, smaller ones less.
   const special2 = SIZES.indexOf(size) - SIZES.indexOf('Medium');
-  const dodge = has(allFeats, 'dodge') ? 1 : 0;
-  natural += allFeats.filter((f) => /^improved natural armor/i.test(f)).length;
-  const ac = { total: 10 + m.dex + natural + sizeMod + dodge, touch: 10 + m.dex + sizeMod + dodge, flatFooted: 10 + natural + sizeMod };
-  const featSave = (name) => (has(allFeats, name) ? 2 : 0);
-  const savesOut = {
-    fortitude: saves.fortitude + m.con + featSave('great fortitude'),
-    reflex: saves.reflex + m.dex + featSave('lightning reflexes'),
-    will: saves.will + m.wis + featSave('iron will'),
+  natural += feats.filter((f) => f.info?.natural).length;
+  const loseDex = cond.loseDexToAc;
+  const dex = Math.min(m.dex, maxDex);
+  const dexAc = loseDex ? Math.min(0, dex) : dex;
+  const dodge = loseDex ? 0 : featHas('dodge').reduce((s, f) => s + f.info.dodge, 0);
+  const armorBonus = armor ? Math.max(0, Number(armor.bonus) || 0) : 0;
+  const ac = {
+    total: 10 + armorBonus + dexAc + natural + sizeMod + dodge + cond.ac,
+    touch: 10 + dexAc + sizeMod + dodge + cond.ac,
+    flatFooted: 10 + armorBonus + Math.min(0, dex) + natural + sizeMod + cond.ac,
   };
-  if (special.includes('devotion')) notes.push('Devotion: +4 morale bonus on Will saves against enchantment spells and effects');
-  if (special.includes('evasion') || special.includes('improved evasion')) notes.push(special.includes('improved evasion') ? 'Improved evasion' : 'Evasion');
-  // Tiny and smaller creatures use Dexterity for combat maneuvers.
-  const cmb = bab + (SIZES.indexOf(size) <= SIZES.indexOf('Tiny') ? m.dex : m.str) + special2;
-  const cmd = 10 + bab + m.str + m.dex + special2 + dodge;
-  const initiative = m.dex + (has(allFeats, 'improved initiative') ? 4 : 0);
+  const featSave = (s) => featHas('saves').reduce((t, f) => t + (f.info.saves[s] || 0), 0);
+  const savesOut = {
+    fortitude: saves.fortitude + m.con + featSave('fortitude') + cond.saves,
+    reflex: saves.reflex + m.dex + featSave('reflex') + cond.saves,
+    will: saves.will + m.wis + featSave('will') + cond.saves,
+  };
+  // Tiny and smaller creatures use Dexterity for combat maneuvers, and so does anyone with Agile Maneuvers.
+  const cmbAbility = SIZES.indexOf(size) <= SIZES.indexOf('Tiny') || (featHas('agileManeuvers').length && m.dex > m.str) ? m.dex : m.str;
+  const cmb = bab + cmbAbility + special2 + cond.attack;
+  const cmd = 10 + bab + m.str + dexAc + special2 + dodge + cond.ac;
+  const initiative = m.dex + featHas('initiative').reduce((s, f) => s + f.info.initiative, 0) + cond.initiative;
 
   // Natural attacks: primary at full bonus, secondary at −5 (−2 with Multiattack) and half Strength.
-  const list = Array.isArray(attacks) ? attacks : parseAttacks(attacks);
-  const total = list.reduce((s, a) => s + a.count, 0);
-  const multi = has(allFeats, 'multiattack') || (special.includes('multiattack') && total >= 3);
-  if (special.includes('multiattack') && total < 3) notes.push('Multiattack: with fewer than 3 natural attacks, it can make a second attack with one at −5');
-  const finesse = has(allFeats, 'weapon finesse');
+  const list = attacks;
+  for (const f of featHas('stepUp')) {
+    const a = list.find((x) => single(x.name) === single((f.choice || '').toLowerCase()));
+    if (a?.dice) a.dice = STEP_UP[a.dice] || a.dice;
+    else warnings.push(`${f.name}: name one of its attacks, like Improved Natural Attack (bite).`);
+  }
+  const total = list.reduce((s, a) => s + (a.rake ? 0 : a.count), 0);
+  const multi = featHas('multiattack').length > 0 || (special.includes('multiattack') && total >= 3);
+  if (special.includes('multiattack') && total < 3) notes.push('Multiattack: with fewer than 3 natural attacks, it can make a second attack with one of them at −5');
+  const finesse = featHas('finesse').length > 0;
   const atkMod = finesse ? Math.max(m.str, m.dex) : m.str;
+  const focus = (a, key) => feats.filter((f) => f.info?.[key] && f.choice && single(f.choice.toLowerCase()) === single(a.name)).reduce((s, f) => s + f.info[key], 0);
   const attackList = list.map((a) => {
     const secondary = a.secondary && total > 1;
-    const bonus = bab + atkMod + sizeMod - (secondary ? (multi ? 2 : 5) : 0);
-    const strDmg = m.str < 0 ? m.str : total === 1 || a.strong ? Math.floor(m.str * 1.5) : secondary ? Math.floor(m.str / 2) : m.str;
-    const dmg = a.dice ? `${a.dice}${strDmg ? plus(strDmg) : ''}` : '';
+    const bonus = bab + atkMod + sizeMod - (secondary ? (multi ? 2 : 5) : 0) + focus(a, 'attack') + cond.attack + cond.meleeAttack;
+    const strDmg = m.str < 0 ? m.str : (total === 1 && !a.rake) || a.strong ? Math.floor(m.str * 1.5) : secondary ? Math.floor(m.str / 2) : m.str;
+    const dmgBonus = strDmg + focus(a, 'damage') + cond.damage;
+    const riders = [a.rider, ...extra.riders].filter(Boolean).join(' plus ') || null;
+    const dmg = a.dice ? `${a.dice}${dmgBonus ? plus(dmgBonus) : ''}` : '';
+    const name = `${a.count > 1 ? `${a.count} ` : ''}${a.name}`;
     return {
-      name: `${a.count > 1 ? `${a.count} ` : ''}${a.name}`, bonus, damage: dmg, rider: a.rider,
-      text: `${a.count > 1 ? `${a.count} ` : ''}${a.name} ${plus(bonus)}${dmg ? ` (${dmg}${a.rider ? ` plus ${a.rider}` : ''})` : a.rider ? ` (${a.rider})` : ''}${secondary ? ' secondary' : ''}`,
-      ...(a.or && { or: a.or }),
+      name, bonus, damage: dmg, rider: riders, secondary,
+      text: `${name} ${plus(bonus)}${dmg ? ` (${dmg}${riders ? ` plus ${riders}` : ''})` : riders ? ` (${riders})` : ''}${secondary ? ' secondary' : ''}`,
+      ...(a.or && { or: a.or }), ...(a.rake && { note: 'only against a foe it’s grappling' }),
     };
   });
 
-  // Skills: ranks up to its Hit Dice, plus the ability, +3 for a trained class skill and any racial bonus.
+  // Skills: ranks up to its Hit Dice, plus the ability, +3 for a trained class skill, size, racial bonuses and feats.
   const ranks = Object.fromEntries(Object.entries(comp.skills || {}).filter(([n, r]) => SKILLS.includes(n) && Number.isInteger(r) && r > 0));
   const intBonus = kind === 'familiar' ? 0 : Math.max(0, m.int) * hd;
   const ranksAvailable = skillRanks + intBonus;
@@ -344,21 +320,39 @@ export function companionSheet(comp, master = {}) {
     const off = Object.keys(ranks).filter((n) => !ANIMAL_SKILLS.includes(n));
     if (off.length) warnings.push(`An animal with Intelligence under 3 can only put ranks in animal skills, not ${off.join(', ')}.`);
   }
-  const skillFocus = (name) => allFeats.filter((f) => f.toLowerCase() === `skill focus (${name.toLowerCase()})`).length;
-  const skillNames = new Set([...Object.keys(ranks), ...classSkills.filter((n) => SKILLS.includes(n)), ...Object.keys(extra.skills), ...(kind === 'familiar' ? Object.keys(base.skills) : []), ...(kind === 'familiar' ? Object.keys(master.skills || {}).filter((n) => master.skills[n] > 0) : [])]);
+  const maneuver = extra.maneuver || /fly \d+ ft\.? \((\w+)\)/i.exec(speed)?.[1]?.toLowerCase();
+  const skillNames = new Set([...Object.keys(ranks), ...classSkills.filter((n) => SKILLS.includes(n)), ...Object.keys(extra.skills),
+    ...(kind === 'familiar' ? Object.keys(base.skills) : []), ...(kind === 'familiar' ? Object.keys(master.skills || {}).filter((n) => master.skills[n] > 0) : [])]);
   const skills = [...skillNames].filter((n) => SKILLS.includes(n)).sort().map((name) => {
     // A familiar uses its master's ranks when they're better than its own.
     const r = kind === 'familiar' ? Math.max(ranks[name] || 0, master.skills?.[name] || 0) : ranks[name] || 0;
+    const ab = abilityOfSkill(name);
     const cls = classSkills.includes(name) && r > 0 ? 3 : 0;
-    const focus = skillFocus(name) ? (r >= 10 ? 6 : 3) : 0;
-    let totalSkill = r + m[abilityOfSkill(name)] + cls + focus + (extra.skills[name] || 0);
-    if (kind === 'familiar' && base.skills[name] != null) totalSkill = Math.max(totalSkill, base.skills[name] - mod(base.scores[ABILITIES.indexOf(abilityOfSkill(name))]) + m[abilityOfSkill(name)]);
+    const featBonus = feats.reduce((s, f) => {
+      if (f.info?.skillFocus && f.choice?.toLowerCase() === name.toLowerCase()) return s + (r >= 10 ? 6 : 3);
+      if (f.info?.skillPair?.includes(name)) return s + (r >= 10 ? 4 : 2);
+      return s;
+    }, 0);
+    const sizeBonus = name === 'Stealth' ? SIZE_STEALTH[size] || 0 : name === 'Fly' ? (SIZE_FLY[size] || 0) + (MANEUVER_FLY[maneuver] || 0) : 0;
+    const condBonus = cond.skillsAll + (cond.skillsByAbility[ab] || 0) + (cond.skillsNamed[name] || 0);
+    const armorPen = ARMOR_SKILLS.includes(name) ? armorCheck : 0;
+    let totalSkill = r + m[ab] + cls + featBonus + sizeBonus + (extra.skills[name] || 0) + condBonus + armorPen;
+    // The Bestiary's own totals for a familiar already count its size and racial bonuses.
+    if (kind === 'familiar' && base.skills[name] != null) {
+      const listed = base.skills[name] - mod(base.scores[ABILITIES.indexOf(ab)]) + m[ab] + condBonus + armorPen;
+      totalSkill = Math.max(totalSkill, listed);
+    }
     return { name, ranks: r, total: totalSkill, classSkill: classSkills.includes(name) };
   });
 
-  // Feats: as many as the table gives (a familiar keeps its own).
-  const familiarFeats = kind === 'familiar' ? base.feats : [];
-  if (kind !== 'familiar' && feats.length > featCount) warnings.push(`${feats.length} feats picked, but it has ${featCount}.`);
+  // Feats: as many as the table gives (a familiar keeps its own). Notes for the ones used in a fight.
+  if (kind !== 'familiar' && ownFeats.length > featCount) warnings.push(`${ownFeats.length} feats picked, but it has ${featCount}.`);
+  const pa = 1 + Math.floor(bab / 4);
+  const fill = (t, f) => t.replace(/\{paAttack\}/g, pa).replace(/\{paDamage\}/g, 2 * pa).replace(/\{paDamage2h\}/g, 3 * pa)
+    .replace(/\{aoo\}/g, 1 + Math.max(0, m.dex)).replace(/\{con\}/g, abilities.con ?? 0).replace(/\{choice\}/g, f.choice || '');
+  for (const f of feats) if (f.info?.note && f.slug !== 'power-attack') notes.push(fill(f.info.note[1], f));
+  // Power Attack with natural attacks: half the damage on secondary ones, half again with a single attack.
+  if (feats.some((f) => f.slug === 'power-attack')) notes.push(`Power Attack: −${pa} attack, +${2 * pa} damage (+${3 * pa} with a single natural attack, +${pa} with secondary ones)`);
 
   // Tricks (animals): 3 per point of Intelligence, plus the table's bonus tricks.
   let tricks = null;
@@ -371,16 +365,183 @@ export function companionSheet(comp, master = {}) {
     tricks = { picked, used, limit, bonus };
   }
 
+  const conditionNotes = describeConditions(comp.conditions || []);
+  if (cond.halfSpeed) notes.push('Moves at half speed (a condition)');
+  if (kind === 'eidolon') notes.push('An eidolon doesn’t heal naturally; it heals by magic, or returns at half hit points the day after it’s slain');
+  if (armor) notes.push(`Wears ${armor.name}: +${armorBonus} armor${Number.isInteger(armor.maxDex) ? `, max Dex +${armor.maxDex}` : ''}${armorCheck ? `, ${armorCheck} on Str and Dex skills` : ''}`);
+
   return {
     kind, kindName: COMPANION_KINDS[kind], name: comp.name, base: { key: base.key, name: base.name, book: base.book || null, entryId: base.entryId || null },
-    level: lv, from, type: kind === 'animal' ? 'animal' : kind === 'familiar' ? 'magical beast' : 'outsider',
+    level: lv, from, unchained: kind === 'eidolon' ? unchained : false, subtype: extra.subtype,
+    type: kind === 'animal' ? (/\(vermin\)/.test(base.name) ? 'vermin' : /\(plant\)/.test(base.name) ? 'plant' : 'animal') : kind === 'familiar' ? 'magical beast' : 'outsider',
     size, speed, senses: [...new Set(senses)], abilities, mods: m, hd, hp, ac, bab, cmb, cmd, initiative, saves: savesOut,
-    attacks: attackList, skills, skillRanks: { available: kind === 'familiar' ? null : ranksAvailable, spent },
-    feats: [...familiarFeats, ...feats], featSlots: kind === 'familiar' ? null : featCount, special,
+    attacks: attackList, reach: extra.reach, skills, skillRanks: { available: kind === 'familiar' ? null : ranksAvailable, spent },
+    feats: feats.map((f) => f.name), featSlots: kind === 'familiar' ? null : featCount, special,
     // Its special attacks and qualities, evolutions' notes and the like, as lines of text
     abilityNotes: [...new Set(notes)],
+    defenses: {
+      resist: Object.entries(extra.resist).sort(([a], [b]) => a.localeCompare(b)).map(([t, n]) => `${t} ${n}`).join(', ') || null,
+      immune: [...new Set(extra.immune)].join(', ') || null,
+      dr: extra.dr.join(', ') || null,
+      sr: extra.sr,
+    },
+    conditions: comp.conditions || [], conditionNotes,
     increases: { at: increasesAt, picked: increases }, tricks, evolutions: kind === 'eidolon' ? (comp.evolutions || []) : null,
-    pool: extra.pool || null, resist: extra.resist, warnings,
+    pool: extra.pool, warnings,
+  };
+}
+
+/** The eidolon's form, size, attacks and the rest after its subtype's and its own evolutions (see eidolons.js). */
+function eidolonParts(comp, lv, unchained, master, warnings, notes) {
+  const row = eidolonTable(unchained)[lv - 1];
+  let base = FORM_BY_KEY[comp.base] || EIDOLON_FORMS[0];
+  if (unchained && base.apgOnly) {
+    warnings.push('An unchained summoner’s eidolon is a biped, quadruped or serpentine; aquatic and tauric are for the original summoner.');
+  }
+  // Pathfinder Unchained: a subtype, which must allow the base form and be within one alignment step of the summoner.
+  const st = unchained ? EIDOLON_SUBTYPES[comp.subtype] : null;
+  const picks = comp.subtypePicks || {};
+  if (unchained) {
+    if (!st) warnings.push('Pick the eidolon’s subtype (angel, demon, protean…).');
+    else {
+      if (!st.forms.includes(base.key)) warnings.push(`A ${st.name.toLowerCase()} eidolon can only be ${st.forms.join(' or ')}.`);
+      if (master.alignment && !st.alignment.some((a) => withinOneStep(a, master.alignment))) {
+        warnings.push(`A ${st.name.toLowerCase()} eidolon is ${st.alignment.join(' or ')}, more than one step from its summoner’s ${master.alignment}: it won’t come when called.`);
+      }
+      if (st.element && !ELEMENTS.includes(picks.element)) warnings.push('Elemental eidolon: pick its element.');
+    }
+  }
+  const grants = st ? subtypeGrants(comp.subtype, lv, picks) : { evo: [], resist: {}, immune: [], dr: null, pool: 0, saves: [], notes: [] };
+  if (st) {
+    notes.push(`${st.name} subtype${picks.element ? ` (${picks.element})` : ''}`);
+    for (const s of grants.saves) notes.push(s);
+    for (const n of grants.notes) notes.push(n);
+    for (const e of grants.evo) if (e.choice === null) warnings.push(`${st.name} subtype: pick the ${e.key === 'grab' ? 'attack its grab uses' : 'ability score its ability increase raises'}.`);
+  } else if (!unchained) notes.push(`Free evolutions: ${base.free}`);
+
+  // Evolutions it bought, checked against the rules: cost, summoner level, base form, subtype and what each needs.
+  const bought = (comp.evolutions || []).filter((e) => EVOLUTION_BY_KEY[e?.key]);
+  const all = [...grants.evo.filter((e) => e.choice !== null), ...bought];
+  const keys = all.map((e) => e.key);
+  const count = (k, choice) => all.filter((e) => e.key === k && (choice === undefined || e.choice === choice)).length;
+  const limbs = new Set([...base.limbs, ...all.filter((e) => e.key === 'limbs').map((e) => e.choice), ...(keys.includes('tail') ? ['tail'] : []), ...(keys.includes('flight') ? ['flight'] : [])]);
+  let size = base.small ? 'Small' : 'Medium';
+  if (keys.includes('large')) size = keys.includes('huge') ? 'Huge' : 'Large';
+  let spent = 0;
+  for (const e of bought) {
+    const ev = evolutionRules(EVOLUTION_BY_KEY[e.key], unchained);
+    let cost = ev.cost;
+    // Unchained: raising Strength or Constitution on a Large or Huge eidolon costs 4.
+    if (unchained && e.key === 'ability-increase' && ['str', 'con'].includes(e.choice) && size !== 'Medium') cost = 4;
+    spent += cost;
+    if (ev.apgOnly && unchained) warnings.push(`${ev.name} is only for the original summoner’s eidolon.`);
+    if (ev.min && lv < ev.min) warnings.push(`${ev.name} needs a summoner of ${ev.min}th level or higher.`);
+    if (ev.forms && !ev.forms.includes(base.key)) warnings.push(`${ev.name} is only for ${ev.forms.join(' or ')} eidolons.`);
+    if (unchained && ev.subtypes && st && !ev.subtypes.includes(comp.subtype)) warnings.push(`${ev.name} isn’t open to ${st.name.toLowerCase()} eidolons.`);
+    if (unchained && ev.subtypeDr && !grants.dr) warnings.push(`${ev.name} needs damage reduction from its subtype.`);
+    if (ev.up && !keys.includes(ev.up)) warnings.push(`${ev.name} goes on top of ${EVOLUTION_BY_KEY[ev.up].name.toLowerCase()}.`);
+    const need = ev.needs;
+    if (need && !(need === 'limbs' ? limbs.has('arms') || limbs.has('legs') : limbs.has(need) || keys.includes(need))) {
+      warnings.push(`${ev.name} needs ${['arms', 'legs'].includes(need) ? `limbs (${need})` : need === 'limbs' ? 'limbs' : `the ${EVOLUTION_BY_KEY[need]?.name.toLowerCase() || need} evolution`}.`);
+    }
+    if (ev.choose && !e.choice) warnings.push(`${ev.name}: pick what it applies to.`);
+    if (ev.size === 'Large' && base.small) warnings.push('Large needs a Medium eidolon.');
+  }
+  // How many times each can be taken.
+  if (count('improved-natural-armor') + (base.key === 'aquatic' ? 1 : 0) > 1 + Math.floor(lv / 5)) warnings.push(`Improved natural armor can be taken ${1 + Math.floor(lv / 5)} time${lv >= 5 ? 's' : ''} at this level.`);
+  for (const ab of ABILITIES) if (count('ability-increase', ab) > 1 + Math.floor(lv / 6)) warnings.push(`Ability increase can raise one score ${1 + Math.floor(lv / 6)} time${lv >= 6 ? 's' : ''} at this level.`);
+  for (const k of ['improved-damage', 'resistance', 'skilled', 'immunity']) {
+    const choices = all.filter((e) => e.key === k).map((e) => e.choice);
+    if (new Set(choices).size < choices.length) warnings.push(`${EVOLUTION_BY_KEY[k].name} applies to something different each time.`);
+  }
+  for (const k of ['breath-extra', 'fast-healing-more']) if (count(k) > EVOLUTION_BY_KEY[k].max()) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken ${EVOLUTION_BY_KEY[k].max()} times at most.`);
+  if (count('huge') && lv < 13) warnings.push('Huge needs a summoner of 13th level or higher.');
+  const pool = row[8] + grants.pool;
+  if (spent > pool) warnings.push(`${spent} evolution points spent, but the pool has ${pool}.`);
+
+  // Now what they do.
+  const scores = base.scores.map((n, i) => n + (i < 2 ? row[7] : 0));
+  let natural = base.natural + row[6];
+  const list = parseAttacks(base.attacks);
+  const speeds = {};
+  for (const part of base.speed.split(', ')) {
+    const [, kindWord, n] = /^(?:(climb|swim|fly|burrow) )?(\d+)/.exec(part) || [];
+    if (n) speeds[kindWord || 'land'] = Number(n);
+  }
+  speeds.land += 10 * all.filter((e) => e.key === 'limbs' && e.choice === 'legs').length;
+  const skills = {};
+  const resist = { ...grants.resist };
+  const immune = [...grants.immune];
+  const dr = grants.dr ? [grants.dr] : [];
+  const senses = [];
+  const riders = [];
+  let sr = null;
+  for (const e of all) {
+    const ev = EVOLUTION_BY_KEY[e.key];
+    if (ev.attack) {
+      const [att] = parseAttacks(ev.attack);
+      const had = list.find((a) => single(a.name) === single(att.name));
+      // A second bite makes the first one hit harder; claws, pincers and the like add another pair.
+      if (had && att.name === 'bite') had.strong = true;
+      else if (had) had.count += att.count;
+      else list.push({ ...att, rake: Boolean(ev.rake) });
+    }
+    if (ev.natural) natural += ev.natural;
+    if (ev.ability && ABILITIES.includes(e.choice)) scores[ABILITIES.indexOf(e.choice)] += ev.ability;
+    if (ev.skill && SKILLS.includes(e.choice)) skills[e.choice] = Math.max(skills[e.choice] || 0, ev.skill);
+    if (ev.speed === 'climb' || ev.speed === 'swim') speeds[ev.speed] = speeds[ev.speed] ? speeds[ev.speed] + 20 : speeds.land;
+    if (ev.sense) senses.push(ev.sense);
+    if (ev.resist && e.choice) resist[e.choice] = Math.max(resist[e.choice] || 0, Math.min(15, 5 + 5 * Math.floor(lv / 5)));
+    if (ev.immune && e.choice) { immune.push(e.choice); delete resist[e.choice]; }
+    if (ev.energyAttack && e.choice) riders.push(`1d6 ${e.choice}`);
+    if (ev.dr && e.choice) dr.push(unchained ? `its subtype’s DR improves (${e.choice})` : `${keys.includes('dr-10') ? 10 : 5}/${e.choice}`);
+    if (ev.sr) sr = 11 + lv;
+    if (ev.note) notes.push(`${ev.name}${e.choice ? ` (${e.choice})` : ''}: ${ev.note}`);
+  }
+  if (keys.includes('flight')) speeds.fly = speeds.land + 20 * count('flight-speed');
+  if (keys.includes('burrow')) speeds.burrow = Math.floor(speeds.land / 10) * 5;
+  const con = mod(scores[2]);
+  const half = Math.floor(row[0] / 2);
+  if (keys.includes('breath-weapon')) {
+    const ev = all.find((e) => e.key === 'breath-weapon');
+    notes.push(`Breath weapon: 30-ft. cone or 60-ft. line, ${row[0]}d6 ${ev.choice || 'energy'}, Reflex DC ${10 + half + con} half, ${1 + count('breath-extra')}/day`);
+  }
+  if (keys.includes('poison')) {
+    const ev = all.find((e) => e.key === 'poison');
+    notes.push(`Poison (${ev.choice || 'bite or sting'}): Fort DC ${10 + half + con}, 1/round for 4 rounds, 1d4 ${keys.includes('poison-con') ? 'Con' : 'Str'} damage, 1 save`);
+  }
+  if (keys.includes('web')) notes.push(`Web: 8 a day, ranged touch, 50 ft.; escape DC ${10 + half + con}`);
+  if (keys.includes('fast-healing')) notes.push(`Fast healing ${1 + count('fast-healing-more')}`);
+
+  // Size from the Large or Huge evolution.
+  if (size === 'Large' || size === 'Huge') {
+    const big = size === 'Huge';
+    scores[0] += big ? 16 : 8; scores[2] += big ? 8 : 4; scores[1] -= big ? 4 : 2; natural += big ? 5 : 2;
+  }
+  const step = { Small: 0, Medium: 0, Large: 1, Huge: 2 }[size] || 0;
+  for (const a of list) {
+    const dice = EIDOLON_DICE[single(a.name)];
+    if (dice && size !== 'Small') a.dice = dice[step];
+  }
+  for (const e of all.filter((x) => x.key === 'improved-damage' && x.choice)) {
+    const a = list.find((x) => single(x.name) === single(e.choice));
+    if (a?.dice) a.dice = STEP_UP[a.dice] || a.dice;
+  }
+  // Natural attacks are limited by level; rakes count as one.
+  const attacks = list.reduce((s, a) => s + (a.rake ? 0 : a.count), 0) + (list.some((a) => a.rake) ? 1 : 0);
+  if (attacks > row[9]) warnings.push(`${attacks} natural attacks, but an eidolon of this level can have ${row[9]}.`);
+  const reach = size === 'Huge' ? (base.key === 'biped' ? 15 : 10) : size === 'Large' && base.key === 'biped' ? 10 : 5;
+  if (keys.includes('trample')) {
+    const str = mod(scores[0]);
+    notes.push(`Trample: ${size === 'Huge' ? '2d6' : size === 'Large' ? '1d8' : '1d6'}${plus(Math.floor(str * 1.5))}, Reflex DC ${10 + half + str} half`);
+  }
+  if (keys.includes('frightful-presence')) notes.push(`Frightful presence: 30 ft., Will DC ${10 + half + mod(scores[5])} or shaken 3d6 rounds`);
+  const maneuver = keys.includes('flight') ? (keys.includes('flight-magic') ? 'perfect' : size === 'Huge' ? 'poor' : size === 'Large' ? 'average' : 'good') : null;
+  const speed = [`${speeds.land} ft.`, ...['climb', 'swim', 'burrow'].filter((k) => speeds[k]).map((k) => `${k} ${speeds[k]} ft.`),
+    ...(speeds.fly ? [`fly ${speeds.fly} ft. (${maneuver})`] : [])].join(', ');
+  return {
+    base, row, size, speed, natural, attacks: list, scores, senses, skills, resist, immune, dr, sr, riders, maneuver,
+    reach: reach > 5 ? reach : null, subtype: st ? { key: comp.subtype, name: st.name } : null, pool: { size: pool, spent },
   };
 }
 
@@ -413,6 +574,15 @@ export function cleanCompanionBuild(raw = {}) {
     if (!EVOLUTION_BY_KEY[e?.key]) return { problem: 'That isn’t an evolution the app knows.' };
     evolutions.push({ key: e.key, ...(text(e.choice, 40) && { choice: text(e.choice, 40) }) });
   }
+  let armor = null;
+  if (b.armor && typeof b.armor === 'object' && text(b.armor.name, 40)) {
+    const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    if (!whole(b.armor.bonus, 0, 30)) return { problem: 'Armor bonus must be a whole number from 0 to 30.' };
+    if (b.armor.maxDex != null && !whole(b.armor.maxDex, 0, 20)) return { problem: 'Max Dex must be a whole number from 0 to 20, or blank.' };
+    if (b.armor.check != null && !whole(b.armor.check, -20, 0)) return { problem: 'Armor check penalty must be from −20 to 0.' };
+    armor = { name: text(b.armor.name, 40), bonus: b.armor.bonus, maxDex: b.armor.maxDex ?? null, check: b.armor.check ?? 0 };
+  }
+  const p = b.subtypePicks && typeof b.subtypePicks === 'object' ? b.subtypePicks : {};
   return {
     build: {
       increases: list(b.increases, 4).filter((a) => ABILITIES.includes(a)),
@@ -421,7 +591,14 @@ export function cleanCompanionBuild(raw = {}) {
       evolutions,
       tricks: list(b.tricks, 20).filter((t) => TRICKS.includes(t)),
       classSkills: list(b.classSkills, 4).filter((n) => SKILLS.includes(n)),
-      subtype: text(b.subtype, 40),
+      subtype: EIDOLON_SUBTYPES[b.subtype] ? b.subtype : '',
+      subtypePicks: {
+        ...(ABILITIES.includes(p.ability) && { ability: p.ability }),
+        ...(text(p.grab, 20) && { grab: text(p.grab, 20) }),
+        ...(ELEMENTS.includes(p.element) && { element: p.element }),
+      },
+      conditions: [...new Set(list(b.conditions, 20).filter((c) => CONDITION_NAMES.includes(c)))],
+      armor,
     },
   };
 }

@@ -7,7 +7,7 @@ const BASES = { animal: ANIMAL_BY_KEY, familiar: FAMILIAR_BY_KEY, eidolon: FORM_
 
 /** What companionSheet needs to know about the master. */
 export const masterOf = (c) => ({
-  name: c.name, classes: c.classes, bab: c.sheet.bab, hpMax: c.sheet.hp.max, baseSaves: c.sheet.baseSaves, skills: c.skills,
+  name: c.name, alignment: c.alignment, classes: c.classes, bab: c.sheet.bab, hpMax: c.sheet.hp.max, baseSaves: c.sheet.baseSaves, skills: c.skills,
 });
 
 /** A companion row's sheet, with what the page needs to change it. */
@@ -22,9 +22,12 @@ const nameOf = (v) => {
   return name;
 };
 
-/** Heals each of a character's companions 1 hit point per Hit Die, for a night's rest. Returns how many healed. */
+/**
+ * Heals each of a character's animal companions and familiars 1 hit point per Hit Die, for a night's rest. Returns how many healed.
+ * An eidolon doesn't heal naturally, so it's left alone.
+ */
 export async function restCompanions(client, c) {
-  const { rows } = await client.query('SELECT * FROM companions WHERE character_id = $1 AND hp_current IS NOT NULL', [c.id]);
+  const { rows } = await client.query("SELECT * FROM companions WHERE character_id = $1 AND hp_current IS NOT NULL AND kind <> 'eidolon'", [c.id]);
   for (const row of rows) {
     const s = companionFromRow(row, masterOf(c));
     const hp = s.hp.current + (s.kind === 'familiar' ? Math.max(1, c.sheet.level) : s.hd);

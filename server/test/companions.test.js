@@ -92,7 +92,9 @@ test('a companion’s picks are checked before they’re saved', () => {
   const { build } = cleanCompanionBuild({ increases: ['str', 'luck'], feats: ['  Dodge ', ''], skills: { Perception: 2, Stealth: 0 },
     evolutions: [{ key: 'bite' }, { key: 'skilled', choice: 'Stealth' }], tricks: ['Come', 'Juggle'], classSkills: ['Fly'], subtype: 'Angel' });
   assert.deepEqual(build, { increases: ['str'], feats: ['Dodge'], skills: { Perception: 2 }, evolutions: [{ key: 'bite' }, { key: 'skilled', choice: 'Stealth' }],
-    tricks: ['Come'], classSkills: ['Fly'], subtype: 'Angel' });
+    tricks: ['Come'], classSkills: ['Fly'], subtype: '', subtypePicks: {}, conditions: [], armor: null });
+  assert.equal(cleanCompanionBuild({ subtype: 'angel' }).build.subtype, 'angel');
+  assert.match(cleanCompanionBuild({ armor: { name: 'Studded leather barding', bonus: 3.5 } }).problem, /Armor bonus/);
   assert.match(cleanCompanionBuild({ skills: { Juggling: 1 } }).problem, /isn’t a skill/);
   assert.match(cleanCompanionBuild({ skills: { Perception: 1.5 } }).problem, /whole numbers/);
   assert.match(cleanCompanionBuild({ evolutions: [{ key: 'laser-eyes' }] }).problem, /evolution/);

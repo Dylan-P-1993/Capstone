@@ -8,12 +8,25 @@ import DiceTray from '../components/DiceTray.jsx';
 import { characterPath } from '../paths.js';
 import { ruleProps } from '../rules/ruleRef.js';
 import { parseDice } from '../../../shared/pf1e/dice.js';
-import { companionBases, EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, TRICKS } from '../../../shared/pf1e/companions.js';
+import { companionBases, EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_SUBTYPES, ELEMENTS, TRICKS, evolutionRules } from '../../../shared/pf1e/companions.js';
+import { CONDITIONS, CONDITION_NAMES, addingCondition } from '../../../shared/pf1e/conditions.js';
 import { SKILLS } from '../../../shared/pf1e/skillNames.js';
 
 const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const d20 = (modifier) => ({ count: 1, sides: 20, modifier });
+// What the table's special abilities do, in a few words.
+const SPECIAL_TEXT = {
+  link: { animal: 'handled as a free action or pushed as a move action, +4 on wild empathy and Handle Animal checks with it', eidolon: 'talks with its summoner mind to mind at any distance on the same plane' },
+  'share spells': 'its master can cast spells that target “you” on it',
+  evasion: 'no damage on a successful Reflex save for half',
+  'improved evasion': 'no damage on a successful Reflex save, half on a failed one',
+  devotion: '+4 morale bonus on Will saves against enchantment',
+  multiattack: 'Multiattack with 3 or more natural attacks, or a second attack at −5 with fewer',
+  'ability score increase': '+1 to an ability score (picked below)',
+  darkvision: '60 ft.',
+};
+const specialText = (s, kind) => (typeof SPECIAL_TEXT[s] === 'object' ? SPECIAL_TEXT[s][kind] : SPECIAL_TEXT[s]);
 
 function Stat({ label, value, sub }) {
   return (
@@ -98,7 +111,7 @@ export default function CompanionSheet() {
         <div>
           <h1 className="sheet-name" id="companion-name">{c.name}</h1>
           <p className="muted">
-            {c.kindName} · <span {...ruleProps({ id: c.base.entryId })}>{c.base.name}</span> · {c.size} {c.type} · {master.name}’s, as level {c.level}
+            {c.kindName}{c.unchained ? ' (unchained)' : ''}{c.subtype ? ` · ${c.subtype.name}` : ''} · <span {...ruleProps({ id: c.base.entryId })}>{c.base.name}</span> · {c.size} {c.type} · {master.name}’s, as level {c.level}
             {c.from.length > 0 && ` (${c.from.join(', ')}${c.levelBonus ? `, ${signed(c.levelBonus)}` : ''})`}
           </p>
         </div>
@@ -132,8 +145,9 @@ export default function CompanionSheet() {
           <Stat label="Ref" value={signed(c.saves.reflex)} />
           <Stat label="Will" value={signed(c.saves.will)} />
         </dl>
-        <p className="small"><strong>Speed</strong> {c.speed} · <strong>Senses</strong> {c.senses.join(', ') || '—'}</p>
-        {c.resist.length > 0 && <p className="small"><strong>Resist</strong> {c.resist.join(', ')}</p>}
+        <p className="small"><strong>Speed</strong> {c.speed}{c.reach && <> · <strong>Reach</strong> {c.reach} ft.</>} · <strong>Senses</strong> {c.senses.join(', ') || '—'}</p>
+        <Defenses d={c.defenses} />
+        <CompanionConditions c={c} canEdit={canEdit} onSave={(conditions) => saveBuild({ conditions })} />
       </section>
       <CompanionSkills c={c} canEdit={canEdit} onSave={(skills) => saveBuild({ skills })} />
       <section>
@@ -158,7 +172,7 @@ export default function CompanionSheet() {
           <tbody>
             {c.attacks.map((a) => (
               <tr key={a.name}>
-                <td>{a.name}{a.or && <div className="muted small">or {a.or}</div>}</td>
+                <td>{a.name}{a.secondary && <span className="muted small"> · secondary</span>}{a.or && <div className="muted small">or {a.or}</div>}{a.note && <div className="muted small">{a.note}</div>}</td>
                 <td>{signed(a.bonus)}</td>
                 <td>{a.damage || '—'}{a.rider && <div className="muted small">plus {a.rider}</div>}</td>
               </tr>
@@ -170,7 +184,7 @@ export default function CompanionSheet() {
       <section>
         <h2>Special abilities</h2>
         <ul className="companion-special">
-          {c.special.map((s) => <li key={s}>{s[0].toUpperCase() + s.slice(1)}</li>)}
+          {c.special.map((s) => <li key={s}>{s[0].toUpperCase() + s.slice(1)}{specialText(s, c.kind) && <span className="muted small">: {specialText(s, c.kind)}</span>}</li>)}
           {c.abilityNotes.map((n) => <li key={n} className="small">{n}</li>)}
         </ul>
       </section>
@@ -196,7 +210,7 @@ function CompanionHp({ hp, canEdit, onChange }) {
   };
   return (
     <div className="hp-box">
-      <p className="hp-line"><strong>HP</strong> <span aria-label="Current hit points">{hp.current}</span> / {hp.max}{hp.current < 0 && <span className="warn-text"> dying</span>}</p>
+      <p className="hp-line"><strong>HP</strong> <span aria-label="Current hit points">{hp.current}</span> / {hp.max}{hp.status && <span className="warn-text"> {hp.status}</span>}</p>
       {canEdit && (
         <div className="hp-controls">
           <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount of damage or healing" />
@@ -338,19 +352,80 @@ function Tricks({ c, canEdit, onSave }) {
   );
 }
 
-/** An eidolon's evolutions: what's bought from the pool, and a menu to buy more. */
+/** Resistances, immunities, damage reduction and spell resistance. */
+function Defenses({ d }) {
+  const parts = [['Resist', d.resist], ['Immune', d.immune], ['DR', d.dr], ['SR', d.sr]].filter(([, v]) => v);
+  if (!parts.length) return null;
+  return <p className="small">{parts.map(([label, v], i) => <span key={label}>{i > 0 && ' · '}<strong>{label}</strong> {v}</span>)}</p>;
+}
+
+/** Conditions on the companion, with what they add up to. Shaken twice becomes frightened, fatigued twice exhausted. */
+function CompanionConditions({ c, canEdit, onSave }) {
+  const [pick, setPick] = useState('shaken');
+  const title = (n) => n[0].toUpperCase() + n.slice(1);
+  if (!c.conditions.length && !canEdit) return null;
+  const add = () => {
+    const { add: name, remove = [] } = addingCondition(c.conditions, pick);
+    if (!name || c.conditions.includes(name)) return;
+    onSave([...c.conditions.filter((n) => !remove.includes(n)), name]);
+  };
+  return (
+    <div className="sheet-conditions" aria-label="Conditions">
+      <p className="conditions">
+        Conditions:{' '}
+        {c.conditions.length ? c.conditions.map((n) => (
+          <span className="chip" key={n} title={CONDITIONS[n]?.note}>
+            {title(n)}
+            {canEdit && <button type="button" className="chip-x" aria-label={`Remove ${n}`} onClick={() => onSave(c.conditions.filter((x) => x !== n))}>×</button>}
+          </span>
+        )) : <span className="muted">none</span>}
+        {c.conditionNotes && <span className="muted small"> ({c.conditionNotes})</span>}
+      </p>
+      {canEdit && (
+        <div className="inline-form">
+          <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Condition to add">
+            {CONDITION_NAMES.map((n) => <option key={n} value={n}>{title(n)}</option>)}
+          </select>
+          <button type="button" className="button small ghost" onClick={add}>Add condition</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What an evolution's pick can be. */
+function evolutionChoices(ev, c) {
+  switch (ev?.choose) {
+    case 'ability': return Object.keys(ABILITY_NAMES);
+    case 'energy': return ENERGIES;
+    case 'energy4': return ENERGIES.filter((e) => e !== 'sonic');
+    case 'skill': return SKILLS;
+    case 'limbs': return ['arms', 'legs'];
+    case 'alignment': return ALIGNMENT_WORDS;
+    case 'biteOrSting': return ['bite', 'sting'];
+    case 'attack': return [...new Set(c.attacks.map((a) => a.name.replace(/^\d+ /, '').replace(/s$/, '')))];
+    default: return null;
+  }
+}
+
+/** An eidolon's evolutions: what its subtype gives, what's bought from the pool, and a menu to buy more. */
 function Evolutions({ c, canEdit, onSave }) {
   const [key, setKey] = useState('');
   const [choice, setChoice] = useState('');
   const picked = c.build.evolutions || [];
-  const ev = EVOLUTION_BY_KEY[key];
-  const choices = ev?.choose === 'ability' ? Object.keys(ABILITY_NAMES) : ev?.choose === 'energy' ? ENERGIES : ev?.choose === 'skill' ? SKILLS
-    : ev?.choose === 'limbs' ? ['arms', 'legs'] : ev?.choose === 'attack' ? c.attacks.map((a) => a.name.replace(/^\d+ /, '')) : null;
+  const rules = (k) => evolutionRules(EVOLUTION_BY_KEY[k], c.unchained);
+  const ev = key ? rules(key) : null;
+  const choices = evolutionChoices(ev, c);
   const add = () => {
     if (!ev || (choices && !choice)) return;
     onSave({ evolutions: [...picked, { key, ...(choice && { choice }) }] });
     setKey('');
     setChoice('');
+  };
+  const usable = EVOLUTIONS.filter((e) => !(c.unchained && e.apgOnly));
+  const label = (e) => {
+    const r = rules(e.key);
+    return `${r.name}${r.min ? ` (${r.min}th level)` : ''}${r.up ? ` (on ${EVOLUTION_BY_KEY[r.up].name.toLowerCase()})` : ''}`;
   };
   return (
     <section>
@@ -359,7 +434,7 @@ function Evolutions({ c, canEdit, onSave }) {
       <ul className="feat-list">
         {picked.map((e, i) => (
           <li key={`${e.key}-${i}`}>
-            {EVOLUTION_BY_KEY[e.key]?.name}{e.choice && ` (${ABILITY_NAMES[e.choice] || e.choice})`} <span className="muted small">· {EVOLUTION_BY_KEY[e.key]?.cost} pt</span>
+            {EVOLUTION_BY_KEY[e.key]?.name}{e.choice && ` (${ABILITY_NAMES[e.choice] || e.choice})`} <span className="muted small">· {rules(e.key).cost} pt</span>
             {canEdit && <> <button type="button" className="link-button small" aria-label={`Remove ${EVOLUTION_BY_KEY[e.key]?.name}`} onClick={() => onSave({ evolutions: picked.filter((_, j) => j !== i) })}>Remove</button></>}
           </li>
         ))}
@@ -369,9 +444,9 @@ function Evolutions({ c, canEdit, onSave }) {
         <div className="inline-form">
           <select value={key} onChange={(e) => { setKey(e.target.value); setChoice(''); }} aria-label="Evolution to add">
             <option value="">Add an evolution…</option>
-            {[1, 2, 3, 4].map((cost) => (
+            {[1, 2, 3, 4, 6].map((cost) => (
               <optgroup key={cost} label={`${cost}-point evolutions`}>
-                {EVOLUTIONS.filter((e) => e.cost === cost).map((e) => <option key={e.key} value={e.key}>{e.name}</option>)}
+                {usable.filter((e) => rules(e.key).cost === cost).map((e) => <option key={e.key} value={e.key}>{label(e)}</option>)}
               </optgroup>
             ))}
           </select>
@@ -388,33 +463,90 @@ function Evolutions({ c, canEdit, onSave }) {
   );
 }
 
-/** Name, kind of creature, extra levels and deleting. */
+/** Armor or barding the companion wears. */
+function ArmorForm({ c, onSaveBuild }) {
+  const a = c.build.armor || {};
+  const [form, setForm] = useState({ name: a.name || '', bonus: a.bonus ?? '', maxDex: a.maxDex ?? '', check: a.check ?? '' });
+  const num = (v) => (v === '' || v == null ? null : Number.parseInt(v, 10));
+  const save = (e) => {
+    e.preventDefault();
+    onSaveBuild({ armor: form.name.trim() ? { name: form.name.trim(), bonus: num(form.bonus) ?? 0, maxDex: num(form.maxDex), check: num(form.check) ?? 0 } : null });
+  };
+  return (
+    <form className="inline-form" onSubmit={save} aria-label="Armor or barding">
+      <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Armor or barding, like chain shirt barding" aria-label="Armor name" maxLength={40} />
+      <label className="inline-label">Armor <input type="number" min="0" max="30" value={form.bonus} onChange={(e) => setForm({ ...form, bonus: e.target.value })} aria-label="Armor bonus" /></label>
+      <label className="inline-label">Max Dex <input type="number" min="0" max="20" value={form.maxDex} onChange={(e) => setForm({ ...form, maxDex: e.target.value })} aria-label="Max Dex" /></label>
+      <label className="inline-label">Check <input type="number" min="-20" max="0" value={form.check} onChange={(e) => setForm({ ...form, check: e.target.value })} aria-label="Armor check penalty" /></label>
+      <button type="submit" className="button small ghost">Save armor</button>
+    </form>
+  );
+}
+
+// Subtypes whose grants need a pick from the summoner.
+const PICKS = { archon: 'ability', azata: 'ability', demon: 'ability', psychopomp: 'ability', protean: 'grab', elemental: 'element' };
+
+/** Name, kind of creature, subtype, extra levels, armor and deleting. */
 function Setup({ c, onSave, onSaveBuild, onDelete }) {
+  const picks = c.build.subtypePicks || {};
+  const pickKind = PICKS[c.build.subtype];
+  const setPick = (k, v) => onSaveBuild({ subtypePicks: { ...picks, [k]: v || undefined } });
   return (
     <section className="companion-setup">
       <h2>Setup</h2>
       <label className="inline-label">Name <input defaultValue={c.name} maxLength={60} onBlur={(e) => e.target.value.trim() && e.target.value !== c.name && onSave({ name: e.target.value })} /></label>
       <label className="inline-label">{c.kind === 'eidolon' ? 'Base form' : 'Creature'}{' '}
         <select value={c.base.key} onChange={(e) => onSave({ base: e.target.value })}>
-          {companionBases(c.kind).map((b) => <option key={b.key} value={b.key}>{b.name}{b.book && b.book !== 'Core Rulebook' ? ` (${b.book})` : ''}</option>)}
+          {companionBases(c.kind, c.unchained).map((b) => <option key={b.key} value={b.key}>{b.name}{b.book && b.book !== 'Core Rulebook' ? ` (${b.book})` : ''}</option>)}
         </select>
       </label>
       <label className="inline-label">Extra levels <input type="number" min="-20" max="20" defaultValue={c.levelBonus}
         onBlur={(e) => Number(e.target.value) !== c.levelBonus && onSave({ levelBonus: Number(e.target.value) || 0 })} />
       </label>
       <p className="small muted">For feats like Boon Companion, or anything else that changes its level.</p>
-      {c.kind === 'eidolon' && (
+      {c.kind === 'eidolon' && c.unchained && (
         <>
-          <label className="inline-label">Subtype <input defaultValue={c.build.subtype || ''} maxLength={40} placeholder="Angel, demon, protean…"
-            onBlur={(e) => e.target.value !== (c.build.subtype || '') && onSaveBuild({ subtype: e.target.value })} /></label>
-          <label className="inline-label">Extra class skills (4)
-            <select multiple value={c.build.classSkills || []} aria-label="Extra class skills"
-              onChange={(e) => onSaveBuild({ classSkills: [...e.target.selectedOptions].map((o) => o.value).slice(0, 4) })}>
-              {SKILLS.map((n) => <option key={n}>{n}</option>)}
+          <label className="inline-label">Subtype{' '}
+            <select value={c.build.subtype || ''} onChange={(e) => onSaveBuild({ subtype: e.target.value, subtypePicks: {} })}>
+              <option value="">Pick one…</option>
+              {Object.entries(EIDOLON_SUBTYPES).map(([k, st]) => <option key={k} value={k}>{st.name} ({st.alignment.join('/')}; {st.forms.join(', ')})</option>)}
             </select>
           </label>
+          {pickKind === 'ability' && (
+            <label className="inline-label">Its ability increase{' '}
+              <select value={picks.ability || ''} onChange={(e) => setPick('ability', e.target.value)}>
+                <option value="">Pick one…</option>
+                {Object.entries(ABILITY_NAMES).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+              </select>
+            </label>
+          )}
+          {pickKind === 'grab' && (
+            <label className="inline-label">Its grab uses{' '}
+              <select value={picks.grab || ''} onChange={(e) => setPick('grab', e.target.value)}>
+                <option value="">Pick one…</option>
+                {evolutionChoices({ choose: 'attack' }, c).map((o) => <option key={o}>{o}</option>)}
+              </select>
+            </label>
+          )}
+          {pickKind === 'element' && (
+            <label className="inline-label">Element{' '}
+              <select value={picks.element || ''} onChange={(e) => setPick('element', e.target.value)}>
+                <option value="">Pick one…</option>
+                {ELEMENTS.map((o) => <option key={o}>{o}</option>)}
+              </select>
+            </label>
+          )}
         </>
       )}
+      {c.kind === 'eidolon' && (
+        <label className="inline-label">Extra class skills (4)
+          <select multiple value={c.build.classSkills || []} aria-label="Extra class skills"
+            onChange={(e) => onSaveBuild({ classSkills: [...e.target.selectedOptions].map((o) => o.value).slice(0, 4) })}>
+            {SKILLS.map((n) => <option key={n}>{n}</option>)}
+          </select>
+        </label>
+      )}
+      <ArmorForm c={c} onSaveBuild={onSaveBuild} />
       <button type="button" className="button ghost small" onClick={onDelete}>Delete {c.name}</button>
     </section>
   );

@@ -1,0 +1,104 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { companionSheet, ANIMAL_BY_KEY } from '../../shared/pf1e/companions.js';
+import { withinOneStep } from '../../shared/pf1e/eidolons.js';
+
+const summoner = (levels, alignment = 'NG') => ({ alignment, classes: [{ id: 'pf1e:apg:classes/summoner', name: 'Summoner', levels }] });
+const unchained = (levels, alignment = 'NG') => ({ alignment, classes: [{ id: 'pf1e:pu:classes/summoner-unchained', name: 'Summoner (Unchained)', levels }] });
+const eidolon = (base, master, more = {}) => companionSheet({ kind: 'eidolon', name: 'E', base, increases: ['str', 'str', 'str'], ...more }, master);
+const warned = (s, re) => s.warnings.some((w) => re.test(w));
+
+test('an unchained eidolon has the smaller Unchained pool and must pick a subtype', () => {
+  assert.equal(eidolon('biped', summoner(1)).pool.size, 3);
+  const e = eidolon('biped', unchained(1));
+  assert.equal(e.pool.size, 1);
+  assert.ok(e.unchained);
+  assert.ok(warned(e, /subtype/));
+  assert.ok(warned(eidolon('aquatic', unchained(1), { subtype: 'demon' }), /biped, quadruped or serpentine/));
+});
+
+test('an angel eidolon gains its resistances, wings, DR and immunities as the summoner levels', () => {
+  const at = (lv) => eidolon('biped', unchained(lv), { subtype: 'angel' });
+  assert.equal(at(1).defenses.resist, 'acid 5, cold 5');
+  assert.equal(at(4).defenses.resist, 'acid 5, cold 5, electricity 10, fire 10');
+  assert.match(at(8).speed, /fly 30 ft\. \(good\)/);
+  assert.equal(at(12).defenses.dr, '5/evil');
+  const sixteen = at(16);
+  assert.equal(sixteen.defenses.resist, 'electricity 10, fire 10');
+  assert.match(sixteen.defenses.immune, /acid/);
+  assert.match(sixteen.defenses.immune, /cold/);
+  assert.ok(warned(eidolon('quadruped', unchained(1), { subtype: 'angel' }), /can only be biped/));
+  assert.ok(warned(eidolon('biped', unchained(1, 'CE'), { subtype: 'angel' }), /won’t come when called/));
+  assert.equal(eidolon('biped', unchained(8), { subtype: 'archon', subtypePicks: { ability: 'cha' } }).abilities.cha, 13);
+  assert.equal(eidolon('biped', unchained(4), { subtype: 'archon' }).pool.size, 4); // +1 point at 4th level
+});
+
+test('alignment steps', () => {
+  assert.ok(withinOneStep('NG', 'LG'));
+  assert.ok(withinOneStep('N', 'CN'));
+  assert.ok(!withinOneStep('LG', 'CG'));
+  assert.ok(!withinOneStep('LG', 'N'));
+});
+
+test('evolutions check summoner level, base form, what they need and how often they can be taken', () => {
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'pounce' }] }), /only for quadruped/));
+  assert.ok(warned(eidolon('biped', summoner(3), { evolutions: [{ key: 'energy-attacks', choice: 'fire' }] }), /5th level/));
+  assert.ok(warned(eidolon('quadruped', summoner(5), { evolutions: [{ key: 'sting' }] }), /needs the tail evolution/));
+  assert.ok(warned(eidolon('biped', summoner(4), { evolutions: [{ key: 'improved-natural-armor' }, { key: 'improved-natural-armor' }] }), /can be taken 1 time/));
+  assert.ok(!warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'improved-natural-armor' }, { key: 'improved-natural-armor' }] }), /natural armor can/));
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'ability-increase', choice: 'str' }, { key: 'ability-increase', choice: 'str' }] }), /one score 1 time/));
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'skilled', choice: 'Stealth' }, { key: 'skilled', choice: 'Stealth' }] }), /different each time/));
+  assert.ok(warned(eidolon('biped', unchained(5), { subtype: 'angel', evolutions: [{ key: 'bite' }] }), /isn’t open to angel/));
+  assert.ok(warned(eidolon('biped', unchained(5), { subtype: 'demon', evolutions: [{ key: 'immunity', choice: 'fire' }] }), /7th level/));
+});
+
+test('evolutions change speed, resistance, attacks and size the way their text says', () => {
+  const legs = eidolon('biped', summoner(4), { evolutions: [{ key: 'limbs', choice: 'legs' }] });
+  assert.match(legs.speed, /^40 ft\./);
+  assert.match(eidolon('serpentine', summoner(2), { evolutions: [{ key: 'climb' }] }).speed, /climb 40 ft\./);
+  assert.equal(eidolon('biped', summoner(10), { evolutions: [{ key: 'resistance', choice: 'fire' }] }).defenses.resist, 'fire 15');
+  const big = eidolon('biped', summoner(8), { evolutions: [{ key: 'large' }, { key: 'slam' }] });
+  assert.equal(big.size, 'Large');
+  assert.equal(big.reach, 10);
+  assert.deepEqual(big.attacks.map((a) => a.damage.split(/[+-]/)[0]), ['1d6', '2d6']); // claws 1d6, slam 2d6 when Large
+  const rake = eidolon('quadruped', summoner(4), { evolutions: [{ key: 'rake' }] });
+  assert.ok(rake.attacks.some((a) => /rake/.test(a.name) && a.note));
+  const breath = eidolon('biped', summoner(9), { evolutions: [{ key: 'breath-weapon', choice: 'fire' }, { key: 'breath-extra' }] });
+  assert.ok(breath.abilityNotes.some((n) => /7d6 fire, Reflex DC \d+ half, 2\/day/.test(n)), breath.abilityNotes.join(' | '));
+  assert.equal(eidolon('biped', summoner(9), { evolutions: [{ key: 'spell-resistance' }] }).defenses.sr, 20);
+  const fire = eidolon('biped', summoner(5), { evolutions: [{ key: 'energy-attacks', choice: 'fire' }] });
+  assert.match(fire.attacks[0].text, /plus 1d6 fire/);
+});
+
+test('an eidolon is sent back at negative hit points equal to its Con; an animal dies there', () => {
+  const e = eidolon('biped', summoner(1), { hpCurrent: -13 });
+  assert.equal(e.hp.status, 'sent back to its home plane');
+  const wolf = (hp) => companionSheet({ kind: 'animal', base: 'wolf', name: 'W', hpCurrent: hp }, { classes: [{ id: 'pf1e:crb:classes/druid', levels: 1 }] });
+  assert.equal(wolf(-3).hp.status, 'dying');
+  assert.equal(wolf(-15).hp.status, 'dead');
+  assert.equal(wolf(0).hp.status, 'disabled');
+});
+
+test('feats, conditions, size and barding change a companion’s numbers', () => {
+  const druid = { classes: [{ id: 'pf1e:crb:classes/druid', levels: 3 }] };
+  const plain = companionSheet({ kind: 'animal', base: 'dog', name: 'D' }, druid);
+  const featured = companionSheet({ kind: 'animal', base: 'dog', name: 'D', feats: ['Skill Focus (Perception)', 'Weapon Focus (bite)', 'Improved Natural Attack (bite)'] }, druid);
+  const skill = (s, n) => s.skills.find((k) => k.name === n).total;
+  assert.equal(skill(featured, 'Perception') - skill(plain, 'Perception'), 3);
+  assert.equal(featured.attacks[0].bonus - plain.attacks[0].bonus, 1);
+  assert.match(featured.attacks[0].damage, /^1d6/); // a Small dog's 1d4 bite, one step up
+  assert.equal(skill(plain, 'Stealth'), plain.mods.dex + 4); // Small: +4 Stealth
+  const shaken = companionSheet({ kind: 'animal', base: 'dog', name: 'D', conditions: ['shaken'] }, druid);
+  assert.equal(plain.attacks[0].bonus - shaken.attacks[0].bonus, 2);
+  assert.equal(plain.saves.will - shaken.saves.will, 2);
+  const barded = companionSheet({ kind: 'animal', base: 'dog', name: 'D', armor: { name: 'Studded leather barding', bonus: 3, maxDex: 5, check: -1 } }, druid);
+  assert.equal(barded.ac.total - plain.ac.total, 3);
+  assert.equal(skill(plain, 'Stealth') - skill(barded, 'Stealth'), 1);
+});
+
+test('the Core Rulebook animals match the book: a crocodile gains no natural armor at 4th, a deinonychus gains 2 claws', () => {
+  assert.equal(ANIMAL_BY_KEY['crocodile-alligator'].adv.natural, undefined);
+  assert.equal(ANIMAL_BY_KEY['dinosaur-deinonychus-velociraptor'].adv.attacks, '2 talons (1d8), bite (1d6), 2 claws (1d4)');
+  const horse = companionSheet({ kind: 'animal', base: 'horse', name: 'H' }, { classes: [{ id: 'pf1e:crb:classes/druid', levels: 1 }] });
+  assert.ok(horse.attacks.find((a) => /hooves/.test(a.name)).secondary);
+});
