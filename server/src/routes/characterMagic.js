@@ -7,6 +7,7 @@ import { giveItem, itemFromRequest, MAX_ITEMS } from '../lib/giveItem.js';
 import { usableOf } from '../../../shared/pf1e/homebrew.js';
 import { displaced, freeSpot, spotsFor } from '../../../shared/pf1e/slots.js';
 import { isMaterialFor } from '../../../shared/pf1e/materials.js';
+import { cleanSpecial } from '../../../shared/pf1e/specialAbilities.js';
 import { syncCombat, changingEffects, addCondition } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
@@ -313,14 +314,17 @@ export function addMagicRoutes(router, loadForUser) {
   // PATCH /:id/items/:itemId { enhancement?, material? }  ->  makes a weapon, armor or shield +1 to +5, or of a special material
   router.patch('/:id/items/:itemId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    if (req.body.enhancement !== undefined || req.body.material !== undefined) {
+    if (req.body.enhancement !== undefined || req.body.material !== undefined || req.body.special !== undefined) {
       const item = c.items.find((i) => i.id === idParam(req.params.itemId));
       if (!item) throw new HttpError(404, 'That item isn’t on this sheet');
       if (item.category === 'gear') throw new HttpError(400, 'Only weapons, armor and shields have an enhancement and material');
       const enhancement = req.body.enhancement === undefined ? item.enhancement : wholeIn(req.body.enhancement, -5, 10, 'Enhancement must be from −5 to +10');
       const material = req.body.material === undefined ? item.material : req.body.material || null;
       if (!isMaterialFor(material, item.category)) throw new HttpError(400, `A ${item.category} can’t be made of that`);
-      await query('UPDATE character_items SET enhancement = $1, material = $2 WHERE id = $3', [enhancement, material, item.id]);
+      // Special abilities (flaming, fortification) need the enhancement bonus they ride on.
+      const { special, problem } = cleanSpecial(req.body.special === undefined ? item.special : req.body.special, item.category, enhancement);
+      if (problem) throw new HttpError(400, problem);
+      await query('UPDATE character_items SET enhancement = $1, material = $2, special = $3 WHERE id = $4', [enhancement, material, JSON.stringify(special), item.id]);
       await reply(req, res, null);
       return;
     }
@@ -337,6 +341,16 @@ export function addMagicRoutes(router, loadForUser) {
     if (!item.identified) item.name = item.unknownName || 'the unidentified item';
     await query('DELETE FROM character_items WHERE id = $1', [item.id]);
     await reply(req, res, `Removed ${item.name}.`);
+  }));
+
+  // POST /:id/items/:itemId/shoot  ->  uses up one arrow, bolt or bullet; the last one leaves the inventory
+  router.post('/:id/items/:itemId/shoot', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const item = await anyItemOf(c, idParam(req.params.itemId));
+    if (item.category !== 'gear') throw new HttpError(400, 'Only ammunition can be shot');
+    if (item.quantity > 1) await query('UPDATE character_items SET quantity = quantity - 1 WHERE id = $1', [item.id]);
+    else await query('DELETE FROM character_items WHERE id = $1', [item.id]);
+    await reply(req, res, item.quantity > 1 ? `${item.quantity - 1} ${item.name} left.` : `That was the last of the ${item.name}.`);
   }));
 
   // POST /:id/items/:itemId/use { targetId? }  ->  drinks, throws or uses an item, applies what it does, and uses it up

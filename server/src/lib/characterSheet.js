@@ -15,13 +15,15 @@ export const itemFromRow = (i) => ({
   attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
   quantity: i.quantity, charges: i.charges, useId: i.use_id,
   description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name, material: i.material,
-  slot: i.slot, wornAt: i.worn_at, pounds: i.weight_lbs ?? (i.weight == null ? null : Number(i.weight)),
+  slot: i.slot, wornAt: i.worn_at, pounds: i.weight_lbs ?? (i.weight == null ? null : Number(i.weight)), special: i.special || [],
 });
 
 /** Pounds from a rules entry's weight: "3 lbs." -> 3, "1/2 lb." -> 0.5, "—" -> 0. */
-export function poundsOf(text) {
+// Gear sold in bundles (arrows at 1 gp/20) weighs that much for the bundle, so one counts a share of it.
+export function poundsOf(text, price) {
+  const per = Number(/\/\s*(\d+)\s*$/.exec(String(price || '').trim())?.[1]) || 1;
   const m = /(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*lbs?/i.exec(String(text || '').replace(/,/g, ''));
-  return m ? (m[2] ? Number(m[1]) / Number(m[2]) : Number(m[1])) : 0;
+  return m ? (m[2] ? Number(m[1]) / Number(m[2]) : Number(m[1]) / per) : 0;
 }
 
 export async function loadCharacter(db, id) {
@@ -54,7 +56,7 @@ export async function loadCharacter(db, id) {
   // Each item's weight from its rules entry ("3 lbs.", "1/2 lb."), or its own for homebrew gear.
   const entryIds = items.rows.map((i) => i.entry_id).filter(Boolean);
   const weights = entryIds.length
-    ? Object.fromEntries((await db.query("SELECT id, data->>'weight' AS weight FROM rule_entries WHERE id = ANY($1)", [entryIds])).rows.map((r) => [r.id, poundsOf(r.weight)]))
+    ? Object.fromEntries((await db.query("SELECT id, data->>'weight' AS weight, data->>'price' AS price FROM rule_entries WHERE id = ANY($1)", [entryIds])).rows.map((r) => [r.id, poundsOf(r.weight, r.price)]))
     : {};
   for (const i of items.rows) i.weight_lbs = weights[i.entry_id] ?? (i.weight == null ? 0 : Number(i.weight));
   const tables = await borrowedTables(db);
