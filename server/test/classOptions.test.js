@@ -344,4 +344,9 @@ test('hunter animal foci and shifter aspects read with their numbers', async () 
   assert.match(fixes.get('pf1e:acg:class-features/hunter-animal-focus/bat'), /darkvision to a range of 60 feet/);
   assert.match(fixes.get('pf1e:uw:class-features/shifter-aspect/minor-aspect-of-the-bull'), /\+2 enhancement bonus to your Strength/);
   assert.match(fixes.get('pf1e:acg:class-features/shaman/touch-of-flame'), /3 \+ her Charisma modifier/);
+  assert.match(fixes.get('pf1e:pu:abilities/unchained-rage-power/accurate-stance'), /\+1 competence bonus on melee attack rolls/);
+  assert.match(fixes.get('pf1e:ha:abilities/lich-corruption/bleak-aura-gift'), /1 point of negative energy damage for every 2 manifestation levels/);
+  // Character-sheet stubs ("Acrobatics: X/day") are taken out; the real rules are elsewhere in the library.
+  const removed = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/pf1e-removed.json', import.meta.url), 'utf8'));
+  assert.ok(removed.includes('pf1e:pu:abilities/certainty/acrobatics') && removed.includes('pf1e:uw:abilities/favored-class-bonus-output/movement-bonus'));
 });
