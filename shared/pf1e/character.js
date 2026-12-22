@@ -9,7 +9,7 @@ import { sumConditions } from './conditions.js';
 import { WEAPONS, armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
 import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
-import { mythicBoosts, mythicSheet } from './mythic.js';
+import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
@@ -287,8 +287,14 @@ export function computeCharacter(c) {
     .filter((g) => g.bonuses.length);
   // A familiar's gift to its master counts the same way (see companions.js).
   const gifts = (c.companionGifts || []).filter(Boolean);
+  // Mythic path abilities that are always on, like Enduring Armor or Enhanced Ability (see mythic.js).
+  const mfx = mythicEffects(choices.mythic);
+  for (const [target, text, from] of mfx.notes) note(target, text, from);
+  if (mfx.immune.length) note('saves', `Immune to ${mfx.immune.join('; ')}`, 'Mythic');
+  if (mfx.senses.length) note('other', `Senses: ${mfx.senses.join(', ')}`, 'Mythic');
+  for (const name of mfx.unpicked) warnings.push(`${name}: pick what it applies to in the Mythic step.`);
   for (const g of gifts) for (const n of g.notes || []) note('skills', n, g.name);
-  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts]);
+  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects]);
   // Armor and shield worn, with any special material (see materials.js).
   const worn = (c.items || []).filter((i) => i.equipped !== false);
   const wornArmor = worn.find((i) => i.category === 'armor');
@@ -346,7 +352,7 @@ export function computeCharacter(c) {
       const v = b.value + (b.ab ? (b.positive ? Math.max(0, m[b.ab]) : m[b.ab]) : 0);
       return { name: b.source, bonuses: [{ stat: b.stat, type: b.type, value: b.most != null ? Math.min(b.most, v) : v }] };
     });
-  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...archBonuses, ...classBonuses]);
+  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...archBonuses, ...classBonuses]);
 
   // Feats, with what each one does.
   const chosenFeats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
@@ -384,16 +390,21 @@ export function computeCharacter(c) {
   // Armor and shield. Fighter armor training lowers the armor's check penalty and raises its max Dex.
   const training = features.armorTraining;
   // Mage armor and the shield spell don't add to worn armor or a shield: the bigger one counts.
-  const armorBonus = Math.max(armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0, fx('ac', ['armor']));
+  // Armored Might (mythic) makes worn armor's bonus half again as big, up to half the tier.
+  const armorOwn = armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0;
+  const might = armor && mfx.armoredMight ? Math.min(Math.floor(armorOwn / 2), mfx.armoredMight) : 0;
+  const armorBonus = Math.max(armorOwn + might, fx('ac', ['armor']));
+  // Armor Master (mythic) takes away light armor's check penalty and max Dex, then medium's and heavy's, and a shield's penalty.
+  const mastered = armor && ['light', 'medium', 'heavy'].slice(0, mfx.armorMaster).includes(weight);
   const shieldFocus = shield ? sum(feats.map((f) => f.info?.shieldBonus || 0)) : 0;
   const shieldBonus = Math.max(shield ? (shield.armorBonus || 0) + (shield.enhancement || 0) + shieldFocus : 0, fx('ac', ['shield']));
   // What the character carries (CRB Table: Carrying Capacity): a medium or heavy load limits Dex to AC and adds a
   // check penalty, like armor; the worse of the two counts.
   const carry = carryingLoad((c.items || []).reduce((n, i) => n + (Number(i.pounds) || 0) * (i.quantity || 1), 0), scores.str, race.size);
-  const armorMaxDex = armor?.maxDex == null ? Infinity : armor.maxDex + training;
+  const armorMaxDex = armor?.maxDex == null || mastered ? Infinity : armor.maxDex + training;
   const maxDex = Math.min(armorMaxDex, shield?.maxDex == null ? Infinity : shield.maxDex, carry.maxDex);
-  const armorCheck = Math.min((armor ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
-    + (shield ? Math.min(0, shield.armorCheck || 0) : 0), carry.check);
+  const armorCheck = Math.min((armor && !mastered ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
+    + (shield && !mfx.armorMaster ? Math.min(0, shield.armorCheck || 0) : 0), carry.check);
   if (carry.load === 'overloaded') warnings.push(`Carrying ${carry.carried} lb., more than a heavy load (${carry.heavy} lb.): the character can only move 5 feet a round.`);
 
   // AC. Dodge bonuses and Dex are lost when flat-footed; natural armor and the monk's bonus are not.
@@ -450,6 +461,12 @@ export function computeCharacter(c) {
   if (cond.halfSpeed) speed = Math.floor(speed / 10) * 5;
   const otherSpeeds = ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
   if (features.fly && !race.fly) otherSpeeds.push(`fly ${features.fly} ft.`);
+  // Climbing and Swimming Master (mythic): a speed equal to the land speed, or 30 feet more than the race's.
+  for (const k of mfx.speeds) {
+    const at = otherSpeeds.findIndex((x) => x.startsWith(k));
+    if (at >= 0) otherSpeeds[at] = `${k} ${race[k] + 30} ft.`; else otherSpeeds.push(`${k} ${speed} ft.`);
+  }
+  if (mfx.fly && !otherSpeeds.some((x) => x.startsWith('fly'))) otherSpeeds.push(`fly ${mfx.fly} ft.`);
 
   // Weapon attacks.
   const groupBonus = (w) => {
@@ -638,7 +655,7 @@ export function computeCharacter(c) {
   // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
   const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
     ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...features.dr,
-    ...wornGear.flatMap((g) => g.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type })))];
+    ...wornGear.flatMap((g) => g.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...mfx.dr];
   const drBest = {};
   for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
   const resistBest = {};
@@ -663,7 +680,8 @@ export function computeCharacter(c) {
   // Negative levels lower caster level too.
   if (negativeLevels) for (const sp of spells) { sp.casterLevel = Math.max(0, sp.casterLevel - negativeLevels); sp.concentration -= negativeLevels; }
   // Classes that need an alignment: a paladin is lawful good, a barbarian can't be lawful.
-  for (const k of classes) {
+  // Beyond Morality (mythic) means no alignment, so none of this applies.
+  for (const k of mfx.beyondMorality ? [] : classes) {
     const allowed = CLASS_ALIGNMENT[k.id];
     if (allowed && c.alignment && !allowed.includes(c.alignment)) warnings.push(`${k.name} needs to be ${allowed.join(', ')}; this character is ${c.alignment}.`);
   }

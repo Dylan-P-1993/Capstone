@@ -69,6 +69,12 @@ export const BASE_ABILITIES = [
 ].map(([tier, name, slug, text]) => ({ tier, name, id: `${BASE}${slug}`, text }));
 
 /** How many tiers a mythic build has. */
+// Path abilities that can be taken more than once, and how many times. Every other one, once.
+const REPEATS = { 'extra-mythic-power': 3, 'armor-master': 3, 'impervious-body': 3, 'enhanced-ability': 6, 'quick-recovery': 2, 'mythic-sight': 2,
+  farwalker: 2, 'fast-healing': 3, confidence: 3, 'supreme-stealth': 3, 'blessed-companion': 3, 'defensive-move': 10 };
+/** How many times a path ability can be taken. */
+export const timesAllowed = (id) => REPEATS[String(id || '').split('/').pop()] || 1;
+
 export const mythicTier = (mythic) => (mythic ? (mythic.tierLevels || []).length : 0);
 /** The die surge adds: d6, then d8 at 4th tier, d10 at 7th and d12 at 10th. */
 export const surgeDie = (tier) => (tier >= 10 ? '1d12' : tier >= 7 ? '1d10' : tier >= 4 ? '1d8' : '1d6');
@@ -117,7 +123,7 @@ export function mythicProblems(mythic, level) {
     const counts = {};
     for (const id of abilities) counts[id] = (counts[id] || 0) + 1;
     for (const [id, n] of Object.entries(counts)) {
-      if (n > (id === EXTRA_MYTHIC_POWER ? 3 : 1)) problems.push('Mythic: each path ability can only be picked once (Extra Mythic Power up to three times).');
+      if (n > timesAllowed(id)) problems.push(timesAllowed(id) > 1 ? `Mythic: a path ability is picked more than the ${timesAllowed(id)} times it allows.` : 'Mythic: that path ability can only be picked once.');
     }
     if (abilities.length < tier) problems.push(`Mythic: choose ${tier - abilities.length} more path abilit${tier - abilities.length === 1 ? 'y' : 'ies'}.`);
 
@@ -144,6 +150,9 @@ export function cleanMythic(mythic, level = 20) {
     feature: typeof mythic.feature === 'string' ? mythic.feature : '',
     abilities: list(mythic.abilities).filter((id) => typeof id === 'string'),
     boosts: list(mythic.boosts).filter((ab) => ABILITIES.includes(ab)),
+    // A path ability's own pick, by its place in the abilities list, like the ability Enhanced Ability raises: { 2: 'str' }.
+    picks: Object.fromEntries(Object.entries(mythic.picks && typeof mythic.picks === 'object' ? mythic.picks : {})
+      .filter(([i, v]) => /^\d+$/.test(i) && typeof v === 'string' && v.length <= 40)),
   };
 }
 
@@ -179,4 +188,84 @@ export function mythicSheet(mythic, { conScore }) {
     boosts: (mythic.boosts || []).slice(0, boostCount(tier)),
     capstone: tier >= MAX_TIER ? path.capstone : null,
   };
+}
+
+// Path abilities that are always on, by the last part of their rules id: what each does to the sheet at a tier,
+// taken n times, with the player's picks. Abilities that spend mythic power stay as their rules text.
+const PATH_EFFECTS = {
+  'enduring-armor': (t) => ({ bonuses: [{ stat: 'ac', type: 'armor', value: 3 + t }] }),
+  'impossible-speed': () => ({ bonuses: [{ stat: 'speed', type: 'untyped', value: 30 }] }),
+  'climbing-master': () => ({ bonuses: [{ stat: 'skill:Climb', type: 'racial', value: 8 }], speed: 'climb' }),
+  'swimming-master': () => ({ bonuses: [{ stat: 'skill:Swim', type: 'racial', value: 8 }], speed: 'swim' }),
+  'eldritch-flight': (t) => ({ bonuses: [{ stat: 'skill:Fly', type: 'untyped', value: t }], ...(t >= 6 && { fly: 60 }) }),
+  'impervious-body': (t, n) => ({ dr: { type: 'epic', value: 5 * n } }),
+  'enhanced-ability': (t, n, picks) => ({ bonuses: [...new Set(picks)].filter((ab) => ABILITIES.includes(ab)).map((ab) => ({ stat: ab, type: 'untyped', value: 2 })) }),
+  'armor-master': (t, n) => ({ armorMaster: Math.min(3, n) }),
+  'armored-might': (t) => ({ armoredMight: Math.max(1, Math.floor(t / 2)) }),
+  'pierce-the-darkness': () => ({ sense: 'darkvision 60 ft. (or 60 ft. more)' }),
+  'mythic-sight': (t, n) => ({ sense: n > 1 ? 'blindsense 30 ft., true seeing' : 'blindsense 30 ft.' }),
+  'tongues': () => ({ note: ['other', 'Understands and speaks any language, as tongues'] }),
+  'adamantine-mind': (t) => ({ note: ['saves', `+${t} on saves against mind-affecting effects`] }),
+  'immovable': (t) => ({ note: ['cmd', `+${t} to CMD against bull rush, drag, reposition and trip`] }),
+  'impeccable-balance': () => ({ note: ['cmd', '+10 to CMD against trip'] }),
+  'knowledgeable-guardian': (t) => ({ note: ['skills', `+${2 * t} on Knowledge checks to identify monsters`] }),
+  'ever-ready': (t) => ({ note: ['attack', `+${t} on attack and damage rolls for attacks of opportunity, which it can make while flat-footed`] }),
+  'precision': () => ({ note: ['attack', 'Full attack: the extra attacks from a high BAB are 5 higher (no higher than the BAB)'] }),
+  'divine-countenance': () => ({ note: ['skills', '+5 on Diplomacy or Intimidate requests to helpful creatures within one step of its alignment'] }),
+  'persuasive-countenance': () => ({ note: ['skills', '+5 on Diplomacy or Intimidate requests to helpful creatures'] }),
+  'fearless': () => ({ immune: 'non-mythic fear' }),
+  'pure-body': () => ({ immune: 'non-mythic disease and poison' }),
+  'pure-senses': () => ({ immune: 'non-mythic blindness and deafness' }),
+  'sleepless': () => ({ immune: 'sleep effects (needs no sleep)' }),
+  'unchanging': () => ({ immune: 'non-mythic polymorph and petrification' }),
+  'mythic-sustenance': () => ({ immune: 'inhaled poisons (needs no food, drink or air)' }),
+  'sustained-by-faith': () => ({ note: ['other', 'Needs no food, water or sleep'] }),
+  'indomitable': (t, n, picks) => ({ immune: picks.length ? picks.join(', ') : 'one condition (pick it in the build)' }),
+  'beyond-morality': () => ({ beyondMorality: true, note: ['other', 'Has no alignment: class alignment rules don’t apply'] }),
+  'longevity': () => ({ note: ['other', 'Can’t die of old age; no physical penalties from aging'] }),
+  'arcane-endurance': () => ({ note: ['other', 'Spell durations use caster level +4'] }),
+};
+// Path abilities whose pick the build asks for: [what to pick, the choices].
+export const PATH_PICKS = {
+  'enhanced-ability': ['Ability score', ABILITIES],
+  indomitable: ['Condition', ['bleed', 'blinded', 'confused', 'dazed', 'deafened', 'entangled', 'fatigued', 'frightened', 'shaken', 'sickened', 'staggered']],
+};
+const slugOf = (id) => String(id || '').split('/').pop();
+/** The pick a path ability asks for, from its rules id, or null. */
+export const pathPickFor = (id) => PATH_PICKS[slugOf(id)] || null;
+
+/**
+ * What a mythic character's always-on path abilities do to the sheet:
+ * { effects: [{ name, bonuses }], dr: [{ type, value }], notes: [[target, text, name]], immune: [], senses: [],
+ *   speeds: [], fly, armorMaster, armoredMight, beyondMorality, unpicked: [names] }.
+ * names: rules id -> name, for where each bonus comes from.
+ */
+export function mythicEffects(mythic, names = {}) {
+  const out = { effects: [], dr: [], notes: [], immune: [], senses: [], speeds: [], fly: 0, armorMaster: 0, armoredMight: 0, beyondMorality: false, unpicked: [] };
+  const tier = Math.min(mythicTier(mythic), MAX_TIER);
+  if (!tier || !MYTHIC_PATHS[mythic?.path]) return out;
+  const ids = (mythic.abilities || []).slice(0, tier);
+  const done = new Set();
+  ids.forEach((id) => {
+    const slug = slugOf(id);
+    const fn = PATH_EFFECTS[slug];
+    if (!fn || done.has(slug)) return;
+    done.add(slug);
+    const n = ids.filter((x) => slugOf(x) === slug).length;
+    const picks = ids.map((x, i) => (slugOf(x) === slug ? mythic.picks?.[i] : null)).filter(Boolean);
+    const name = names[id] || slug.replace(/-/g, ' ').replace(/^./, (ch) => ch.toUpperCase());
+    if (PATH_PICKS[slug] && picks.length < n) out.unpicked.push(name);
+    const r = fn(tier, n, picks);
+    if (r.bonuses?.length) out.effects.push({ name, bonuses: r.bonuses });
+    if (r.dr) out.dr.push(r.dr);
+    if (r.note) out.notes.push([r.note[0], r.note[1], name]);
+    if (r.immune) out.immune.push(r.immune);
+    if (r.sense) out.senses.push(r.sense);
+    if (r.speed) out.speeds.push(r.speed);
+    if (r.fly) out.fly = Math.max(out.fly, r.fly);
+    if (r.armorMaster) out.armorMaster = r.armorMaster;
+    if (r.armoredMight) out.armoredMight = r.armoredMight;
+    if (r.beyondMorality) out.beyondMorality = true;
+  });
+  return out;
 }
