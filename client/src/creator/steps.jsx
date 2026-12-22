@@ -8,7 +8,7 @@ import { applyRace } from '../../../shared/pf1e/races.js';
 import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { featChoice } from '../../../shared/pf1e/feats.js';
-import { FINESSE, GEAR_GROUPS } from '../../../shared/pf1e/equipment.js';
+import { FINESSE, GEAR_GROUPS, WEAPONS } from '../../../shared/pf1e/equipment.js';
 import MaterialSelect from '../items/MaterialSelect.jsx';
 import { MAGIC_GROUPS, MAGIC_ITEMS, magicItem } from '../../../shared/pf1e/magicItems.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
@@ -54,6 +54,21 @@ export function ConceptStep({ build, update, options }) {
           ))}
         </select>
       </label>
+      <div className="add-row">
+        <label>
+          Deity or ideal <span className="muted small">(optional; type any name)</span>
+          <input value={build.choices.deity?.name || ''} maxLength={60}
+            onChange={(e) => update({ choices: { ...build.choices, deity: { ...build.choices.deity, name: e.target.value } } })} />
+        </label>
+        <label>
+          Favored weapon
+          <select value={build.choices.deity?.weapon || ''}
+            onChange={(e) => update({ choices: { ...build.choices, deity: { ...build.choices.deity, weapon: e.target.value || null } } })}>
+            <option value="">None</option>
+            {[...WEAPONS].sort((a, b) => a.name.localeCompare(b.name)).map((w) => <option key={w.key}>{w.name}</option>)}
+          </select>
+        </label>
+      </div>
 
       <fieldset>
         <legend>Race</legend>

@@ -3,7 +3,7 @@ import { useApi } from '../hooks/useApi.js';
 import { KNOWLEDGES, SKILLS } from '../../../shared/pf1e/character.js';
 import { GEAR_GROUPS, WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
 import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
-import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
+import { TERRAINS, needsTerrain, raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { classFeatures } from '../../../shared/pf1e/classFeatures.js';
 import { signed } from './format.js';
 
@@ -335,6 +335,16 @@ export function RaceOptions({ race, build, update }) {
                   </label>
                   <p className="small">{a.summary}</p>
                   {on && a.choose && <TraitPicks alt={a} picks={picks[a.slug] || []} onPick={(i, v) => setPick(a, i, v)} build={build} />}
+                  {on && needsTerrain(a) && (
+                    <div className="edit-row">
+                      <select value={choices.altTraitTerrain?.[a.slug] || ''} aria-label={`${a.name} terrain`}
+                        onChange={(e) => set({ altTraitTerrain: { ...choices.altTraitTerrain, [a.slug]: e.target.value } })}>
+                        <option value="">Terrain its spells work in…</option>
+                        {TERRAINS.map((t) => <option key={t}>{t}</option>)}
+                      </select>
+                      <small className="muted"> Needs Charisma 11 or more.</small>
+                    </div>
+                  )}
                 </li>
               );
             })}

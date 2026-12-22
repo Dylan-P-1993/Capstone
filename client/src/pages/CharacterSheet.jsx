@@ -578,6 +578,12 @@ function LanguagesAndProficiency({ s }) {
   const extra = (s.languages?.slots || 0) - (s.languages?.picked?.length || 0);
   return (
     <section className="languages">
+      {s.deity && (
+        <p className="feature-line">
+          <strong>Deity:</strong> {s.deity.name || 'unnamed'}
+          {s.deity.weapon && <span className="muted"> · favored weapon {s.deity.weapon.toLowerCase()}</span>}
+        </p>
+      )}
       <p className="feature-line">
         <strong>Languages:</strong> {s.languages?.known.join(', ') || 'none'}
         {extra > 0 && <span className="muted small"> · {extra} more to pick (change the build)</span>}
