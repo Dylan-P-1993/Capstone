@@ -13,7 +13,7 @@ import { mythicBoosts, mythicSheet } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
-import { CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
+import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -273,6 +273,9 @@ export function computeCharacter(c) {
   // Conditions. Uncanny dodge keeps Dex to AC when flat-footed.
   const conditions = c.conditions || [];
   const cond = sumConditions(conditions);
+  // Negative levels: −1 on attacks, saves, skills and ability checks each (and CMD, hit points and caster level below).
+  const negativeLevels = Math.max(0, Math.min(40, Number(c.negativeLevels) || 0));
+  if (negativeLevels) for (const k of ['attack', 'saves', 'skillsAll', 'abilityChecks']) cond[k] -= negativeLevels;
   // Bonuses from spells and potions (see magic.js).
   // Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends.
   const wornGear = (c.items || []).filter((i) => i.equipped !== false && i.bonuses?.length).map((i) => ({ name: i.name, bonuses: i.bonuses }));
@@ -308,7 +311,14 @@ export function computeCharacter(c) {
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
     const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (features.abilities[ab] || 0) + (cond[ab] || 0) + fxBase(ab));
-    abilities[ab] = { base: c.abilities[ab], score, mod: mod(score) };
+    // Drain lowers the score itself; damage costs −1 on everything the ability does for every 2 points.
+    const drain = Math.max(0, Number(c.abilityDrain?.[ab]) || 0);
+    const damage = Math.max(0, Number(c.abilityDamage?.[ab]) || 0);
+    const drained = Math.max(0, score - drain);
+    abilities[ab] = { base: c.abilities[ab], score: drained, mod: mod(drained) - Math.floor(damage / 2), ...(damage && { damage }), ...(drain && { drain }) };
+    if (damage && damage >= drained) {
+      warnings.push(`${ab.toUpperCase()} damage equals the score: ${ab === 'con' ? 'the character dies' : ab === 'str' || ab === 'dex' ? 'the character is helpless' : 'the character is unconscious'}.`);
+    }
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
   const scores = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].score]));
@@ -354,7 +364,10 @@ export function computeCharacter(c) {
   const hitDice = perLevel('hitDice');
   const dieHp = hitDice.reduce((s, d, i) => s + (i === 0 ? d : d / 2 + 1), 0);
   const toughness = hasFeat('toughness') ? Math.max(3, level) : 0;
-  const hpMax = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0);
+  // Each negative level costs 5 hit points.
+  const hpBase = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0) - 5 * negativeLevels;
+  const hpMax = level > 0 ? Math.max(1, hpBase) : hpBase;
+  if (negativeLevels && negativeLevels >= level && level > 0) warnings.push(`${negativeLevels} negative levels, as many as the character’s level: the character dies.`);
 
   // Armor and shield. Fighter armor training lowers the armor's check penalty and raises its max Dex.
   const training = features.armorTraining;
@@ -362,10 +375,14 @@ export function computeCharacter(c) {
   const armorBonus = Math.max(armor ? (armor.armorBonus || 0) + (armor.enhancement || 0) : 0, fx('ac', ['armor']));
   const shieldFocus = shield ? sum(feats.map((f) => f.info?.shieldBonus || 0)) : 0;
   const shieldBonus = Math.max(shield ? (shield.armorBonus || 0) + (shield.enhancement || 0) + shieldFocus : 0, fx('ac', ['shield']));
+  // What the character carries (CRB Table: Carrying Capacity): a medium or heavy load limits Dex to AC and adds a
+  // check penalty, like armor; the worse of the two counts.
+  const carry = carryingLoad((c.items || []).reduce((n, i) => n + (Number(i.pounds) || 0) * (i.quantity || 1), 0), scores.str, race.size);
   const armorMaxDex = armor?.maxDex == null ? Infinity : armor.maxDex + training;
-  const maxDex = Math.min(armorMaxDex, shield?.maxDex == null ? Infinity : shield.maxDex);
-  const armorCheck = (armor ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
-    + (shield ? Math.min(0, shield.armorCheck || 0) : 0);
+  const maxDex = Math.min(armorMaxDex, shield?.maxDex == null ? Infinity : shield.maxDex, carry.maxDex);
+  const armorCheck = Math.min((armor ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
+    + (shield ? Math.min(0, shield.armorCheck || 0) : 0), carry.check);
+  if (carry.load === 'overloaded') warnings.push(`Carrying ${carry.carried} lb., more than a heavy load (${carry.heavy} lb.): the character can only move 5 feet a round.`);
 
   // AC. Dodge bonuses and Dex are lost when flat-footed; natural armor and the monk's bonus are not.
   const dexToAc = cond.loseDexToAc ? Math.min(0, Math.min(m.dex, maxDex)) : Math.min(m.dex, maxDex);
@@ -406,15 +423,15 @@ export function computeCharacter(c) {
   const cmb = cmbBab + cmbAbility + size.cmb + cond.attack + fxAttack + fx('cmb');
   // Armor limits Dex to AC but not to CMD.
   const cmdDex = cond.loseDexToAc ? Math.min(0, m.dex) : m.dex;
-  const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther + fx('cmd');
+  const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther + fx('cmd') - negativeLevels;
 
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
   const slowed = !race.armorDoesNotSlow
-    && ((weight === 'medium' && training < 1) || (weight === 'heavy' && training < 2));
+    && ((weight === 'medium' && training < 1) || (weight === 'heavy' && training < 2) || carry.load !== 'light');
   const raceSpeed = race.speed + (race.speedBonus || 0);
   let speed = slowed ? slowedSpeed(raceSpeed) : raceSpeed;
-  if (features.fastMovement && weight !== 'heavy') speed += features.fastMovement;
-  if (features.monkSpeed && !armor && !shield) speed += features.monkSpeed;
+  if (features.fastMovement && weight !== 'heavy' && carry.load !== 'heavy' && carry.load !== 'overloaded') speed += features.fastMovement;
+  if (features.monkSpeed && !armor && !shield && carry.load === 'light') speed += features.monkSpeed;
   if (hasFeat('fleet') && (weight === 'none' || weight === 'light')) speed += 5;
   speed += fx('speed');
   // Blinded, entangled and exhausted halve speed, rounded down to a 5-foot square.
@@ -601,6 +618,13 @@ export function computeCharacter(c) {
 
   const languages = languagesOf(race, classes, m, c.skills, choices.languages, warnings);
   const spells = spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)));
+  // Negative levels lower caster level too.
+  if (negativeLevels) for (const sp of spells) { sp.casterLevel = Math.max(0, sp.casterLevel - negativeLevels); sp.concentration -= negativeLevels; }
+  // Classes that need an alignment: a paladin is lawful good, a barbarian can't be lawful.
+  for (const k of classes) {
+    const allowed = CLASS_ALIGNMENT[k.id];
+    if (allowed && c.alignment && !allowed.includes(c.alignment)) warnings.push(`${k.name} needs to be ${allowed.join(', ')}; this character is ${c.alignment}.`);
+  }
   const abilityTexts = classAbilities(classes, choices, m);
   const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
     classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
@@ -621,7 +645,9 @@ export function computeCharacter(c) {
     abilityCheck: cond.abilityChecks,
     level,
     abilities,
-    hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0 },
+    hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0, nonlethal: Math.max(0, Number(c.nonlethal) || 0) },
+    // Ability damage and drain, negative levels: what's worn the character down until it heals or is restored
+    wear: { negativeLevels, damage: Object.fromEntries(ABILITIES.filter((ab) => abilities[ab].damage).map((ab) => [ab, abilities[ab].damage])), drain: Object.fromEntries(ABILITIES.filter((ab) => abilities[ab].drain).map((ab) => [ab, abilities[ab].drain])) },
     ac,
     bab,
     saves,
@@ -630,6 +656,8 @@ export function computeCharacter(c) {
     cmd,
     attacks,
     armorCheck,
+    // { carried, light, medium, heavy, load } in pounds
+    load: carry,
     skills,
     skillRanks: { available: ranksAvailable, spent: ranksSpent },
     featSlots: { available: featSlots, chosen: chosenFeats.length },
@@ -686,4 +714,27 @@ function proficiencyWords(prof, familiar) {
   if (armor.length) kinds.push(`${armor.join(armor.length === 3 ? ', ' : ' and ').replace(/, (heavy)$/, ' and $1')} armor`);
   if (prof.shields) kinds.push(prof.tower ? 'all shields' : 'shields (not tower)');
   return { kinds: kinds.filter(Boolean), weapons: [...prof.weapons].sort(), familiar };
+}
+
+// Heavy loads by Strength score 1-29 (CRB Table: Carrying Capacity); every 10 more Strength carries 4 times as much.
+const HEAVY = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 115, 130, 150, 175, 200, 230, 260, 300, 350, 400, 460, 520, 600, 700, 800, 920, 1040, 1200, 1400];
+const CARRY_SIZE = { Fine: 1 / 8, Diminutive: 1 / 4, Tiny: 1 / 2, Small: 3 / 4, Medium: 1, Large: 2, Huge: 4, Gargantuan: 8, Colossal: 16 };
+/** The load the character carries: { carried, light, medium, heavy, load, maxDex, check }. */
+export function carryingLoad(carried, str, size = 'Medium') {
+  let heavy = 0;
+  if (str > 0) {
+    let s = str;
+    let times = 1;
+    while (s > 29) { s -= 10; times *= 4; }
+    heavy = HEAVY[s] * times * (CARRY_SIZE[size] || 1);
+  }
+  const light = Math.floor(heavy / 3);
+  const medium = Math.floor((heavy * 2) / 3);
+  const lbs = Math.round(carried * 100) / 100;
+  const load = lbs <= light ? 'light' : lbs <= medium ? 'medium' : lbs <= heavy ? 'heavy' : 'overloaded';
+  return {
+    carried: lbs, light, medium, heavy: Math.floor(heavy), load,
+    maxDex: load === 'light' ? Infinity : load === 'medium' ? 3 : 1,
+    check: load === 'light' ? 0 : load === 'medium' ? -3 : -6,
+  };
 }
