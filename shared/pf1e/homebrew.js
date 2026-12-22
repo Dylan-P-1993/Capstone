@@ -90,6 +90,12 @@ export function cleanItem(raw) {
   };
   if (!whole(item.priceCp) || item.priceCp < 0 || item.priceCp > 100000000) return { problem: 'Price must be 0 or more.' };
   if (!whole(item.enhancement) || item.enhancement < -5 || item.enhancement > 10) return { problem: 'Enhancement must be from −5 to +10.' };
+  // Its weight in pounds, for carrying capacity. Left out, it weighs nothing.
+  if (r.pounds !== undefined && r.pounds !== null && r.pounds !== '') {
+    const w = Number(r.pounds);
+    if (!Number.isFinite(w) || w < 0 || w > 10000) return { problem: 'Weight must be 0 or more pounds.' };
+    item.pounds = Math.round(w * 100) / 100;
+  }
 
   if (r.category === 'weapon') {
     item.damageDice = String(r.damageDice ?? '').trim();

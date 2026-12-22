@@ -433,7 +433,8 @@ export function addMagicRoutes(router, loadForUser) {
       const { hp, level } = (await loadCharacter(client, c.id)).sheet;
       const healed = Math.max(0, Math.min(level, hp.max - hp.current));
       await client.query(
-        `UPDATE characters SET hp_current = hp_current + $1, hp_temp = 0, spell_slots_used = '{}', mythic_power_used = 0, daily_used = '{}',
+        `UPDATE characters SET hp_current = hp_current + $1, hp_temp = 0, spell_slots_used = '{}', mythic_power_used = 0, daily_used = '{}', nonlethal = 0,
+           ability_damage = (SELECT COALESCE(jsonb_object_agg(key, value::int - 1) FILTER (WHERE value::int > 1), '{}') FROM jsonb_each_text(ability_damage)),
            updated_at = now() WHERE id = $2`, [healed, c.id]);
       await client.query('UPDATE character_spells SET times_cast = 0 WHERE character_id = $1', [c.id]);
       await syncCombat(client, c.id);
@@ -443,6 +444,8 @@ export function addMagicRoutes(router, loadForUser) {
         c.sheet.spells.length ? 'gets every spell back' : null,
         c.sheet.mythic ? 'gets mythic power back' : null,
         c.sheet.daily?.some((a) => a.used > 0) ? 'gets daily abilities back' : null,
+        c.sheet.hp.nonlethal ? 'shakes off nonlethal damage' : null,
+        Object.keys(c.sheet.wear?.damage || {}).length ? 'heals 1 point of each ability damage' : null,
         ended ? `${ended} effect${ended === 1 ? ' ends' : 's end'}` : null,
       ].filter(Boolean);
       return parts.length ? `${c.name} rests for the night: ${listWords(parts)}.` : `${c.name} rests for the night.`;

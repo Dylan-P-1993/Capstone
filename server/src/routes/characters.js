@@ -171,6 +171,35 @@ characters.patch('/:id/mythic-power', wrap(async (req, res) => {
   res.json({ mythic: { powerUsed: used, powerMax: m.powerMax } });
 }));
 
+// PATCH /api/characters/:id/wear { abilityDamage?, abilityDrain?, negativeLevels?, nonlethal? }  ->  the character
+// Ability damage and drain ({ str: 2 }), negative levels and nonlethal damage, set by the player or the GM.
+const ABILITY_KEYS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+const abilityPoints = (raw, what) => {
+  if (raw === undefined) return undefined;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, `${what} must list abilities`);
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (!ABILITY_KEYS.includes(k) || !Number.isInteger(v) || v < 0 || v > 60) throw new HttpError(400, `${what} must be whole numbers from 0 to 60 for each ability`);
+    if (v) out[k] = v;
+  }
+  return out;
+};
+characters.patch('/:id/wear', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const b = req.body || {};
+  const damage = abilityPoints(b.abilityDamage, 'Ability damage');
+  const drain = abilityPoints(b.abilityDrain, 'Ability drain');
+  const levels = b.negativeLevels === undefined ? undefined : Number(b.negativeLevels);
+  const nonlethal = b.nonlethal === undefined ? undefined : Number(b.nonlethal);
+  if (levels !== undefined && (!Number.isInteger(levels) || levels < 0 || levels > 40)) throw new HttpError(400, 'Negative levels must be from 0 to 40');
+  if (nonlethal !== undefined && (!Number.isInteger(nonlethal) || nonlethal < 0 || nonlethal > 10000)) throw new HttpError(400, 'Nonlethal damage must be 0 or more');
+  await query(
+    `UPDATE characters SET ability_damage = COALESCE($2, ability_damage), ability_drain = COALESCE($3, ability_drain),
+       negative_levels = COALESCE($4, negative_levels), nonlethal = COALESCE($5, nonlethal), updated_at = now() WHERE id = $1`,
+    [c.id, damage ?? null, drain ?? null, levels ?? null, nonlethal ?? null]);
+  res.json({ character: await loadForUser(req) });
+}));
+
 // PATCH /api/characters/:id/daily { key, used }  ->  { daily: [...] }
 // Uses spent today of one ability with daily uses (see dailyUses.js), from 0 up to the most it has.
 characters.patch('/:id/daily', wrap(async (req, res) => {

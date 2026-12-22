@@ -80,12 +80,12 @@ export async function giveItem(db, characterId, item, { quantity = 1, identified
   for (let n = 0; n < rows; n++) {
     await db.query(
       `INSERT INTO character_items (character_id, name, category, armor_bonus, max_dex, armor_check, enhancement, damage_dice, crit,
-         attack_ability, ranged, two_handed, equipped, quantity, charges, use_id, description, bonuses, custom_use, identified, unknown_name, entry_id, material, slot, worn_at)
+         attack_ability, ranged, two_handed, equipped, quantity, charges, use_id, description, bonuses, custom_use, identified, unknown_name, entry_id, material, slot, worn_at, weight)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-               (SELECT id FROM rule_entries WHERE id = $22), $23, $24, $25)`,
+               (SELECT id FROM rule_entries WHERE id = $22), $23, $24, $25, $26)`,
       [characterId, item.name, item.category, item.armorBonus ?? 0, item.maxDex ?? null, item.armorCheck ?? 0, item.enhancement ?? 0,
         item.damageDice ?? null, item.crit ?? null, item.attackAbility ?? null, Boolean(item.ranged), Boolean(item.twoHanded), equipped,
         charged ? 1 : quantity, item.charges ?? null, item.useId ?? null, item.description ?? '', JSON.stringify(item.bonuses ?? []),
-        item.customUse ? JSON.stringify(item.customUse) : null, identified, item.unknownName ?? '', item.entryId ?? null, item.material || null, item.slot || null, n === 0 ? wornAt : null]);
+        item.customUse ? JSON.stringify(item.customUse) : null, identified, item.unknownName ?? '', item.entryId ?? null, item.material || null, item.slot || null, n === 0 ? wornAt : null, item.pounds ?? null]);
   }
 }

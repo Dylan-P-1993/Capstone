@@ -15,8 +15,14 @@ export const itemFromRow = (i) => ({
   attackAbility: i.attack_ability, ranged: i.ranged, twoHanded: i.two_handed, equipped: i.equipped,
   quantity: i.quantity, charges: i.charges, useId: i.use_id,
   description: i.description, bonuses: i.bonuses, customUse: i.custom_use, unknownName: i.unknown_name, material: i.material,
-  slot: i.slot, wornAt: i.worn_at,
+  slot: i.slot, wornAt: i.worn_at, pounds: i.weight_lbs ?? (i.weight == null ? null : Number(i.weight)),
 });
+
+/** Pounds from a rules entry's weight: "3 lbs." -> 3, "1/2 lb." -> 0.5, "—" -> 0. */
+export function poundsOf(text) {
+  const m = /(\d+(?:\.\d+)?)(?:\s*\/\s*(\d+))?\s*lbs?/i.exec(String(text || '').replace(/,/g, ''));
+  return m ? (m[2] ? Number(m[1]) / Number(m[2]) : Number(m[1])) : 0;
+}
 
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
@@ -45,6 +51,12 @@ export async function loadCharacter(db, id) {
        FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft" FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
   ]);
+  // Each item's weight from its rules entry ("3 lbs.", "1/2 lb."), or its own for homebrew gear.
+  const entryIds = items.rows.map((i) => i.entry_id).filter(Boolean);
+  const weights = entryIds.length
+    ? Object.fromEntries((await db.query("SELECT id, data->>'weight' AS weight FROM rule_entries WHERE id = ANY($1)", [entryIds])).rows.map((r) => [r.id, poundsOf(r.weight)]))
+    : {};
+  for (const i of items.rows) i.weight_lbs = weights[i.entry_id] ?? (i.weight == null ? 0 : Number(i.weight));
   const tables = await borrowedTables(db);
   const loaded = await classesWithOptions(db, classes.rows.map((c) => c.class_id));
 
@@ -83,6 +95,8 @@ export async function loadCharacter(db, id) {
     hpCurrent: ch.hp_current,
     hpTemp: ch.hp_temp,
     mythicPowerUsed: ch.mythic_power_used,
+    alignment: ch.alignment,
+    abilityDamage: ch.ability_damage || {}, abilityDrain: ch.ability_drain || {}, negativeLevels: ch.negative_levels || 0, nonlethal: ch.nonlethal || 0,
     dailyUsed: ch.daily_used || {},
   };
   const sheet = computeCharacter(input);

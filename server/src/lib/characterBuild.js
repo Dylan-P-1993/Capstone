@@ -238,16 +238,16 @@ export async function saveBuildParts(client, characterId, input) {
   await client.query(
     `INSERT INTO character_items (character_id, entry_id, name, category, armor_bonus, max_dex, armor_check,
        enhancement, damage_dice, crit, attack_ability, ranged, two_handed, equipped, quantity, charges, use_id,
-       description, bonuses, custom_use, unknown_name, material, slot, worn_at)
+       description, bonuses, custom_use, unknown_name, material, slot, worn_at, weight)
      SELECT $1, e.id, i.name, i.category, coalesce(i."armorBonus", 0), i."maxDex", coalesce(i."armorCheck", 0),
             coalesce(i.enhancement, 0), i."damageDice", i.crit, i."attackAbility",
             coalesce(i.ranged, false), coalesce(i."twoHanded", false), coalesce(i.equipped, true),
             coalesce(i.quantity, 1), i.charges, i."useId",
-            coalesce(i.description, ''), coalesce(i.bonuses, '[]'), i."customUse", coalesce(i."unknownName", ''), nullif(i.material, ''), i.slot, i."wornAt"
+            coalesce(i.description, ''), coalesce(i.bonuses, '[]'), i."customUse", coalesce(i."unknownName", ''), nullif(i.material, ''), i.slot, i."wornAt", i.pounds
      FROM json_to_recordset($2) AS i("entryId" text, name text, category text, "armorBonus" int, "maxDex" int,
             "armorCheck" int, enhancement int, "damageDice" text, crit text, "attackAbility" text,
             ranged boolean, "twoHanded" boolean, equipped boolean, quantity int, charges int, "useId" text,
-            description text, bonuses jsonb, "customUse" jsonb, "unknownName" text, material text, slot text, "wornAt" text)
+            description text, bonuses jsonb, "customUse" jsonb, "unknownName" text, material text, slot text, "wornAt" text, pounds numeric)
      -- Links to the rules only if that entry really exists; otherwise it's custom gear.
      LEFT JOIN rule_entries e ON e.id = i."entryId"`,
     // Each worn item gets its place on the body (see slots.js).
