@@ -17,6 +17,7 @@ import Inventory from '../sheet/Inventory.jsx';
 import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
 import Skills from '../sheet/Skills.jsx';
+import Companions from '../sheet/Companions.jsx';
 import { npcSummary } from '../../../shared/pf1e/npc.js';
 
 const ABILITY_NAMES = {
@@ -348,6 +349,7 @@ export default function CharacterSheet() {
       <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
       <GearSlots ch={ch} onCharacter={replace} />
       <Inventory ch={ch} party={party} onCharacter={replace} />
+      <Companions ch={ch} />
       <section>
         <h2>Feats</h2>
         <ul className="feat-list">

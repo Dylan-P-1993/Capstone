@@ -17,6 +17,7 @@ import RuleEntry from './pages/RuleEntry.jsx';
 import CharacterSheet, { CharacterRedirect } from './pages/CharacterSheet.jsx';
 import CharacterCreator from './pages/CharacterCreator.jsx';
 import LevelUp from './pages/LevelUp.jsx';
+import CompanionSheet from './pages/CompanionSheet.jsx';
 import EncountersPage from './pages/EncountersPage.jsx';
 import MapPage from './pages/MapPage.jsx';
 import WorldPage from './pages/WorldPage.jsx';
@@ -75,6 +76,7 @@ export default function App() {
               <Route path="characters/:characterId" element={<CharacterSheet />} />
               <Route path="characters/:characterId/edit" element={<CharacterCreator />} />
               <Route path="characters/:characterId/level-up" element={<LevelUp />} />
+              <Route path="characters/:characterId/companions/:companionId" element={<CompanionSheet />} />
               <Route path="campaigns" element={<Campaigns />} />
               <Route path="notes" element={<NotesPage />} />
               <Route path="dice" element={<DicePage />} />
@@ -100,6 +102,7 @@ export default function App() {
               <Route path="characters/:characterId" element={<CharacterSheet />} />
               <Route path="characters/:characterId/edit" element={<CharacterCreator />} />
               <Route path="characters/:characterId/level-up" element={<LevelUp />} />
+              <Route path="characters/:characterId/companions/:companionId" element={<CompanionSheet />} />
               <Route path="combat" element={<EncountersPage />} />
               <Route path="map" element={<MapPage />} />
               <Route path="world" element={<WorldPage />} />
