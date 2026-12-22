@@ -166,6 +166,11 @@ export default function CharacterSheet() {
       const { daily } = await api(`/characters/${ch.id}/daily`, { method: 'PATCH', body: { key: ability.key, used } });
       update({ sheet: { ...s, daily } });
     });
+  const shoot = (itemId) =>
+    run(async () => {
+      const { character } = await api(`/characters/${ch.id}/items/${itemId}/shoot`, { method: 'POST' });
+      replace(character);
+    });
   const setWear = (body) =>
     run(async () => {
       const { character } = await api(`/characters/${ch.id}/wear`, { method: 'PATCH', body });
@@ -308,6 +313,18 @@ export default function CharacterSheet() {
                 <td>
                   <span {...ruleProps({ id: ch.items.find((i) => i.name === a.name && i.category === 'weapon')?.entryId })}>{a.label || a.name}</span>
                   {a.note && <div className="muted small">{a.note}</div>}
+                  {a.powers?.map((p) => <div key={p} className="muted small">{p}</div>)}
+                  {a.ammo && (
+                    <div className={`small ${a.ammo.count ? 'muted' : 'warn-text'}`}>
+                      {a.ammo.count ? `${a.ammo.count} ${a.ammo.name} left` : 'Out of ammunition'}
+                      {a.ammo.count > 0 && ch.canEdit && (
+                        <>
+                          {' '}
+                          <button type="button" className="link-button" aria-label={`Shoot ${a.name}`} onClick={() => shoot(a.ammo.itemId)}>Shoot</button>
+                        </>
+                      )}
+                    </div>
+                  )}
                 </td>
                 <td>{a.attacks}</td>
                 <td>{a.damage ?? '—'}</td>

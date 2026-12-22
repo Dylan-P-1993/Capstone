@@ -1229,3 +1229,6 @@ body.has-ad-bar { padding-bottom: 104px; }
 .wear { margin: 0.3rem 0; }
 .wear-form input.score-input { width: 3.2rem; }
 .load-line { margin: 0.3rem 0; }
+.special-abilities summary { cursor: pointer; font-family: var(--caps); color: var(--ink-soft); }
+.special-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.15rem 0.75rem; max-height: 16rem; overflow-y: auto; }
+.warn-text { color: var(--rubric); }
