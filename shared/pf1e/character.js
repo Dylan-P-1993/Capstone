@@ -248,6 +248,7 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
  * @param {Array}  [c.effects]       spells and potions working on the character: [{ name, bonuses: [{ stat, type, value }] }]
  * @param {Array}  [c.spellbook]     spells known or prepared: [{ id, classId, spellId, name, level, prepared, cast }]
  * @param {object} [c.spellSlotsUsed] spontaneous casters' slots used today: { classId: { level: used } }
+ * @param {Array}  [c.companionGifts] what companions give the character, like a cat familiar's Stealth: [{ name, bonuses, notes }]
  */
 export function computeCharacter(c) {
   const choices = c.choices || {};
@@ -284,7 +285,10 @@ export function computeCharacter(c) {
   const wornGear = (c.items || []).filter((i) => i.equipped !== false)
     .map((i) => ({ name: i.name, bonuses: [...(i.bonuses || []), ...(wornAbilities.find((w) => w.item === i)?.bonuses || [])] }))
     .filter((g) => g.bonuses.length);
-  const fxBase = sumEffects([...(c.effects || []), ...wornGear]);
+  // A familiar's gift to its master counts the same way (see companions.js).
+  const gifts = (c.companionGifts || []).filter(Boolean);
+  for (const g of gifts) for (const n of g.notes || []) note('skills', n, g.name);
+  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts]);
   // Armor and shield worn, with any special material (see materials.js).
   const worn = (c.items || []).filter((i) => i.equipped !== false);
   const wornArmor = worn.find((i) => i.category === 'armor');
@@ -342,7 +346,7 @@ export function computeCharacter(c) {
       const v = b.value + (b.ab ? (b.positive ? Math.max(0, m[b.ab]) : m[b.ab]) : 0);
       return { name: b.source, bonuses: [{ stat: b.stat, type: b.type, value: b.most != null ? Math.min(b.most, v) : v }] };
     });
-  const fx = sumEffects([...(c.effects || []), ...wornGear, ...archBonuses, ...classBonuses]);
+  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...archBonuses, ...classBonuses]);
 
   // Feats, with what each one does.
   const chosenFeats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
@@ -373,7 +377,7 @@ export function computeCharacter(c) {
   const dieHp = hitDice.reduce((s, d, i) => s + (i === 0 ? d : d / 2 + 1), 0);
   const toughness = hasFeat('toughness') ? Math.max(3, level) : 0;
   // Each negative level costs 5 hit points.
-  const hpBase = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0) - 5 * negativeLevels;
+  const hpBase = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0) + fx('hp') - 5 * negativeLevels;
   const hpMax = level > 0 ? Math.max(1, hpBase) : hpBase;
   if (negativeLevels && negativeLevels >= level && level > 0) warnings.push(`${negativeLevels} negative levels, as many as the character’s level: the character dies.`);
 
@@ -690,6 +694,8 @@ export function computeCharacter(c) {
     ac,
     bab,
     saves,
+    // Saves from class levels alone, which a familiar can use in place of its own
+    baseSaves: { fortitude: best('fortitude'), reflex: best('reflex'), will: best('will') },
     initiative,
     cmb,
     cmd,

@@ -1,0 +1,89 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { companionSheet, familiarGift, masterLevelFor, parseAttacks, ANIMALS } from '../../shared/pf1e/companions.js';
+import { computeCharacter } from '../../shared/pf1e/character.js';
+
+const druid = (levels) => [{ id: 'pf1e:crb:classes/druid', name: 'Druid', levels }];
+
+test('a wolf companion grows Large at 7th level, as the Core Rulebook table and its advancement say', () => {
+  const young = companionSheet({ kind: 'animal', base: 'wolf', name: 'Fang' }, { classes: druid(1) });
+  assert.equal(young.size, 'Medium');
+  assert.equal(young.hd, 2);
+  assert.equal(young.abilities.str, 13);
+  assert.equal(young.attacks[0].text, 'bite +2 (1d6+1 plus trip)'); // BAB +1, Str +1; one attack adds 1-1/2 Str
+  const grown = companionSheet({ kind: 'animal', base: 'wolf', name: 'Fang', increases: ['str'] }, { classes: druid(7) });
+  assert.equal(grown.size, 'Large');
+  assert.equal(grown.abilities.str, 24); // 13 + 8 advancement + 2 table + 1 increase
+  assert.equal(grown.ac.total, 19); // 10 + Dex 2 + natural 8 − 1 size
+  assert.equal(grown.hp.max, 51); // 6d8 at 4.5 each, plus Con +4 each
+  assert.equal(grown.attacks[0].text, 'bite +10 (1d8+10 plus trip)');
+  assert.deepEqual(grown.saves, { fortitude: 9, reflex: 7, will: 3 });
+  assert.ok(grown.special.includes('devotion'));
+});
+
+test('a ranger’s companion is 3 levels behind, and levels from both classes stack', () => {
+  assert.equal(masterLevelFor('animal', [{ id: 'pf1e:crb:classes/ranger', name: 'Ranger', levels: 6 }]).level, 3);
+  assert.equal(masterLevelFor('animal', [...druid(2), { id: 'pf1e:crb:classes/ranger', name: 'Ranger', levels: 5 }]).level, 4);
+  const none = companionSheet({ kind: 'animal', base: 'dog', name: 'Rex' }, { name: 'Bob', classes: [{ id: 'pf1e:crb:classes/fighter', levels: 5 }] });
+  assert.match(none.warnings.join(' '), /no levels in a class that gives/);
+});
+
+test('companions warn about too many feats, skill ranks over their Hit Dice and missing ability increases', () => {
+  const s = companionSheet({ kind: 'animal', base: 'dog', name: 'Rex', feats: ['Dodge', 'Toughness', 'Run'], skills: { Perception: 3, Diplomacy: 1 } }, { classes: druid(4) });
+  assert.match(s.warnings.join(' '), /3 feats picked, but it has 2/);
+  assert.match(s.warnings.join(' '), /Diplomacy/); // Int 2 animals can only learn animal skills
+  assert.match(s.warnings.join(' '), /ability score increase/);
+  assert.equal(s.ac.total - companionSheet({ kind: 'animal', base: 'dog', name: 'Rex' }, { classes: druid(4) }).ac.total, 1); // Dodge
+});
+
+test('a familiar uses half its master’s hit points, its master’s BAB and better saves, and the table’s armor and Int', () => {
+  const master = { classes: [{ id: 'pf1e:crb:classes/wizard', name: 'Wizard', levels: 5 }], bab: 2, hpMax: 27, baseSaves: { fortitude: 1, reflex: 1, will: 4 }, skills: { Stealth: 5 } };
+  const cat = companionSheet({ kind: 'familiar', base: 'cat', name: 'Tom' }, master);
+  assert.equal(cat.hp.max, 13);
+  assert.equal(cat.abilities.int, 8);
+  assert.equal(cat.ac.total, 17); // 10 + Dex 2 + size 2 + natural 3
+  assert.equal(cat.saves.will, 5); // master's +4 beats the cat's +0, plus Wis +1
+  assert.equal(cat.attacks[0].text, '2 claws +6 (1d2-4)'); // BAB 2 + Dex 2 (Weapon Finesse) + size 2
+  assert.ok(cat.special.includes('speak with master'));
+});
+
+test('a familiar’s gift goes on its master’s sheet', () => {
+  const base = { raceId: 'pf1e:crb:races/humans', racialBonus: 'int', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    classes: [{ id: 'pf1e:crb:classes/wizard', name: 'Wizard', levels: 3, hitDie: 6 }], skills: { Stealth: 1 }, feats: [], items: [], choices: {} };
+  const without = computeCharacter(base);
+  const cat = computeCharacter({ ...base, companionGifts: [familiarGift({ kind: 'familiar', base: 'cat', name: 'Tom' })] });
+  const toad = computeCharacter({ ...base, companionGifts: [familiarGift({ kind: 'familiar', base: 'toad', name: 'Wart' })] });
+  const stealth = (s) => s.skills.find((k) => k.name === 'Stealth').total;
+  assert.equal(stealth(cat) - stealth(without), 3);
+  assert.equal(toad.hp.max - without.hp.max, 3);
+  assert.ok(cat.situational.some((n) => /Alertness/.test(n.text)));
+  assert.equal(familiarGift({ kind: 'animal', base: 'wolf' }), null);
+});
+
+test('an eidolon spends its evolution pool: a bite, more Strength, Large size', () => {
+  const summoner = (levels) => ({ classes: [{ id: 'pf1e:apg:classes/summoner', name: 'Summoner', levels }] });
+  const e = companionSheet({ kind: 'eidolon', base: 'biped', name: 'Zed', increases: ['str'],
+    evolutions: [{ key: 'bite' }, { key: 'ability-increase', choice: 'str' }, { key: 'skilled', choice: 'Perception' }] }, summoner(5));
+  assert.equal(e.abilities.str, 21); // 16 + 2 table + 2 evolution + 1 increase
+  assert.deepEqual(e.pool, { size: 8, spent: 4 });
+  assert.deepEqual(e.attacks.map((a) => a.text), ['2 claws +9 (1d4+5)', 'bite +9 (1d6+5)']);
+  assert.equal(e.skills.find((s) => s.name === 'Perception').total, 8); // skilled +8
+  assert.deepEqual(e.saves, { fortitude: 5, reflex: 3, will: 4 }); // biped: good Fort and Will
+  const big = companionSheet({ kind: 'eidolon', base: 'quadruped', name: 'Brute', increases: ['str', 'con'], evolutions: [{ key: 'large' }] }, summoner(10));
+  assert.equal(big.size, 'Large');
+  assert.equal(big.attacks[0].damage.split('+')[0], '1d8'); // bite steps up from 1d6
+  const over = companionSheet({ kind: 'eidolon', base: 'biped', name: 'Zed', evolutions: [{ key: 'large' }] }, summoner(1));
+  assert.match(over.warnings.join(' '), /4 evolution points spent, but the pool has 3/);
+  assert.match(over.warnings.join(' '), /8th level/);
+});
+
+test('natural attacks read from text, and every animal has scores and an advancement level', () => {
+  assert.deepEqual(parseAttacks('bite (1d4 plus trip), 2 claws (1d3)').map((a) => [a.count, a.name, a.dice, a.rider]),
+    [[1, 'bite', '1d4', 'trip'], [2, 'claws', '1d3', null]]);
+  assert.equal(parseAttacks('bite (1d4), 2 hooves* (1d6)')[1].secondary, true);
+  assert.ok(ANIMALS.length > 90);
+  for (const a of ANIMALS) {
+    assert.ok([4, 7, 9].includes(a.at), a.name);
+    assert.ok(a.size && a.speed && a.scores.length === 6, a.name);
+  }
+});
