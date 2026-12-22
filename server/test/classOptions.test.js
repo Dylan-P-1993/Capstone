@@ -287,7 +287,8 @@ test('no setting names: the setting’s places, gods and people are said plainly
   const NAMES = ['Golarion', 'Absalom', 'Varisia', 'Sandpoint', 'Cheliax', 'Katapesh', 'Pharasma', 'Sarenrae', 'Iomedae', 'Rovagug', 'Baba Yaga', 'Ezren', 'Valeros',
     'Kalistrade', 'Xin-Shalast', 'Deskari', 'Baphomet', 'Kortash Khain', 'Riddleport', 'Pathfinder Society', 'Hellknight', 'Sczarni', 'Pharast', 'Uskwood'];
   const RE = new RegExp(`(?<![A-Za-z])(${NAMES.join('|')})(?![a-z])`);
-  const textOf = (r) => `${r.name} ${r.summary || ''} ${r.bodyHtml.replace(/<[^>]+>/g, ' ')} ${JSON.stringify(r.data || {})}`;
+  // A source line names its book as the license needs, even when the title names a place.
+  const textOf = (r) => `${r.name} ${r.summary || ''} ${r.bodyHtml.replace(/<p class="source">[\s\S]*?<\/p>/g, ' ').replace(/<[^>]+>/g, ' ')} ${JSON.stringify(r.data || {})}`;
   const fixed = new Set();
   for (const file of [...EXTRA_FILES(), CLASS_OPTIONS_FILE, ARCHETYPES_FILE]) {
     for await (const batch of readRuleBatches(file)) {
