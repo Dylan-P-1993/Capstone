@@ -199,6 +199,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
       raceSkills,
       raceSkillFocus: race.skillFocusChoice ? choices.raceSkillFocus || null : null,
       altTraits: Array.isArray(choices.altTraits) ? choices.altTraits : [],
+      // Bonus languages picked, as names; the sheet keeps only the ones the character can learn.
+      languages: Array.isArray(choices.languages) ? choices.languages.filter((l) => typeof l === 'string' && l.length <= 30).slice(0, 30) : [],
       // Picks only for traits taken, as lists of words.
       altTraitPicks: Object.fromEntries(Object.entries(choices.altTraitPicks && typeof choices.altTraitPicks === 'object' ? choices.altTraitPicks : {})
         .filter(([slug, list]) => (choices.altTraits || []).includes(slug) && Array.isArray(list)).map(([slug, list]) => [slug, list.filter((p) => typeof p === 'string').slice(0, 4)])),

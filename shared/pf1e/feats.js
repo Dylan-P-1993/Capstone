@@ -35,6 +35,9 @@ export const FEATS = {
   // Weapons
   'weapon-finesse': { finesse: true },
   'weapon-focus': { choice: 'weapon', attack: 1 },
+  // Proficiency with one more weapon (see proficiency in character.js).
+  'martial-weapon-proficiency': { choice: 'weapon' },
+  'exotic-weapon-proficiency': { choice: 'weapon' },
   'greater-weapon-focus': { choice: 'weapon', attack: 1 },
   'weapon-specialization': { choice: 'weapon', damage: 2 },
   'greater-weapon-specialization': { choice: 'weapon', damage: 2 },

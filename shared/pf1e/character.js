@@ -6,13 +6,14 @@ import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 import { missingChoices, optionFeatures } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
-import { armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
+import { WEAPONS, armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
 import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
 import { mythicBoosts, mythicSheet } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
+import { CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -427,6 +428,40 @@ export function computeCharacter(c) {
     const mine = weaponGroups(w).map((g) => groups.indexOf(g)).filter((i) => i >= 0 && i < features.weaponTraining);
     return mine.length ? features.weaponTraining - Math.min(...mine) : 0;
   };
+  // Weapon and armor proficiency: the classes', the race's weapon familiarity, and proficiency feats.
+  const prof = { simple: false, martial: false, weapons: new Set(), light: false, medium: false, heavy: false, shields: false, tower: false };
+  for (const k of classes.filter((x) => x.levels > 0)) {
+    const p = CLASS_PROFICIENCY[k.id];
+    if (!p) continue;
+    for (const key of ['simple', 'martial', 'light', 'medium', 'heavy', 'shields', 'tower']) prof[key] = prof[key] || p[key];
+    for (const w of p.weapons) prof.weapons.add(w);
+  }
+  for (const w of race.weaponFamiliarity?.weapons || []) prof.weapons.add(w);
+  for (const ft of feats) {
+    const slug = ft.id.split('feats/')[1] || '';
+    if (slug === 'simple-weapon-proficiency') prof.simple = true;
+    if ((slug === 'martial-weapon-proficiency' || slug === 'exotic-weapon-proficiency') && ft.choice) prof.weapons.add(ft.choice);
+    if (slug.startsWith('armor-proficiency/')) prof[slug.split('/')[1]] = true;
+    if (slug === 'shield-proficiency') prof.shields = true;
+    if (slug === 'tower-shield-proficiency') prof.tower = true;
+  }
+  const familiarMartial = race.weaponFamiliarity?.martial || [];
+  // A character with no classes yet (or a homebrew weapon) isn't held back.
+  const checksProficiency = classes.some((x) => x.levels > 0 && CLASS_PROFICIENCY[x.id]);
+  const proficientWith = (w) => {
+    const known = WEAPONS.find((x) => x.name === w.name);
+    if (!checksProficiency || !known || known.name === 'Unarmed strike' || prof.weapons.has(known.name)) return true;
+    if (known.proficiency === 'simple') return prof.simple || prof.martial;
+    if (known.proficiency === 'martial') return prof.martial;
+    // "Treats any weapon with the word dwarven in its name as a martial weapon."
+    return prof.martial && familiarMartial.some((word) => known.name.toLowerCase().includes(word));
+  };
+  const armorProficient = !armor || !checksProficiency || prof[armor.weight];
+  const shieldProficient = !shield || !checksProficiency || (/tower/i.test(shield.name) ? prof.tower : prof.shields);
+  // Armor or a shield you aren't proficient with puts its armor check penalty on your attack rolls.
+  const unskilledArmor = (armorProficient ? 0 : Math.min(0, armor.armorCheck || 0)) + (shieldProficient ? 0 : Math.min(0, shield.armorCheck || 0));
+  if (!armorProficient) warnings.push(`Not proficient with ${armor.name}: its armor check penalty applies to attack rolls.`);
+  if (!shieldProficient) warnings.push(`Not proficient with ${shield.name}: its armor check penalty applies to attack rolls.`);
   const forWeapon = (w, key) => sum(feats.filter((f) => f.choice === w.name).map((f) => (f.info?.[key] === true ? 1 : f.info?.[key] || 0)));
   const attacks = worn.filter((i) => i.category === 'weapon').map((w) => {
     const ability = w.attackAbility || (w.ranged ? 'dex' : 'str');
@@ -434,8 +469,9 @@ export function computeCharacter(c) {
     const classWeapon = features.weaponBonus.filter((b) => !w.ranged && b.weapons.includes(w.name));
     const trained = groupBonus(w) + sum(classWeapon.map((b) => b.attack));
     const made = materialWeapon(w);
+    const proficient = proficientWith(w);
     const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + made.attack + forWeapon(w, 'attack') + trained
-      + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack;
+      + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack + (proficient ? 0 : -4) + unskilledArmor;
     // Two-handed weapons add 1½ × a Strength bonus (a penalty still counts once).
     const strDmg = w.ranged ? 0 : (w.twoHanded && m.str > 0 ? Math.floor(m.str * 1.5) : m.str);
     const dmgMod = strDmg + (w.enhancement || 0) + made.damage + forWeapon(w, 'damage') + trained + cond.damage + fxDamage;
@@ -445,6 +481,7 @@ export function computeCharacter(c) {
       name: w.name,
       // "Adamantine katana", and what the material does that the numbers don't show.
       ...((w.material || (w.enhancement > 0 && w.entryId)) && { label: materialName(w), note: made.note }),
+      ...(!proficient && { proficient: false, note: [made.note, 'not proficient (−4)'].filter(Boolean).join('; ') }),
       bonus,
       attacks: iteratives(bonus, bab),
       damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}` : null,
@@ -562,6 +599,7 @@ export function computeCharacter(c) {
   const resistText = [!plainResist && race.resist, ...Object.entries(resistBest).filter(([, v]) => v > 0).map(([t, v]) => `${t} ${v}`)]
     .filter(Boolean).join(', ') || null;
 
+  const languages = languagesOf(race, classes, m, c.skills, choices.languages, warnings);
   const spells = spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)));
   const abilityTexts = classAbilities(classes, choices, m);
   const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
@@ -572,6 +610,10 @@ export function computeCharacter(c) {
     race: race.name,
     // Heritage and alternate racial traits taken: [{ id, name, replaces, description }]
     racialTraits: race.chosenTraits || [],
+    // { known, picked, slots, options }: what the character speaks and can still learn
+    languages,
+    // What the character is proficient with, in words for the sheet
+    proficiency: proficiencyWords(prof, familiarMartial),
     size: race.size,
     speed,
     otherSpeeds,
@@ -613,4 +655,35 @@ export function computeCharacter(c) {
     conditions,
     warnings,
   };
+}
+
+// Bonus languages some classes can pick from, and the one a druid knows.
+const CLASS_LANGUAGES = { cleric: ['Celestial', 'Abyssal', 'Infernal'], druid: ['Sylvan'], wizard: ['Draconic'] };
+const learnable = LANGUAGES.filter((l) => !SECRET_LANGUAGES.includes(l));
+
+/**
+ * Languages: the race's own, Druidic for druids, and one more for each point of Intelligence bonus (from the race's list,
+ * or any for races like humans) and each rank of Linguistics (any language).
+ */
+function languagesOf(race, classes, m, skills = {}, picks = [], warnings = []) {
+  const slug = (k) => /:classes\/([a-z-]+)$/.exec(k.id)?.[1];
+  const start = [...(race.languages?.start || ['Common']), ...(classes.some((k) => slug(k) === 'druid') ? ['Druidic'] : [])];
+  const fromInt = Math.max(0, m.int);
+  const linguistics = Math.max(0, skills.Linguistics || 0);
+  const raceList = race.languages?.bonus === 'any' ? learnable : race.languages?.bonus || [];
+  const options = [...new Set([...raceList, ...classes.flatMap((k) => CLASS_LANGUAGES[slug(k)] || []), ...(linguistics ? learnable : [])])]
+    .filter((l) => !start.includes(l)).sort();
+  const picked = [...new Set((Array.isArray(picks) ? picks : []).filter((l) => options.includes(l)))];
+  const slots = fromInt + linguistics;
+  if (picked.length > slots) warnings.push(`${picked.length} bonus languages picked, but only ${slots} known from Intelligence and Linguistics.`);
+  return { known: [...start, ...picked.slice(0, slots)], picked, slots, options };
+}
+
+/** "Simple and martial weapons, light and medium armor, shields", and the weapons named. */
+function proficiencyWords(prof, familiar) {
+  const kinds = [prof.simple && prof.martial ? 'simple and martial weapons' : prof.simple ? 'simple weapons' : prof.martial ? 'martial weapons' : null];
+  const armor = ['light', 'medium', 'heavy'].filter((w) => prof[w]);
+  if (armor.length) kinds.push(`${armor.join(armor.length === 3 ? ', ' : ' and ').replace(/, (heavy)$/, ' and $1')} armor`);
+  if (prof.shields) kinds.push(prof.tower ? 'all shields' : 'shields (not tower)');
+  return { kinds: kinds.filter(Boolean), weapons: [...prof.weapons].sort(), familiar };
 }

@@ -3,6 +3,7 @@
 // Anything the sheet can't track shows as the trait's rules text instead.
 
 import { ARG_DETAILS, MORE_ALTERNATES } from './moreAlternates.js';
+import { RACE_FAMILIARITY, RACE_LANGUAGES } from './proficiencies.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -319,6 +320,7 @@ const SHARED_PARTS = {
   stability: { situational: 'bull rush and trip' },
   stonecunning: { situational: 'unusual stonework' },
   'energy resistance': { resist: true },
+  'weapon familiarity': { weaponFamiliarity: true },
 };
 const PARTS = {
   dwarves: { hatred: { situational: 'orcs and goblinoids' }, greed: { situational: 'Appraise' }, hardy: { situational: 'poison, spells' } },
@@ -545,7 +547,11 @@ const addPart = (race, add) => {
 export function raceWithOptions(race, raceId, choices = {}) {
   if (!race) return race;
   const slug = raceSlug(raceId);
-  const out = { ...race, skills: { ...race.skills }, situational: [...(race.situational || [])], chosenTraits: [], grantedFeats: [], traitSpells: [] };
+  const out = {
+    ...race, skills: { ...race.skills }, situational: [...(race.situational || [])], chosenTraits: [], grantedFeats: [], traitSpells: [],
+    // Weapons it's proficient with and treats as martial, and the languages it speaks and can learn (see proficiencies.js).
+    weaponFamiliarity: RACE_FAMILIARITY[raceId] || null, languages: RACE_LANGUAGES[raceId] || { start: ['Common'], bonus: 'any' },
+  };
   const parts = { ...SHARED_PARTS, ...PARTS[slug] };
 
   const h = heritagesFor(raceId).find((x) => x.key === choices.heritage);
@@ -586,6 +592,8 @@ export function raceWithOptions(race, raceId, choices = {}) {
     // A feat the trait grants with a pick (Skill Focus in the skill picked), at the levels it comes at.
     if (c?.kind === 'feat') out.grantedFeats.push(...picks.map((p, i) => ({ id: c.feat, choice: p, from: alt.name, level: c.levels?.[i] || 1 })));
     for (const id of alt.grants || []) out.grantedFeats.push({ id, choice: '', from: alt.name, level: 1 });
+    // Languages a trait changes: what it speaks, and what it can learn.
+    if (alt.languages) out.languages = { ...out.languages, ...alt.languages };
     // Spells it can cast once a day, like Fey Magic's.
     if (c?.kind === 'spells') out.traitSpells.push(...picks.map((p) => ({ name: p, from: alt.name })));
     out.chosenTraits.push({ id: alt.id, name: alt.name, replaces: alt.replaces, ...(c && { picks, choose: c }) });
