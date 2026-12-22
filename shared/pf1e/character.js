@@ -312,6 +312,8 @@ export function computeCharacter(c) {
     const needs = wanted - t.picks.length;
     if (needs > 0) warnings.push(`${t.name}: choose ${needs === 1 ? 'one' : needs} ${(WHAT[t.choose.kind] || WHAT.skills)[needs === 1 ? 0 : 1]}.`);
   }
+  for (const name of race.missingTerrain || []) warnings.push(`${name}: pick the terrain its spells work in.`);
+
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
@@ -327,6 +329,7 @@ export function computeCharacter(c) {
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
   const scores = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].score]));
+  if ((race.traitSpells || []).some((t) => t.minCha && scores.cha < t.minCha)) warnings.push('Fey Magic’s spells need Charisma 11 or more, so they don’t work yet.');
 
   // Archetype features worked out for each class's level and the character's scores.
   const archDone = archParts.map((p) => ({ ...p, r: featureAt(p.feature.fx, p.cls.levels, m) }));
@@ -459,6 +462,9 @@ export function computeCharacter(c) {
     for (const w of p.weapons) prof.weapons.add(w);
   }
   for (const w of race.weaponFamiliarity?.weapons || []) prof.weapons.add(w);
+  // Clerics and warpriests are proficient with their deity's favored weapon.
+  const deity = c.choices?.deity || null;
+  if (deity?.weapon && classes.some((k) => /\/(cleric|warpriest)$/.test(k.id))) prof.weapons.add(deity.weapon);
   for (const ft of feats) {
     const slug = ft.id.split('feats/')[1] || '';
     if (slug === 'simple-weapon-proficiency') prof.simple = true;
@@ -670,6 +676,7 @@ export function computeCharacter(c) {
     languages,
     // What the character is proficient with, in words for the sheet
     proficiency: proficiencyWords(prof, familiarMartial),
+    deity,
     size: race.size,
     speed,
     otherSpeeds,
@@ -706,7 +713,8 @@ export function computeCharacter(c) {
     archetypeFeatures: optionTexts,
     // Abilities used so many times a day, with how many are spent today, for the sheet's boxes.
     daily: dailyUses({
-      classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], traitSpells: race.traitSpells || [], usedToday: c.dailyUsed || {},
+      classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
+      traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
       replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
       featIds: feats.map((f) => f.id), spells,
       worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],

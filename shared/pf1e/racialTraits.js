@@ -479,6 +479,11 @@ function pickFits(c, p) {
   return (c.from || []).includes(p);
 }
 /** The picks made for a trait that asks for some: only ones that fit, at most as many as it allows. */
+// The ranger's favored terrains, which Fey Magic picks one of.
+export const TERRAINS = ['Cold', 'Desert', 'Forest', 'Jungle', 'Mountain', 'Plains', 'Planes', 'Swamp', 'Underground', 'Urban', 'Water'];
+/** Traits tied to one terrain: Fey Magic's spells work only there. */
+export const needsTerrain = (alt) => /^fey-magic/.test(alt?.slug || '');
+
 const picksFor = (alt, choices) => {
   const list = choices.altTraitPicks?.[alt.slug];
   return Array.isArray(list) && alt.choose ? list.filter((p) => pickFits(alt.choose, p)).slice(0, picksWanted(alt.choose)) : [];
@@ -595,7 +600,12 @@ export function raceWithOptions(race, raceId, choices = {}) {
     // Languages a trait changes: what it speaks, and what it can learn.
     if (alt.languages) out.languages = { ...out.languages, ...alt.languages };
     // Spells it can cast once a day, like Fey Magic's.
-    if (c?.kind === 'spells') out.traitSpells.push(...picks.map((p) => ({ name: p, from: alt.name })));
+    // Fey Magic's only work in the terrain picked, and only with Charisma 11 or more.
+    const terrain = needsTerrain(alt) && TERRAINS.includes(choices.altTraitTerrain?.[alt.slug]) ? choices.altTraitTerrain[alt.slug] : null;
+    if (c?.kind === 'spells') {
+      out.traitSpells.push(...picks.map((p) => ({ name: p, from: alt.name, ...(needsTerrain(alt) && { minCha: 11, where: terrain }) })));
+    }
+    if (needsTerrain(alt) && !terrain) out.missingTerrain = [...(out.missingTerrain || []), alt.name];
     out.chosenTraits.push({ id: alt.id, name: alt.name, replaces: alt.replaces, ...(c && { picks, choose: c }) });
   }
   return out;

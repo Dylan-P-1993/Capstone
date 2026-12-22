@@ -111,8 +111,8 @@ test('a skill with a kind, and Fey Magic’s spells as daily boxes', () => {
   const art = withTrait('pf1e:crb:races/gnomes', 'Artistic', ['Perform (sing)']);
   assert.equal(art.skills.find((k) => k.name === 'Perform (sing)').total, 2 + art.abilities.cha.mod);
   assert.deepEqual(raceOptionProblems('pf1e:crb:races/gnomes', { altTraits: [traitOf('pf1e:crb:races/gnomes', 'Artistic').slug], altTraitPicks: { [traitOf('pf1e:crb:races/gnomes', 'Artistic').slug]: ['Swim (fast)'] } }), ['Artistic: pick from its list.']);
-  const fey = withTrait('pf1e:crb:races/elves', 'Fey Magic', ['Dancing Lights', 'Ghost Sound', 'Light', 'Goodberry']);
-  assert.deepEqual(fey.daily.filter((a) => a.from === 'Fey Magic').map((a) => [a.name, a.max]), [['Dancing Lights', 1], ['Ghost Sound', 1], ['Light', 1], ['Goodberry', 1]]);
+  const fey = withTrait('pf1e:crb:races/elves', 'Fey Magic', ['Dancing Lights', 'Ghost Sound', 'Light', 'Goodberry'], { abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 12 } });
+  assert.deepEqual(fey.daily.filter((a) => a.from.startsWith('Fey Magic')).map((a) => [a.name, a.max]), [['Dancing Lights', 1], ['Ghost Sound', 1], ['Light', 1], ['Goodberry', 1]]);
   assert.ok(withTrait('pf1e:crb:races/elves', 'Fey Magic', ['Light']).warnings.includes('Fey Magic: choose 3 spells.'));
 });
 
@@ -121,4 +121,21 @@ test('Focused Study asks for one Skill Focus at 1st level and another at 8th', (
   assert.ok(!at(1, ['Perception']).warnings.some((w) => /Focused Study/.test(w)));
   assert.ok(at(8, ['Perception']).warnings.includes('Focused Study: choose one pick for its feat.'));
   assert.equal(at(8, ['Perception', 'Stealth']).grantedFeats.length, 2);
+});
+
+test('Fey Magic picks a terrain and needs Charisma 11 for its spells', async () => {
+  const { computeCharacter } = await import('../../shared/pf1e/character.js');
+  const make = (cha, terrain) => computeCharacter({
+    raceId: 'pf1e:crb:races/humans', racialBonus: 'str', abilities: { str: 14, dex: 12, con: 12, int: 10, wis: 10, cha },
+    classes: [{ id: 'pf1e:crb:classes/fighter', name: 'Fighter', levels: 1, hitDie: 10 }], skills: {}, feats: [], items: [],
+    choices: { altTraits: ['fey-magic'], altTraitPicks: { 'fey-magic': ['Guidance', 'Light', 'Know Direction', 'Entangle'] }, altTraitTerrain: terrain ? { 'fey-magic': terrain } : {} },
+  });
+  const forest = make(12, 'Forest');
+  const row = forest.daily.find((d) => d.name === 'Entangle');
+  assert.ok(row && /forest only/.test(row.source || row.from || JSON.stringify(row)), JSON.stringify(forest.daily));
+  assert.ok(!forest.warnings.some((w) => /Fey Magic/.test(w)), forest.warnings.join(' | '));
+  assert.ok(make(12).warnings.includes('Fey Magic: pick the terrain its spells work in.'));
+  const dull = make(8, 'Forest');
+  assert.ok(dull.warnings.some((w) => /Charisma 11/.test(w)));
+  assert.ok(!dull.daily.some((d) => d.name === 'Entangle'));
 });

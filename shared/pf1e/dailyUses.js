@@ -150,7 +150,7 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
     push(`race:${slug(name)}`, name, base, uses, 'uses');
   }
   // Spells a racial trait lets the character cast once a day, like Fey Magic's.
-  for (const s of traitSpells) push(`race:${slug(s.name)}`, s.name.charAt(0).toUpperCase() + s.name.slice(1), s.from, 1, 'uses');
+  for (const s of traitSpells) push(`race:${slug(s.name)}`, s.name.charAt(0).toUpperCase() + s.name.slice(1), s.where ? `${s.from}, ${s.where.toLowerCase()} only` : s.from, 1, 'uses');
   // A heritage's own spell-like ability, once a day.
   for (const t of raceTraits) {
     const sla = /Uses (.+?) once a day as a spell-like ability/.exec(t.description || '')?.[1];

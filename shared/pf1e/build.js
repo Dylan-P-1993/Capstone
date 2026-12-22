@@ -1,6 +1,7 @@
 // A build is everything the player picks in the creator.
 // The server and the browser both check builds here, so the preview and the server always agree.
 import { SPELL_STATS } from './magic.js';
+import { WEAPONS } from './equipment.js';
 import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js';
 import { RACES } from './races.js';
 import { raceOptionProblems, raceWithOptions } from './racialTraits.js';
@@ -46,6 +47,13 @@ export function classFromEntry({ id, name, data = {} }) {
       ? data.progression.spellsPerDay : null,
   };
 }
+
+const cleanDeity = (d) => {
+  if (!d || typeof d !== 'object') return null;
+  const name = typeof d.name === 'string' ? d.name.trim().slice(0, 60) : '';
+  const weapon = WEAPONS.some((w) => w.name === d.weapon) ? d.weapon : null;
+  return name || weapon ? { name, weapon } : null;
+};
 
 /** Checks that a skill name is one the sheet knows, like "Stealth" or "Knowledge (arcana)". */
 export function isKnownSkill(name) {
@@ -205,11 +213,16 @@ export function checkBuild(build, classesById, racesById = RACES) {
       // Picks only for traits taken, as lists of words.
       altTraitPicks: Object.fromEntries(Object.entries(choices.altTraitPicks && typeof choices.altTraitPicks === 'object' ? choices.altTraitPicks : {})
         .filter(([slug, list]) => (choices.altTraits || []).includes(slug) && Array.isArray(list)).map(([slug, list]) => [slug, list.filter((p) => typeof p === 'string').slice(0, 4)])),
+      // The terrain a trait like Fey Magic is tied to, by trait.
+      altTraitTerrain: Object.fromEntries(Object.entries(choices.altTraitTerrain && typeof choices.altTraitTerrain === 'object' ? choices.altTraitTerrain : {})
+        .filter(([slug, t]) => (choices.altTraits || []).includes(slug) && typeof t === 'string' && t.length <= 20)),
       // Only archetypes for classes the character has.
       archetypes: Object.fromEntries(Object.entries(choices.archetypes || {}).filter(([id, list]) => classes.some((c) => c.id === id) && list?.length)),
       // Only choices for classes the character has.
       classOptions: Object.fromEntries(Object.entries(choices.classOptions || {}).filter(([id]) => classes.some((c) => c.id === id))),
       heritage: choices.heritage || null,
+      // A deity or ideal, typed by the player, and its favored weapon (clerics and warpriests are proficient with it).
+      deity: cleanDeity(choices.deity),
       racialBonus2: race.secondBonus ? choices.racialBonus2 : null,
       weaponTraining: groups,
       // Mythic picks still being made show in the preview; their problems are added below.

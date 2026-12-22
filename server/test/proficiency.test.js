@@ -66,3 +66,19 @@ test('a trait that changes languages: Xenophobic dwarves learn none', () => {
   assert.deepEqual(s.languages.options, []);
   assert.ok(!s.languages.known.includes('Giant'));
 });
+
+test('a cleric is proficient with the favored weapon of the deity the player typed', async () => {
+  const { computeCharacter } = await import('../../shared/pf1e/character.js');
+  const { checkBuild } = await import('../../shared/pf1e/build.js');
+  const make = (id, deity) => computeCharacter({
+    raceId: 'pf1e:crb:races/humans', racialBonus: 'wis', abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 14, cha: 10 },
+    classes: [{ id, name: 'X', levels: 1, hitDie: 8 }], skills: {}, feats: [], choices: { deity },
+    items: [{ id: 1, name: 'Longsword', category: 'weapon', damageDice: '1d8', crit: '19–20/×2', equipped: true }],
+  });
+  const deity = { name: 'The Lantern Bearer', weapon: 'Longsword' };
+  assert.doesNotMatch(make('pf1e:crb:classes/cleric', deity).attacks[0].note || '', /not proficient/);
+  assert.match(make('pf1e:crb:classes/cleric', null).attacks[0].note, /not proficient/);
+  assert.match(make('pf1e:crb:classes/wizard', deity).attacks[0].note, /not proficient/);
+  assert.deepEqual(make('pf1e:crb:classes/cleric', deity).deity, deity);
+  assert.equal(typeof checkBuild, 'function');
+});
