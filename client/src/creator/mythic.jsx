@@ -2,7 +2,7 @@
 // Classes step), and the Mythic step where the player picks a path, its 1st-tier feature, ability boosts and path abilities.
 import { Link } from 'react-router-dom';
 import { ABILITIES } from '../../../shared/pf1e/character.js';
-import { EXTRA_MYTHIC_POWER, MAX_TIER, boostCount, mythicTier } from '../../../shared/pf1e/mythic.js';
+import { MAX_TIER, boostCount, mythicTier, timesAllowed, pathPickFor } from '../../../shared/pf1e/mythic.js';
 import { ABILITY_NAMES } from './format.js';
 
 const EMPTY_MYTHIC = { path: '', tierLevels: [], feature: '', abilities: [], boosts: [] };
@@ -115,8 +115,9 @@ export function NewTierPicks({ build, update, options }) {
         <PathAbilityPick slot={tier - 1} path={path} mythic={mythic} onPick={(id) => {
           const abilities = Array.from({ length: tier }, (_, j) => mythic.abilities[j] || '');
           abilities[tier - 1] = id;
-          set({ abilities });
-        }} />
+          const { [tier - 1]: _old, ...picks } = mythic.picks || {};
+          set({ abilities, picks });
+        }} onPickChoice={(v) => set({ picks: { ...(mythic.picks || {}), [tier - 1]: v } })} />
       </ol>
     </div>
   );
@@ -204,8 +205,10 @@ export function MythicStep({ build, update, options }) {
                   // One spot per tier, in tier order. Spots not picked yet are empty.
                   const abilities = Array.from({ length: Math.max(mythic.abilities.length, i + 1) }, (_, j) => mythic.abilities[j] || '');
                   abilities[i] = id;
-                  set({ abilities });
-                }} />
+                  // A new ability in this spot drops the old one's pick.
+                  const { [i]: _old, ...picks } = mythic.picks || {};
+                  set({ abilities, picks });
+                }} onPickChoice={(v) => set({ picks: { ...(mythic.picks || {}), [i]: v } })} />
               ))}
             </ol>
           </fieldset>
@@ -219,14 +222,13 @@ export function MythicStep({ build, update, options }) {
 }
 
 /** One path ability pick, from the lists this tier can use: the path's own and the universal ones. */
-function PathAbilityPick({ slot, path, mythic, onPick }) {
+function PathAbilityPick({ slot, path, mythic, onPick, onPickChoice }) {
   const tierHere = slot + 1;
   const chosen = mythic.abilities[slot] || '';
-  // Each ability once, except Extra Mythic Power, which can be taken three times.
-  const takenElsewhere = (id) => {
-    const count = mythic.abilities.filter((a, j) => a === id && j !== slot).length;
-    return count >= (id === EXTRA_MYTHIC_POWER ? 3 : 1);
-  };
+  // Each ability once, except the few that can be taken again (Extra Mythic Power, Armor Master, Enhanced Ability…).
+  const takenElsewhere = (id) => mythic.abilities.filter((a, j) => a === id && j !== slot).length >= timesAllowed(id);
+  // Some abilities ask for a pick, like the ability score Enhanced Ability raises.
+  const pick = pathPickFor(chosen);
   const usable = path.abilities.filter((a) => a.tier <= tierHere);
   const groups = [1, 3, 6].flatMap((t) => [
     [`${ORDINAL[t]}-tier ${path.name}`, usable.filter((a) => a.tier === t && !a.universal)],
@@ -249,6 +251,15 @@ function PathAbilityPick({ slot, path, mythic, onPick }) {
           ))}
         </select>
       </label>
+      {pick && (
+        <label className="inline-label">
+          {pick[0]}
+          <select value={mythic.picks?.[slot] || ''} onChange={(e) => onPickChoice(e.target.value)} aria-label={`${info?.name || 'Path ability'}: ${pick[0].toLowerCase()}`}>
+            <option value="">Choose…</option>
+            {pick[1].map((o) => <option key={o} value={o}>{ABILITY_NAMES[o] || o}</option>)}
+          </select>
+        </label>
+      )}
       {info && (
         <p className="small muted">
           {info.text}{' '}
