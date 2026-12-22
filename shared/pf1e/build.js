@@ -1,5 +1,6 @@
 // A build is everything the player picks in the creator.
 // The server and the browser both check builds here, so the preview and the server always agree.
+import { SPELL_STATS } from './magic.js';
 import { ABILITIES, KNOWLEDGES, SKILLS, computeCharacter } from './character.js';
 import { RACES } from './races.js';
 import { raceOptionProblems, raceWithOptions } from './racialTraits.js';
@@ -40,7 +41,7 @@ export function classFromEntry({ id, name, data = {} }) {
     skillRanksPerLevel: data.skillRanksPerLevel,
     prestige: data.category === 'prestige',
     bonusFeatLevels: bonusFeatLevels(data, id),
-    spellStat: data.progression?.spellStat?.toLowerCase() || null,
+    spellStat: data.progression?.spellStat?.toLowerCase() || SPELL_STATS[id] || null,
     spellsPerDay: data.progression?.spellsPerDay && Object.keys(data.progression.spellsPerDay).length
       ? data.progression.spellsPerDay : null,
   };

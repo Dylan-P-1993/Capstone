@@ -10,7 +10,7 @@ import { baseFeaturesByClass } from './classFeatureText.js';
 import { classOptionsFor, forgetClassOptions } from './classOptions.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
-import { BORROWED_TABLES } from '../../../shared/pf1e/magic.js';
+import { BORROWED_TABLES, SPELL_STATS } from '../../../shared/pf1e/magic.js';
 import { spellTableFromHtml } from '../../../shared/pf1e/spellTable.js';
 import { HttpError } from './http.js';
 
@@ -35,7 +35,8 @@ export async function borrowedTables(db) {
   if (!tableCache) {
     const { rows: pages } = await db.query(
       `SELECT id, body_html FROM rule_entries
-       WHERE kind = 'class' AND data->'progression' ? 'spellStat' AND NOT data->'progression' ? 'spellsPerDay'`);
+       WHERE kind = 'class' AND (data->'progression' ? 'spellStat' OR id = ANY($1)) AND NOT coalesce(data->'progression' ? 'spellsPerDay', false)`,
+      [Object.keys(SPELL_STATS)]);
     const { rows: copies } = await db.query(
       "SELECT id, data->'progression'->'spellsPerDay' AS table FROM rule_entries WHERE id = ANY($1)",
       [Object.values(BORROWED_TABLES)]);
