@@ -1,6 +1,7 @@
 // Every armor, shield and weapon, with the numbers the sheet needs. The lists themselves are in gearList.js.
 // `entryId` links each item to its full rules text.
 import { ARMOR_LIST, WEAPON_LIST } from './gearList.js';
+import { FIREARM_LIST } from './firearms.js';
 
 const UE_ARMOR = 'pf1e:ue:rules/arms-and-armor/armor/armor-and-shields/';
 const UE_WEAPONS = 'pf1e:ue:rules/arms-and-armor/weapons/weapon-descriptions/';
@@ -51,6 +52,12 @@ export const WEAPONS = WEAPON_LIST.map(([name, proficiency, kind, damageDice, cr
   };
 });
 
+// Firearms are exotic ranged weapons that hit touch AC within their first range increment and can misfire.
+export const FIREARMS = FIREARM_LIST.map(([name, damageDice, crit, price, range, misfire, capacity, two, entry]) => ({
+  key: `weapon/firearm/${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name, category: 'weapon', proficiency: 'exotic', damageDice, crit, price,
+  groups: ['firearms'], ranged: true, twoHanded: two, finessable: false, entryId: entry, firearm: { range, misfire, capacity },
+}));
+WEAPONS.push(...FIREARMS);
 export const EQUIPMENT = [...ARMOR, ...SHIELDS, ...WEAPONS];
 
 /** Gear split up for menus: armor by weight, then shields, then weapons by proficiency. [label, items] */

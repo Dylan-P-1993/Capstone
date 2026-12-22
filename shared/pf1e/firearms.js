@@ -1,0 +1,23 @@
+// Firearms from Ultimate Combat (early and advanced), written by a script from the rules library's tables:
+// [name, damage (Medium), critical, price (gp), range increment (ft.), misfire, capacity, two-handed, rules entry]
+export const FIREARM_LIST = [["Buckler gun","1d6","×4",750,10,"1",2,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/buckler-gun"],
+  ["Pepperbox","1d8","×4",3000,20,"1–2",6,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pepperbox"],
+  ["Pistol","1d8","×4",1000,20,"1",1,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pistol"],
+  ["Coat pistol","1d4","×3",750,10,"1",1,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pistol/coat"],
+  ["Dagger pistol","1d4","×3",740,10,"1",1,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pistol/dagger"],
+  ["Double-barreled pistol","1d8","×4",1750,20,"1–2",2,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pistol/double-barreled"],
+  ["Dragon pistol","1d6","×4",1000,20,"1–2",1,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pistol/dragon"],
+  ["Sword cane pistol","1d4","×3",775,10,"1",1,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/pistol/sword-cane"],
+  ["Blunderbuss","1d8","×2",2000,0,"1–2",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/blunderbuss"],
+  ["Culverin","2d8","×4",4000,30,"1",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/culverin"],
+  ["Double hackbut","2d12","×4",4000,50,"1–2",2,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/double-hackbut"],
+  ["Fire lance","1d6","×4",25,10,"1–4",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/fire-lance"],
+  ["Musket","1d12","×4",1500,40,"1–2",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/musket"],
+  ["Axe musket","1d8","×4",1600,30,"1–2",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/musket/axe"],
+  ["Double-barreled musket","1d12","×4",2500,40,"1–3",2,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/musket/double-barreled"],
+  ["Warhammer musket","1d8","×4",1600,30,"1–2",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/early-firearms/musket/warhammer"],
+  ["Revolver","1d8","×4",4000,20,"1",6,false,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/advanced-firearms/revolver"],
+  ["Rifle","1d10","×4",5000,80,"1",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/advanced-firearms/rifle"],
+  ["Pepperbox rifle","1d10","×4",7000,80,"1–2",4,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/advanced-firearms/rifle/pepperbox"],
+  ["Shotgun","1d8","×2",5000,20,"1–2",1,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/advanced-firearms/shotgun"],
+  ["Double-barreled shotgun","1d8","×2",7000,20,"1–2",2,true,"pf1e:uc:rules/mastering-combat/firearms/firearm-descriptions/advanced-firearms/shotgun/double-barreled"]];

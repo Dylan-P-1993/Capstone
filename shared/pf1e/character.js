@@ -13,6 +13,7 @@ import { mythicBoosts, mythicSheet } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
+import { abilityBonuses, itemAbilities } from './specialAbilities.js';
 import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -278,7 +279,11 @@ export function computeCharacter(c) {
   if (negativeLevels) for (const k of ['attack', 'saves', 'skillsAll', 'abilityChecks']) cond[k] -= negativeLevels;
   // Bonuses from spells and potions (see magic.js).
   // Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends.
-  const wornGear = (c.items || []).filter((i) => i.equipped !== false && i.bonuses?.length).map((i) => ({ name: i.name, bonuses: i.bonuses }));
+  // Worn armor's and shields' special abilities (shadow's Stealth, invulnerability's DR) count like the item's own bonuses.
+  const wornAbilities = (c.items || []).filter((i) => i.equipped !== false && i.category !== 'weapon').map((i) => ({ item: i, ...abilityBonuses(itemAbilities(i)) }));
+  const wornGear = (c.items || []).filter((i) => i.equipped !== false)
+    .map((i) => ({ name: i.name, bonuses: [...(i.bonuses || []), ...(wornAbilities.find((w) => w.item === i)?.bonuses || [])] }))
+    .filter((g) => g.bonuses.length);
   const fxBase = sumEffects([...(c.effects || []), ...wornGear]);
   // Armor and shield worn, with any special material (see materials.js).
   const worn = (c.items || []).filter((i) => i.equipped !== false);
@@ -450,7 +455,7 @@ export function computeCharacter(c) {
   for (const k of classes.filter((x) => x.levels > 0)) {
     const p = CLASS_PROFICIENCY[k.id];
     if (!p) continue;
-    for (const key of ['simple', 'martial', 'light', 'medium', 'heavy', 'shields', 'tower']) prof[key] = prof[key] || p[key];
+    for (const key of ['simple', 'martial', 'light', 'medium', 'heavy', 'shields', 'tower', 'firearms']) prof[key] = prof[key] || p[key];
     for (const w of p.weapons) prof.weapons.add(w);
   }
   for (const w of race.weaponFamiliarity?.weapons || []) prof.weapons.add(w);
@@ -468,6 +473,7 @@ export function computeCharacter(c) {
   const proficientWith = (w) => {
     const known = WEAPONS.find((x) => x.name === w.name);
     if (!checksProficiency || !known || known.name === 'Unarmed strike' || prof.weapons.has(known.name)) return true;
+    if (known.firearm && prof.firearms) return true;
     if (known.proficiency === 'simple') return prof.simple || prof.martial;
     if (known.proficiency === 'martial') return prof.martial;
     // "Treats any weapon with the word dwarven in its name as a martial weapon."
@@ -480,6 +486,20 @@ export function computeCharacter(c) {
   if (!armorProficient) warnings.push(`Not proficient with ${armor.name}: its armor check penalty applies to attack rolls.`);
   if (!shieldProficient) warnings.push(`Not proficient with ${shield.name}: its armor check penalty applies to attack rolls.`);
   const forWeapon = (w, key) => sum(feats.filter((f) => f.choice === w.name).map((f) => (f.info?.[key] === true ? 1 : f.info?.[key] || 0)));
+  // A bow shoots arrows, a crossbow bolts, a sling bullets and a firearm bullets or cartridges, counted from the inventory.
+  const ammoFor = (w) => {
+    const known = WEAPONS.find((x) => x.name === w.name);
+    const groups = known?.groups || [];
+    const fits = groups.includes('firearms') ? /bullet|cartridge|pellet/i
+      : groups.includes('crossbows') ? /\bbolts?\b/i
+      : groups.includes('bows') ? /\barrows?\b/i
+      : /sling/i.test(w.name) ? /bullet|stone/i
+      : /blowgun/i.test(w.name) ? /needle|dart/i : null;
+    if (!fits || !w.ranged) return null;
+    const stock = (c.items || []).filter((i) => i.category === 'gear' && i.id && fits.test(i.name));
+    if (!stock.length) return { count: 0 };
+    return { count: stock.reduce((n, i) => n + (i.quantity || 1), 0), itemId: stock[0].id, name: stock[0].name };
+  };
   const attacks = worn.filter((i) => i.category === 'weapon').map((w) => {
     const ability = w.attackAbility || (w.ranged ? 'dex' : 'str');
     if (!w.ranged && ability === 'dex' && !hasFeat('weapon-finesse')) warnings.push(`${w.name}: attacking with Dex needs the Weapon Finesse feat.`);
@@ -487,21 +507,30 @@ export function computeCharacter(c) {
     const trained = groupBonus(w) + sum(classWeapon.map((b) => b.attack));
     const made = materialWeapon(w);
     const proficient = proficientWith(w);
+    const gun = WEAPONS.find((x) => x.name === w.name)?.firearm;
     const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + made.attack + forWeapon(w, 'attack') + trained
       + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack + (proficient ? 0 : -4) + unskilledArmor;
     // Two-handed weapons add 1½ × a Strength bonus (a penalty still counts once).
     const strDmg = w.ranged ? 0 : (w.twoHanded && m.str > 0 ? Math.floor(m.str * 1.5) : m.str);
     const dmgMod = strDmg + (w.enhancement || 0) + made.damage + forWeapon(w, 'damage') + trained + cond.damage + fxDamage;
     const dice = race.size === 'Small' ? smallDamage(w.damageDice) : w.damageDice;
-    const crit = forWeapon(w, 'improvedCritical') ? improvedCrit(w.crit) : w.crit;
+    // Keen doubles the threat range too, but not on top of Improved Critical.
+    const powers = itemAbilities(w);
+    const crit = forWeapon(w, 'improvedCritical') || powers.some((p) => p.does.keen) ? improvedCrit(w.crit) : w.crit;
+    const extra = powers.filter((p) => p.does.damage).map((p) => p.does.damage);
+    const bursts = powers.filter((p) => p.does.burst).map((p) => `${p.name.toLowerCase()} adds ${p.does.burst} on a critical`);
+    const powerNotes = [...bursts, ...powers.filter((p) => p.does.note).map((p) => `${p.name}: ${p.does.note}`)];
     return {
       name: w.name,
       // "Adamantine katana", and what the material does that the numbers don't show.
-      ...((w.material || (w.enhancement > 0 && w.entryId)) && { label: materialName(w), note: made.note }),
+      ...((w.material || w.special?.length || (w.enhancement > 0 && w.entryId)) && { label: materialName(w), note: made.note }),
       ...(!proficient && { proficient: false, note: [made.note, 'not proficient (−4)'].filter(Boolean).join('; ') }),
+      ...(gun && { note: [!proficient && 'not proficient (−4)', made.note, `touch AC within ${gun.range} ft.`, `misfires on ${gun.misfire}`, gun.capacity > 1 && `${gun.capacity} shots`].filter(Boolean).join('; ') }),
       bonus,
       attacks: iteratives(bonus, bab),
-      damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}` : null,
+      damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}${extra.map((x) => ` + ${x}`).join('')}` : null,
+      ...(powerNotes.length && { powers: powerNotes }),
+      ...(ammoFor(w) && { ammo: ammoFor(w) }),
       crit: crit || null,
     };
   });
@@ -593,10 +622,13 @@ export function computeCharacter(c) {
   if (mythic) note('other', `Surge: spend one use of mythic power to add ${mythic.surge} to any d20 roll you just made`, 'Mythic');
   if (mythic?.tier >= 5) note('saves', 'Mythic Saving Throws: a successful save against a non-mythic effect means no effect at all', 'Mythic');
 
-  const spellResistance = race.spellResistance ? race.spellResistance + level : null;
+  const armorSr = Math.max(0, ...wornAbilities.map((w) => w.sr));
+  const spellResistance = Math.max(race.spellResistance ? race.spellResistance + level : 0, armorSr) || null;
+  for (const w of wornAbilities) for (const n of w.notes) note('ac', n, w.item.name);
   // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
   const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
-    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...features.dr];
+    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...features.dr,
+    ...wornGear.flatMap((g) => g.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type })))];
   const drBest = {};
   for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
   const resistBest = {};
@@ -608,7 +640,7 @@ export function computeCharacter(c) {
       resistBest[kind] = Math.max(resistBest[kind] || 0, Number(n));
     }
   }
-  for (const p of archDone) for (const b of p.r.bonuses.filter((x) => x.stat.startsWith('resist:'))) {
+  for (const p of [...archDone.map((x) => ({ bonuses: x.r.bonuses })), ...wornGear]) for (const b of p.bonuses.filter((x) => x.stat.startsWith('resist:'))) {
     const kind = b.stat.slice(7);
     resistBest[kind] = Math.max(resistBest[kind] || 0, b.value);
   }

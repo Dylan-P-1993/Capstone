@@ -5,12 +5,16 @@ import { SPELL_EFFECTS, describeBonuses } from './magic.js';
 import { findEquipment } from './equipment.js';
 import { MATERIALS, enhancementPrice, isMaterialFor, materialPrice } from './materials.js';
 import { SLOT_KINDS } from './slots.js';
+import { cleanSpecial } from './specialAbilities.js';
+import { SKILLS } from './skillNames.js';
 
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
 // What worn gear can add to, and the bonus types the stacking rules know.
 export const BONUS_STATS = {
   ac: 'AC', attack: 'Attack', damage: 'Damage', saves: 'All saves', fortitude: 'Fortitude', reflex: 'Reflex', will: 'Will',
   initiative: 'Initiative', skills: 'All skills', speed: 'Speed (ft.)',
+  // One skill, like a cloak of elvenkind's Stealth.
+  ...Object.fromEntries(SKILLS.map((n) => [`skill:${n}`, n])),
   str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma',
 };
 export const BONUS_TYPES = ['enhancement', 'deflection', 'resistance', 'natural', 'armor', 'shield', 'dodge', 'competence',
@@ -121,6 +125,11 @@ export function cleanItem(raw) {
   if (r.material && r.category !== 'gear') {
     if (!isMaterialFor(r.material, r.category)) return { problem: `A ${r.category} can’t be made of that.` };
     item.material = r.material;
+  }
+  if (r.category !== 'gear') {
+    const sp = cleanSpecial(r.special, r.category, item.enhancement);
+    if (sp.problem) return sp;
+    if (sp.special.length) item.special = sp.special;
   }
   const bonuses = cleanBonuses(r.bonuses);
   if (bonuses.problem) return bonuses;

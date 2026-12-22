@@ -1,5 +1,6 @@
 // Special materials for weapons, armor and shields (Core Rulebook and Ultimate Equipment): what each can be made of,
 // what the sheet changes for it, and notes for what it can't track, like getting past damage reduction.
+import { itemAbilities } from './specialAbilities.js';
 
 // for: the kinds of item it can be. masterwork: it always counts as masterwork.
 export const MATERIALS = {
@@ -24,10 +25,13 @@ const lowerFirst = (s) => s.charAt(0).toLowerCase() + s.slice(1);
  * An item's name with its material and enhancement, like "+1 adamantine katana" or "Mithral chain shirt".
  * The +1 is only added to core gear (which links to the rules), and never twice if the name already has it.
  */
+// A +1 flaming keen longsword: its abilities go between the bonus and the name.
 export function materialName(item) {
   const m = MATERIALS[item?.material];
   let name = item?.name || '';
   if (m && !(item.material === 'masterwork' && item.enhancement)) name = `${m.name} ${lowerFirst(name)}`;
+  const powers = itemAbilities(item).map((a) => a.short).join(' ');
+  if (powers) name = `${powers} ${lowerFirst(name)}`;
   if (item?.enhancement > 0 && item.entryId && !/^\+/.test(item.name)) name = `+${item.enhancement} ${lowerFirst(name)}`;
   return name;
 }
