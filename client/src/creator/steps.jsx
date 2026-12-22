@@ -466,7 +466,40 @@ export function SkillsStep({ build, update, sheet }) {
           Add
         </button>
       </form>
+      <Languages build={build} update={update} sheet={sheet} />
     </div>
+  );
+}
+
+/** The languages the character speaks, and a pick for each bonus language from Intelligence and Linguistics. */
+function Languages({ build, update, sheet }) {
+  const l = sheet.languages;
+  if (!l) return null;
+  const picks = build.choices.languages || [];
+  const setPick = (i, value) => {
+    const next = [...picks];
+    next[i] = value;
+    update({ choices: { ...build.choices, languages: next.filter(Boolean) } });
+  };
+  const start = l.known.filter((x) => !l.picked.includes(x));
+  return (
+    <fieldset className="languages-pick">
+      <legend>Languages</legend>
+      <p>Speaks {start.join(', ')}.</p>
+      {l.slots > 0 ? (
+        <>
+          <p className="muted small">{l.slots} bonus language{l.slots === 1 ? '' : 's'}: one for each point of Intelligence bonus (from the race’s list) and each rank of Linguistics (any language).</p>
+          <div className="edit-row">
+            {Array.from({ length: l.slots }, (_, i) => (
+              <select key={i} value={picks[i] || ''} onChange={(e) => setPick(i, e.target.value)} aria-label={`Bonus language ${i + 1}`}>
+                <option value="">Pick a language…</option>
+                {l.options.filter((o) => o === picks[i] || !picks.includes(o)).map((o) => <option key={o}>{o}</option>)}
+              </select>
+            ))}
+          </div>
+        </>
+      ) : <p className="muted small">No bonus languages: those come from an Intelligence bonus or ranks in Linguistics.</p>}
+    </fieldset>
   );
 }
 

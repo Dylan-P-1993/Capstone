@@ -318,6 +318,7 @@ export default function CharacterSheet() {
         </table>
       </section>
       <RacialTraits race={s.race} raceId={ch.raceId} traits={s.racialTraits || []} />
+      <LanguagesAndProficiency s={s} />
       <ClassFeatures ch={ch} />
       <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
       <GearSlots ch={ch} onCharacter={replace} />
@@ -543,6 +544,26 @@ function WorkedAbilities({ list }) {
         );
       })}
     </div>
+  );
+}
+
+/** What the character speaks and is proficient with. */
+function LanguagesAndProficiency({ s }) {
+  const p = s.proficiency;
+  const extra = (s.languages?.slots || 0) - (s.languages?.picked?.length || 0);
+  return (
+    <section className="languages">
+      <p className="feature-line">
+        <strong>Languages:</strong> {s.languages?.known.join(', ') || 'none'}
+        {extra > 0 && <span className="muted small"> · {extra} more to pick (change the build)</span>}
+      </p>
+      {p && (p.kinds.length > 0 || p.weapons.length > 0) && (
+        <p className="feature-line">
+          <strong>Proficient with:</strong> {[...p.kinds, ...p.weapons.map((w) => w.toLowerCase())].join(', ')}
+          {p.familiar.length > 0 && `; ${p.familiar.join(' and ')} weapons count as martial`}
+        </p>
+      )}
+    </section>
   );
 }
 
