@@ -2,7 +2,12 @@
 // No database here, so the server and the browser both use it.
 import { parseDice, roll } from './dice.js';
 
-const slug = (id) => String(id ?? '').split('/').pop();
+// The unchained summoner casts like the summoner, from the same list.
+const SAME_AS = { 'summoner-unchained': 'summoner' };
+const slug = (id) => { const s = String(id ?? '').split('/').pop(); return SAME_AS[s] || s; };
+
+// Casters whose library entry leaves out their casting ability.
+export const SPELL_STATS = { 'pf1e:pu:classes/summoner-unchained': 'cha' };
 
 // These classes cast any spell they know from an open slot. Every other caster prepares spells each day.
 const SPONTANEOUS = new Set([
@@ -107,10 +112,65 @@ export const SPELL_EFFECTS = {
   stoneskin: { note: (cl) => `DR 10/adamantine until it stops ${Math.min(150, cl * 10)} damage`, duration: tenMinutes },
   'see-invisibility': { self: true, note: 'You see invisible creatures and objects', duration: tenMinutes },
   guidance: { note: '+1 on your next attack roll, saving throw or skill check', duration: () => '1 minute' },
+  // Mass versions do the same to more people.
+  ...Object.fromEntries(Object.entries(ABILITY_BUFFS).map(([key, ab]) =>
+    [`${key}/mass`, { bonuses: () => [B(ab, 'enhancement', 4)], duration: minutes }])),
+  'heroism/greater': {
+    temp: { cap: 20 }, bonuses: () => [B('attack', 'morale', 4), B('saves', 'morale', 4), B('skills', 'morale', 4)],
+    note: 'Immune to fear', duration: minutes,
+  },
+  'enlarge-person': {
+    bonuses: () => [B('str', 'size', 2), B('dex', 'size', -2), B('attack', 'size', -1), B('ac', 'size', -1)],
+    note: 'Large: reach 10 ft., and weapons deal damage as one size bigger', duration: minutes,
+  },
+  'reduce-person': {
+    bonuses: () => [B('str', 'size', -2), B('dex', 'size', 2), B('attack', 'size', 1), B('ac', 'size', 1)],
+    note: 'Small: weapons deal damage as one size smaller', duration: minutes,
+  },
+  'righteous-might': {
+    self: true,
+    bonuses: () => [B('str', 'size', 4), B('con', 'size', 4), B('ac', 'natural', 2), B('attack', 'size', -1), B('ac', 'size', -1)],
+    note: (cl) => `Large: reach 10 ft.; DR ${cl >= 15 ? 10 : cl >= 12 ? 5 : 3}/evil or good`, duration: rounds,
+  },
+  'magic-weapon': { bonuses: () => [B('attack', 'enhancement', 1), B('damage', 'enhancement', 1)], note: 'On one weapon', duration: minutes },
+  'magic-weapon/greater': {
+    bonuses: (cl) => { const n = Math.max(1, Math.min(5, Math.floor(cl / 4))); return [B('attack', 'enhancement', n), B('damage', 'enhancement', n)]; },
+    note: 'On one weapon', duration: hours,
+  },
+  'magic-fang': { bonuses: () => [B('attack', 'enhancement', 1), B('damage', 'enhancement', 1)], note: 'On one natural attack or unarmed strike', duration: minutes },
+  'magic-fang/greater': {
+    bonuses: (cl) => { const n = Math.max(1, Math.min(5, Math.floor(cl / 4))); return [B('attack', 'enhancement', n), B('damage', 'enhancement', n)]; },
+    note: 'On one natural attack or unarmed strike', duration: hours,
+  },
+  'magic-vestment': { note: (cl) => `Armor or shield gets +${Math.max(1, Math.min(5, Math.floor(cl / 4)))} enhancement`, duration: hours },
+  ...Object.fromEntries(['evil', 'good', 'chaos', 'law'].map((a) => [`protection-from-${a}`, {
+    note: `+2 deflection AC and +2 resistance on saves against ${a === 'chaos' ? 'chaotic' : a === 'law' ? 'lawful' : a} creatures; blocks possession and mental control`,
+    duration: minutes,
+  }])),
+  'resist-energy': { note: (cl) => `Resist ${cl >= 11 ? 30 : cl >= 7 ? 20 : 10} against one energy type`, duration: tenMinutes },
+  'protection-from-energy': { note: (cl) => `Absorbs ${Math.min(120, cl * 12)} damage of one energy type`, duration: tenMinutes },
+  'entropic-shield': { self: true, note: '20% miss chance against ranged attacks', duration: minutes },
+  blur: { note: '20% miss chance against attacks', duration: minutes },
+  displacement: { note: '50% miss chance against attacks', duration: rounds },
+  invisibility: { note: 'Invisible until you attack: +20 Stealth while moving, +40 standing still', duration: minutes },
+  'invisibility/greater': { note: 'Invisible, even while attacking', duration: rounds },
+  'mirror-image': { self: true, note: (cl) => `1d4+${Math.floor(cl / 3)} images (most 8) take hits meant for you`, duration: minutes },
+  fly: { bonuses: (cl) => [B('skill:Fly', 'untyped', Math.floor(cl / 2))], note: 'Fly speed 60 ft. (good)', duration: minutes },
+  'spider-climb': { bonuses: () => [B('skill:Climb', 'racial', 8)], note: 'Climb speed 20 ft. on walls and ceilings', duration: tenMinutes },
+  'freedom-of-movement': { note: 'Move and attack normally under paralysis, grapple or water', duration: tenMinutes },
+  'death-ward': { note: 'Immune to death effects and negative energy; no negative levels', duration: minutes },
+  sanctuary: { note: 'Foes must make a Will save to attack you until you attack', duration: rounds },
+  'true-strike': { self: true, note: '+20 on your next attack roll, with no concealment miss chance', duration: () => '1 round' },
+  'bless-weapon': { note: 'One weapon gets past evil DR, and its critical threats on evil creatures always confirm', duration: minutes },
 };
 
 /** What a spell does, from its rules library id, or null if the sheet can't apply it. */
-export const effectOfSpell = (spellId) => SPELL_EFFECTS[slug(spellId)] || null;
+// Greater and mass versions sit under the spell, like "bulls-strength/mass"; a mythic version isn't one the sheet knows.
+export const effectOfSpell = (spellId) => {
+  const parts = String(spellId ?? '').split('/');
+  if (parts.at(-1) === 'mythic') return null;
+  return SPELL_EFFECTS[parts.slice(-2).join('/')] || (parts.length > 2 && /^(mass|greater|lesser)$/.test(parts.at(-1)) ? null : SPELL_EFFECTS[slug(spellId)]) || null;
+};
 
 /** Dice plus 1 per caster level up to a cap, rolled. Returns { amount, text }. */
 function rollAmount({ dice, cap = 0, perLevel = 1, flat }, cl, random) {
