@@ -20,6 +20,7 @@ function toForm(item) {
     verb: u?.verb ?? 'Drink', spell: u?.spell ?? 'cure-light-wounds', cl: String(u?.cl ?? 1),
     dice: u?.thrown?.dice ?? '1d6', damageKind: u?.thrown?.kind ?? 'fire', note: u?.note ?? u?.lasting?.note ?? '',
     duration: u?.lasting?.duration ?? '1 hour', charges: item?.charges == null ? '' : String(item.charges),
+    pounds: item?.pounds == null ? '' : String(item.pounds),
   };
 }
 
@@ -38,7 +39,7 @@ function fromForm(f) {
     armorBonus: f.armorBonus, armorCheck: f.armorCheck, maxDex: f.maxDex, material: f.category === 'gear' ? undefined : f.material || undefined,
     slot: f.category === 'gear' ? f.slot || undefined : undefined,
     bonuses: f.bonuses.map((b) => ({ ...b, value: Number(b.value) })),
-    customUse: use, charges: f.charges,
+    customUse: use, charges: f.charges, pounds: f.pounds === '' ? undefined : f.pounds,
   };
 }
 
@@ -72,6 +73,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
           <select {...field('category')}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </label>
         <label className="short">Price (gp)<input {...field('price')} inputMode="decimal" /></label>
+        <label className="short">Weight (lb.)<input {...field('pounds')} inputMode="decimal" placeholder="0" /></label>
       </div>
 
       {f.category === 'weapon' && (

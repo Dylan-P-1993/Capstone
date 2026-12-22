@@ -1225,3 +1225,7 @@ body.has-ad-bar { padding-bottom: 104px; }
 .price-lines td { padding: 0.15rem 0.4rem; }
 .price-lines .num { text-align: right; white-space: nowrap; }
 .price-lines .total td { font-weight: 600; border-top: 1px solid var(--rule-dark); }
+.wear-mark { display: block; color: var(--rubric); }
+.wear { margin: 0.3rem 0; }
+.wear-form input.score-input { width: 3.2rem; }
+.load-line { margin: 0.3rem 0; }

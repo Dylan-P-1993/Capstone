@@ -166,6 +166,11 @@ export default function CharacterSheet() {
       const { daily } = await api(`/characters/${ch.id}/daily`, { method: 'PATCH', body: { key: ability.key, used } });
       update({ sheet: { ...s, daily } });
     });
+  const setWear = (body) =>
+    run(async () => {
+      const { character } = await api(`/characters/${ch.id}/wear`, { method: 'PATCH', body });
+      replace(character);
+    });
   const changeHp = (body) =>
     run(async () => {
       const { hp } = await api(`/characters/${ch.id}/hp`, { method: 'PATCH', body });
@@ -246,12 +251,15 @@ export default function CharacterSheet() {
               <span className="score">{a.score}</span>
             )}
             <span className="mod">{signed(a.mod)}</span>
+            {(a.damage || a.drain) && <span className="wear-mark small">{[a.damage && `${a.damage} dmg`, a.drain && `${a.drain} drain`].filter(Boolean).join(', ')}</span>}
           </div>
         ))}
       </section>
 
       <section className="vitals" aria-label="Health and defenses">
-        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
+        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} onNonlethal={(n) => setWear({ nonlethal: Math.max(0, n) })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
+        <Wear wear={s.wear} canEdit={ch.canEdit} onSave={setWear} />
+        {s.load && <p className="small load-line">Carrying {s.load.carried} lb.: <strong>{s.load.load === 'overloaded' ? 'overloaded' : `${s.load.load} load`}</strong> <span className="muted">(light up to {s.load.light} lb., medium up to {s.load.medium}, heavy up to {s.load.heavy})</span></p>}
         <dl className="stat-row">
           <Stat label="AC" value={s.ac.total} sub={`touch ${s.ac.touch} · flat ${s.ac.flatFooted}`} />
           <Stat label="Init" value={signed(s.initiative)} />
@@ -718,7 +726,7 @@ function Stat({ label, value, sub }) {
 }
 
 /** Current HP with a health bar, and damage, heal and temporary HP buttons for whoever can edit. */
-function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
+function HpBox({ hp, canEdit, onChange, onNonlethal, deadAt, hardToKill }) {
   const [amount, setAmount] = useState('');
   // A max of 0 would divide by zero, so the bar just shows empty.
   const pct = hp.max > 0 ? Math.max(0, Math.min(100, (hp.current / hp.max) * 100)) : 0;
@@ -735,7 +743,11 @@ function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
         <span className="hp-current">{hp.current}</span>
         <span className="muted">/ {hp.max} HP</span>
         {hp.temp > 0 && <span className="chip">+{hp.temp} temp</span>}
+        {hp.nonlethal > 0 && <span className="chip">{hp.nonlethal} nonlethal</span>}
       </div>
+      {hp.nonlethal > 0 && hp.current > 0 && hp.nonlethal >= hp.current && (
+        <p className="dying">{hp.nonlethal === hp.current ? 'Staggered (nonlethal damage equals hit points)' : 'Unconscious (more nonlethal damage than hit points)'}</p>
+      )}
       <div
         className="hp-bar"
         role="meter"
@@ -772,6 +784,55 @@ function HpBox({ hp, canEdit, onChange, deadAt, hardToKill }) {
           <button type="button" className="button small ghost" onClick={() => apply('hpTemp', 0)} disabled={!typed}>
             Set temp
           </button>
+          <button type="button" className="button small ghost" onClick={() => { const n = Number.parseInt(amount, 10); if (n >= 0) { onNonlethal(hp.nonlethal + n); setAmount(''); } }} disabled={!typed}>
+            Nonlethal
+          </button>
+          {hp.nonlethal > 0 && <button type="button" className="link-button small" onClick={() => onNonlethal(0)}>Clear nonlethal</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Ability damage and drain and negative levels: shown when there are any, and set by the player or the GM. */
+function Wear({ wear, canEdit, onSave }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState(null);
+  if (!wear) return null;
+  const any = wear.negativeLevels || Object.keys(wear.damage).length || Object.keys(wear.drain).length;
+  if (!any && !canEdit) return null;
+  const start = () => { setForm({ damage: { ...wear.damage }, drain: { ...wear.drain }, negativeLevels: wear.negativeLevels }); setOpen(true); };
+  const num = (v) => Math.max(0, Number.parseInt(v, 10) || 0);
+  const save = () => {
+    const clean = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, num(v)]).filter(([, v]) => v));
+    onSave({ abilityDamage: clean(form.damage), abilityDrain: clean(form.drain), negativeLevels: num(form.negativeLevels) });
+    setOpen(false);
+  };
+  const words = [wear.negativeLevels && `${wear.negativeLevels} negative level${wear.negativeLevels === 1 ? '' : 's'}`,
+    ...Object.entries(wear.damage).map(([k, v]) => `${v} ${k.toUpperCase()} damage`), ...Object.entries(wear.drain).map(([k, v]) => `${v} ${k.toUpperCase()} drain`)].filter(Boolean);
+  return (
+    <div className="wear">
+      {words.length > 0 && <p className="small"><strong>Worn down:</strong> {words.join(', ')}. <span className="muted">Rest heals 1 point of each ability damage; drain and negative levels need restoration.</span></p>}
+      {canEdit && !open && <button type="button" className="link-button small" onClick={start}>Ability damage, drain or negative levels</button>}
+      {open && (
+        <div className="wear-form">
+          <table className="table">
+            <thead><tr><th /> {Object.keys(ABILITY_NAMES).map((ab) => <th key={ab}>{ab.toUpperCase()}</th>)}</tr></thead>
+            <tbody>
+              {['damage', 'drain'].map((kind) => (
+                <tr key={kind}>
+                  <th scope="row">{kind === 'damage' ? 'Damage' : 'Drain'}</th>
+                  {Object.keys(ABILITY_NAMES).map((ab) => (
+                    <td key={ab}><input type="number" min="0" max="60" className="score-input" aria-label={`${ABILITY_NAMES[ab]} ${kind}`} value={form[kind][ab] || ''}
+                      onChange={(e) => setForm({ ...form, [kind]: { ...form[kind], [ab]: e.target.value } })} /></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <label className="inline-label">Negative levels <input type="number" min="0" max="40" value={form.negativeLevels || ''} onChange={(e) => setForm({ ...form, negativeLevels: e.target.value })} /></label>
+          <button type="button" className="button small" onClick={save}>Save</button>
+          <button type="button" className="link-button small" onClick={() => setOpen(false)}>Cancel</button>
         </div>
       )}
     </div>
