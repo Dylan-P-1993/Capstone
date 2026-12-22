@@ -100,7 +100,7 @@ export function usesByPower(name, text) {
  * so uses spent are kept by it. used is how many are spent today (from usedToday, { key: n }).
  */
 export function dailyUses({ classes = [], replacedFor = () => [], covers = () => false, m, scores = {}, raceName = '', level = 1,
-  raceTraits = [], featIds = [], worked = [], spells = [], usedToday = {} }) {
+  raceTraits = [], traitSpells = [], featIds = [], worked = [], spells = [], usedToday = {} }) {
   const out = [];
   const push = (key, name, from, max, unit) => {
     if (!(max > 0)) return;
@@ -149,6 +149,8 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
     if ((needsCha && (scores.cha ?? 10) < 11) || level < from || replacedTrait(name)) continue;
     push(`race:${slug(name)}`, name, base, uses, 'uses');
   }
+  // Spells a racial trait lets the character cast once a day, like Fey Magic's.
+  for (const s of traitSpells) push(`race:${slug(s.name)}`, s.name.charAt(0).toUpperCase() + s.name.slice(1), s.from, 1, 'uses');
   // A heritage's own spell-like ability, once a day.
   for (const t of raceTraits) {
     const sla = /Uses (.+?) once a day as a spell-like ability/.exec(t.description || '')?.[1];

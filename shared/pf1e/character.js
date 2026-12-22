@@ -1,7 +1,7 @@
 // Works out the numbers on a Pathfinder character sheet. It doesn't use the database,
 // so both the server and the browser can run it.
 import { RACES, SIZE, applyRace } from './races.js';
-import { raceWithOptions } from './racialTraits.js';
+import { picksWanted, raceWithOptions } from './racialTraits.js';
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 import { missingChoices, optionFeatures } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
@@ -296,8 +296,12 @@ export function computeCharacter(c) {
   // Choices a class still needs, like a bloodline or the rage powers its level gives (see classOptions.js).
   for (const k of classes) warnings.push(...missingChoices(k, choices));
   // Alternate racial traits that ask for a pick (Fey Thoughts' two skills, Scaled Skin's energy type).
+  const WHAT = { skills: ['skill', 'skills'], skillKind: ['skill', 'skills'], energy: ['energy type', 'energy types'], ability: ['ability score', 'ability scores'], spells: ['spell', 'spells'], feat: ['pick for its feat', 'picks for its feats'] };
   for (const t of race.chosenTraits || []) {
-    if (t.needs) warnings.push(`${t.name}: choose ${t.needs === 1 ? 'one' : t.needs} ${t.choose.kind === 'skills' ? (t.needs === 1 ? 'skill' : 'skills') : 'energy type'}.`);
+    if (!t.choose) continue;
+    const wanted = t.choose.levels ? t.choose.levels.filter((l) => l <= level).length : picksWanted(t.choose);
+    const needs = wanted - t.picks.length;
+    if (needs > 0) warnings.push(`${t.name}: choose ${needs === 1 ? 'one' : needs} ${(WHAT[t.choose.kind] || WHAT.skills)[needs === 1 ? 0 : 1]}.`);
   }
   const abilities = {};
   for (const ab of ABILITIES) {
@@ -322,7 +326,10 @@ export function computeCharacter(c) {
   const fx = sumEffects([...(c.effects || []), ...wornGear, ...archBonuses, ...classBonuses]);
 
   // Feats, with what each one does.
-  const feats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
+  const chosenFeats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
+  // Feats racial traits grant (Endurance, Skill Focus in the skill picked) count like any other, but take no slot.
+  const grantedFeats = (race.grantedFeats || []).filter((g) => g.level <= Math.max(1, level)).map((g) => ({ id: g.id, choice: g.choice, granted: true, from: g.from, info: featInfo(g.id) }));
+  const feats = [...chosenFeats, ...grantedFeats];
   const hasFeat = (slug) => feats.some((f) => f.id.endsWith(`feats/${slug}`));
   for (const f of feats) {
     if (f.info?.choice && !f.choice) warnings.push(`${f.id.split('/').pop().replace(/-/g, ' ')}: choose a ${f.info.choice}.`);
@@ -340,7 +347,7 @@ export function computeCharacter(c) {
   // Feat slots: one at 1st level and every odd level, plus human, class and mythic bonus feats.
   const archFeats = sum(archDone.map((p) => p.r.bonusFeats));
   const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0) + archFeats;
-  if (feats.length > featSlots) warnings.push(`${feats.length} feats chosen, but only ${featSlots} available.`);
+  if (chosenFeats.length > featSlots) warnings.push(`${chosenFeats.length} feats chosen, but only ${featSlots} available.`);
 
   // Hit points: max die at 1st level, average (rounded up) after that, plus Con, Toughness and favored class.
   const hitDice = perLevel('hitDice');
@@ -484,7 +491,7 @@ export function computeCharacter(c) {
   // Skills with kinds show up when they have ranks or a bonus, like a ratfolk's Craft (alchemy).
   const named = [...Object.keys(c.skills || {}), ...Object.keys(race.skills || {}), ...raceSkillChoices,
     ...Object.keys(features.skills), ...feats.filter((f) => f.info?.skillFocus).map((f) => f.choice),
-    choices.raceSkillFocus].filter(Boolean);
+    choices.raceSkillFocus, ...(race.kindSkills || [])].filter(Boolean);
   const skillNames = SKILLS.flatMap((s) => {
     if (s.name === 'Knowledge') return KNOWLEDGES.map((k) => `Knowledge (${k})`);
     const specific = [...new Set(named.filter((n) => baseSkill(n) === s.name && n !== s.name))];
@@ -502,6 +509,7 @@ export function computeCharacter(c) {
     const total = ranks + m[def.ability.toLowerCase()]
       + (classSkill && ranks > 0 ? 3 : 0)
       + (race.skills?.[name] || 0)
+      + Math.floor(level * (race.levelSkills?.[name] || 0))
       + (raceSkillChoices.includes(name) ? race.skillChoices.bonus : 0)
       + (name === 'Swim' && race.swim ? 8 : 0)
       + (name === 'Climb' && race.climb ? 8 : 0)
@@ -582,7 +590,9 @@ export function computeCharacter(c) {
     armorCheck,
     skills,
     skillRanks: { available: ranksAvailable, spent: ranksSpent },
-    featSlots: { available: featSlots, chosen: feats.length },
+    featSlots: { available: featSlots, chosen: chosenFeats.length },
+    // Feats racial traits grant: [{ id, choice, from }]
+    grantedFeats: grantedFeats.map(({ id, choice, from }) => ({ id, choice, from })),
     spells,
     effects: c.effects || [],
     mythic,
@@ -594,7 +604,7 @@ export function computeCharacter(c) {
     archetypeFeatures: optionTexts,
     // Abilities used so many times a day, with how many are spent today, for the sheet's boxes.
     daily: dailyUses({
-      classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
+      classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], traitSpells: race.traitSpells || [], usedToday: c.dailyUsed || {},
       replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
       featIds: feats.map((f) => f.id), spells,
       worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],

@@ -2,7 +2,7 @@
 // Taking one turns off the parts of the sheet the replaced trait gave, then adds what the new trait gives.
 // Anything the sheet can't track shows as the trait's rules text instead.
 
-import { MORE_ALTERNATES } from './moreAlternates.js';
+import { ARG_DETAILS, MORE_ALTERNATES } from './moreAlternates.js';
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -459,16 +459,27 @@ export function alternatesFor(raceId) {
   const slug = raceSlug(raceId);
   const base = `pf1e:arg:races/${slug}/`;
   const arg = (ALTERNATES[slug] || []).map(([s, name, replaces, folder]) => ({
-    slug: s, name, replaces, id: `${base}${folder ? `${folder}/` : ''}alternate-racial-traits/${s}`, ...(CHOOSE[`${slug}/${s}`] && { choose: CHOOSE[`${slug}/${s}`] }),
+    slug: s, name, replaces, id: `${base}${folder ? `${folder}/` : ''}alternate-racial-traits/${s}`,
+    ...ARG_DETAILS[`${slug}/${s}`], ...(CHOOSE[`${slug}/${s}`] && { choose: CHOOSE[`${slug}/${s}`] }),
   }));
   const taken = new Set(arg.map((a) => a.slug));
   return [...arg, ...(MORE_ALTERNATES[slug] || []).map((a) => ({ ...a, slug: taken.has(a.slug) ? `more-${a.slug}` : a.slug }))];
 }
 
-/** The picks made for a trait that asks for some: only ones from its list, at most as many as it allows. */
+/** How many picks a trait asks for: Fey Magic's four spells, Focused Study's three Skill Focuses (all levels). */
+export const picksWanted = (c) => (c?.slots ? c.slots.reduce((n, x) => n + x.count, 0) : c?.count || 1);
+const KIND_SKILL = /^(Craft|Knowledge|Perform|Profession) \(([a-z][a-z ,'-]{0,29})\)$/;
+/** Whether one pick fits what the trait asks for. */
+function pickFits(c, p) {
+  if (typeof p !== 'string' || !p || p.length > 60) return false;
+  if (c.kind === 'skillKind') { const m = KIND_SKILL.exec(p); return Boolean(m && c.kinds.includes(m[1])); }
+  if (c.kind === 'spells' || (c.kind === 'feat' && c.choice === 'skill')) return true;
+  return (c.from || []).includes(p);
+}
+/** The picks made for a trait that asks for some: only ones that fit, at most as many as it allows. */
 const picksFor = (alt, choices) => {
   const list = choices.altTraitPicks?.[alt.slug];
-  return Array.isArray(list) ? list.filter((p) => alt.choose?.from.includes(p)).slice(0, alt.choose?.count || 1) : [];
+  return Array.isArray(list) && alt.choose ? list.filter((p) => pickFits(alt.choose, p)).slice(0, picksWanted(alt.choose)) : [];
 };
 
 /** A race's heritages, if it has any. */
@@ -491,8 +502,9 @@ export function raceOptionProblems(raceId, choices = {}) {
   if (new Set(picked).size !== picked.length) problems.push('Each alternate racial trait can only be taken once.');
   for (const alt of known.filter((a) => picked.includes(a.slug) && a.choose)) {
     const list = choices.altTraitPicks?.[alt.slug] || [];
-    if (!Array.isArray(list) || list.some((p) => !alt.choose.from.includes(p))) problems.push(`${alt.name}: pick from its list.`);
-    else if (new Set(list).size !== list.length) problems.push(`${alt.name}: pick different ones.`);
+    const made = Array.isArray(list) ? list.filter(Boolean) : null;
+    if (!made || made.some((p) => !pickFits(alt.choose, p))) problems.push(`${alt.name}: pick from its list.`);
+    else if (new Set(made).size !== made.length) problems.push(`${alt.name}: pick different ones.`);
   }
   if (choices.heritage && !heritagesFor(raceId).some((h) => h.key === choices.heritage)) problems.push('That heritage isn’t one this race has.');
   if (picked.includes('dual-talent')) {
@@ -533,7 +545,7 @@ const addPart = (race, add) => {
 export function raceWithOptions(race, raceId, choices = {}) {
   if (!race) return race;
   const slug = raceSlug(raceId);
-  const out = { ...race, skills: { ...race.skills }, situational: [...(race.situational || [])], chosenTraits: [] };
+  const out = { ...race, skills: { ...race.skills }, situational: [...(race.situational || [])], chosenTraits: [], grantedFeats: [], traitSpells: [] };
   const parts = { ...SHARED_PARTS, ...PARTS[slug] };
 
   const h = heritagesFor(raceId).find((x) => x.key === choices.heritage);
@@ -562,7 +574,21 @@ export function raceWithOptions(race, raceId, choices = {}) {
       if (c.classSkill) out.classSkills = [...(out.classSkills || []), ...picks];
     }
     if (c?.kind === 'energy' && c.value && picks[0]) addPart(out, { resist: `${picks[0]} ${c.value}` });
-    out.chosenTraits.push({ id: alt.id, name: alt.name, replaces: alt.replaces, ...(c && { picks, needs: Math.max(0, (c.count || 1) - picks.length), choose: c }) });
+    // An ability score: Kindred-Raised's +2 to one other, Orc Atavism's −2 to one mental score.
+    if (c?.kind === 'ability' && picks[0]) out.abilities = { ...out.abilities, [picks[0]]: (out.abilities?.[picks[0]] || 0) + c.value };
+    // A skill with a kind, like Perform (sing): a bonus, a bonus that grows with level, or a class skill.
+    if (c?.kind === 'skillKind') {
+      if (c.bonus) addPart(out, { skills: Object.fromEntries(picks.map((p) => [p, c.bonus])) });
+      if (c.perLevel) out.levelSkills = { ...out.levelSkills, ...Object.fromEntries(picks.map((p) => [p, c.perLevel])) };
+      if (c.classSkill) out.classSkills = [...(out.classSkills || []), ...(typeof c.classSkill === 'string' ? [c.classSkill] : picks)];
+      out.kindSkills = [...(out.kindSkills || []), ...picks];
+    }
+    // A feat the trait grants with a pick (Skill Focus in the skill picked), at the levels it comes at.
+    if (c?.kind === 'feat') out.grantedFeats.push(...picks.map((p, i) => ({ id: c.feat, choice: p, from: alt.name, level: c.levels?.[i] || 1 })));
+    for (const id of alt.grants || []) out.grantedFeats.push({ id, choice: '', from: alt.name, level: 1 });
+    // Spells it can cast once a day, like Fey Magic's.
+    if (c?.kind === 'spells') out.traitSpells.push(...picks.map((p) => ({ name: p, from: alt.name })));
+    out.chosenTraits.push({ id: alt.id, name: alt.name, replaces: alt.replaces, ...(c && { picks, choose: c }) });
   }
   return out;
 }

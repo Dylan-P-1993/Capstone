@@ -81,3 +81,44 @@ test('a trait’s plain skill bonus goes on the sheet', () => {
   const plain = sheet(OREAD, {}).skills.find((k) => k.name === 'Stealth').total;
   assert.equal(sheet(OREAD, { altTraits: [t.slug] }).skills.find((k) => k.name === 'Stealth').total, plain + 2);
 });
+
+const traitOf = (race, name) => alternatesFor(race).find((t) => t.name === name);
+const withTrait = (race, name, picks, more = {}) => {
+  const t = traitOf(race, name);
+  return sheet(race, { altTraits: [t.slug], ...(picks && { altTraitPicks: { [t.slug]: picks } }) }, more);
+};
+
+test('ability score picks: Kindred-Raised and Orc Atavism', () => {
+  const kin = withTrait('pf1e:crb:races/half-elves', 'Kindred-Raised', ['dex']);
+  assert.deepEqual([kin.abilities.cha.score, kin.abilities.dex.score], [12, 12]);
+  const orc = withTrait('pf1e:crb:races/half-orcs', 'Orc Atavism', ['wis']);
+  assert.deepEqual([orc.abilities.str.score, orc.abilities.wis.score], [12, 8]);
+  assert.ok(withTrait('pf1e:crb:races/half-orcs', 'Orc Atavism').warnings.includes('Orc Atavism: choose one ability score.'));
+});
+
+test('feats a trait grants count without a slot, and Skill Focus takes its skill', () => {
+  const tough = withTrait('pf1e:crb:races/dwarves', 'Unstoppable', null);
+  const plain = sheet('pf1e:crb:races/dwarves', {});
+  assert.equal(tough.hp.max, plain.hp.max + 3);
+  assert.deepEqual(tough.grantedFeats, [{ id: 'pf1e:crb:feats/toughness', choice: '', from: 'Unstoppable' }]);
+  assert.equal(tough.featSlots.chosen, 0);
+  const raised = withTrait('pf1e:crb:races/elves', 'Human-Raised', ['Stealth']);
+  const base = sheet('pf1e:crb:races/elves', {});
+  assert.equal(raised.skills.find((k) => k.name === 'Stealth').total, base.skills.find((k) => k.name === 'Stealth').total + 3);
+});
+
+test('a skill with a kind, and Fey Magic’s spells as daily boxes', () => {
+  const art = withTrait('pf1e:crb:races/gnomes', 'Artistic', ['Perform (sing)']);
+  assert.equal(art.skills.find((k) => k.name === 'Perform (sing)').total, 2 + art.abilities.cha.mod);
+  assert.deepEqual(raceOptionProblems('pf1e:crb:races/gnomes', { altTraits: [traitOf('pf1e:crb:races/gnomes', 'Artistic').slug], altTraitPicks: { [traitOf('pf1e:crb:races/gnomes', 'Artistic').slug]: ['Swim (fast)'] } }), ['Artistic: pick from its list.']);
+  const fey = withTrait('pf1e:crb:races/elves', 'Fey Magic', ['Dancing Lights', 'Ghost Sound', 'Light', 'Goodberry']);
+  assert.deepEqual(fey.daily.filter((a) => a.from === 'Fey Magic').map((a) => [a.name, a.max]), [['Dancing Lights', 1], ['Ghost Sound', 1], ['Light', 1], ['Goodberry', 1]]);
+  assert.ok(withTrait('pf1e:crb:races/elves', 'Fey Magic', ['Light']).warnings.includes('Fey Magic: choose 3 spells.'));
+});
+
+test('Focused Study asks for one Skill Focus at 1st level and another at 8th', () => {
+  const at = (level, picks) => sheet('pf1e:crb:races/humans', { altTraits: ['focused-study'], altTraitPicks: { 'focused-study': picks } }, { racialBonus: 'str', classes: [{ id: 'pf1e:crb:classes/fighter', name: 'Fighter', levels: level, hitDie: 10, bab: 'full' }] });
+  assert.ok(!at(1, ['Perception']).warnings.some((w) => /Focused Study/.test(w)));
+  assert.ok(at(8, ['Perception']).warnings.includes('Focused Study: choose one pick for its feat.'));
+  assert.equal(at(8, ['Perception', 'Stealth']).grantedFeats.length, 2);
+});
