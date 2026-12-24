@@ -77,6 +77,7 @@ const SIZE_STEALTH = { Fine: 16, Diminutive: 12, Tiny: 8, Small: 4, Medium: 0, L
 const SIZE_FLY = { Fine: 8, Diminutive: 6, Tiny: 4, Small: 2, Medium: 0, Large: -2, Huge: -4, Gargantuan: -6, Colossal: -8 };
 const MANEUVER_FLY = { clumsy: -8, poor: -4, average: 0, good: 4, perfect: 8 };
 // One step up the damage dice.
+const STEP_DOWN = { '1d3': '1d2', '1d4': '1d3', '1d6': '1d4', '1d8': '1d6', '2d6': '1d8', '2d8': '2d6' };
 const STEP_UP = { '1d2': '1d3', '1d3': '1d4', '1d4': '1d6', '1d6': '1d8', '1d8': '2d6', '1d10': '2d8', '1d12': '3d6', '2d4': '2d6', '2d6': '3d6', '2d8': '3d8', '3d6': '4d6', '3d8': '4d8' };
 // An eidolon's natural attacks at Medium, Large and Huge size, from the evolutions' text.
 const EIDOLON_DICE = { bite: ['1d6', '1d8', '2d6'], claw: ['1d4', '1d6', '1d8'], pincer: ['1d6', '1d8', '2d6'], slam: ['1d8', '2d6', '2d8'],
@@ -305,7 +306,7 @@ export function companionSheet(comp, master = {}) {
     return {
       name, bonus, damage: dmg, rider: riders, secondary,
       text: `${name} ${plus(bonus)}${dmg ? ` (${dmg}${riders ? ` plus ${riders}` : ''})` : riders ? ` (${riders})` : ''}${secondary ? ' secondary' : ''}`,
-      ...(a.or && { or: a.or }), ...(a.rake && { note: 'only against a foe it’s grappling' }),
+      ...(a.or && { or: a.or }), ...((a.rake || a.reach > (extra.reach || 5)) && { note: [a.rake && 'only against a foe it’s grappling', a.reach > (extra.reach || 5) && `reach ${a.reach} ft.`].filter(Boolean).join('; ') }),
     };
   });
 
@@ -421,11 +422,14 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
 
   // Evolutions it bought, checked against the rules: cost, summoner level, base form, subtype and what each needs.
   const bought = (comp.evolutions || []).filter((e) => EVOLUTION_BY_KEY[e?.key]);
-  const all = [...grants.evo.filter((e) => e.choice !== null), ...bought];
+  const baseEvo = (st?.base?.[base.key] || []).map(([key, choice]) => ({ key, ...(choice && { choice }), free: true, base: true }));
+  const all = [...baseEvo, ...grants.evo.filter((e) => e.choice !== null), ...bought];
   const keys = all.map((e) => e.key);
   const count = (k, choice) => all.filter((e) => e.key === k && (choice === undefined || e.choice === choice)).length;
   const limbs = new Set([...base.limbs, ...all.filter((e) => e.key === 'limbs').map((e) => e.choice), ...(keys.includes('tail') ? ['tail'] : []), ...(keys.includes('flight') ? ['flight'] : [])]);
-  let size = base.small ? 'Small' : 'Medium';
+  // Unchained: any base form can be made Small.
+  const small = base.small || (unchained && comp.small === true);
+  let size = small ? 'Small' : 'Medium';
   if (keys.includes('large')) size = keys.includes('huge') ? 'Huge' : 'Large';
   let spent = 0;
   for (const e of bought) {
@@ -445,7 +449,7 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
       warnings.push(`${ev.name} needs ${['arms', 'legs'].includes(need) ? `limbs (${need})` : need === 'limbs' ? 'limbs' : `the ${EVOLUTION_BY_KEY[need]?.name.toLowerCase() || need} evolution`}.`);
     }
     if (ev.choose && !e.choice) warnings.push(`${ev.name}: pick what it applies to.`);
-    if (ev.size === 'Large' && base.small) warnings.push('Large needs a Medium eidolon.');
+    if (ev.size === 'Large' && small) warnings.push('Large needs a Medium eidolon.');
   }
   // How many times each can be taken.
   if (count('improved-natural-armor') + (base.key === 'aquatic' ? 1 : 0) > 1 + Math.floor(lv / 5)) warnings.push(`Improved natural armor can be taken ${1 + Math.floor(lv / 5)} time${lv >= 5 ? 's' : ''} at this level.`);
@@ -454,8 +458,16 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
     const choices = all.filter((e) => e.key === k).map((e) => e.choice);
     if (new Set(choices).size < choices.length) warnings.push(`${EVOLUTION_BY_KEY[k].name} applies to something different each time.`);
   }
+  // Unless its text says otherwise, each evolution can be taken only once.
+  for (const k of new Set(bought.map((e) => e.key))) {
+    const ev = evolutionRules(EVOLUTION_BY_KEY[k], unchained);
+    if (ev.many || ev.max || ev.repeat) continue;
+    const mine = bought.filter((e) => e.key === k);
+    const owned = all.filter((e) => e.free && e.key === k && k !== 'bite');
+    if (mine.length > 1) warnings.push(`${ev.name} can be taken only once.`);
+    else if (owned.some((e) => (e.choice || null) === (mine[0].choice || null))) warnings.push(`${ev.name}: it already has this from its subtype.`);
+  }
   for (const k of ['breath-extra', 'fast-healing-more']) if (count(k) > EVOLUTION_BY_KEY[k].max()) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken ${EVOLUTION_BY_KEY[k].max()} times at most.`);
-  if (count('damage-reduction') > 1) warnings.push('Damage reduction can be taken once.');
   if (count('huge') && lv < 13) warnings.push('Huge needs a summoner of 13th level or higher.');
   const pool = row[8] + grants.pool;
   if (spent > pool) warnings.push(`${spent} evolution points spent, but the pool has ${pool}.`);
@@ -463,13 +475,15 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   // Now what they do.
   const scores = base.scores.map((n, i) => n + (i < 2 ? row[7] : 0));
   let natural = base.natural + row[6];
-  const list = parseAttacks(base.attacks);
+  // An unchained subtype's base-form evolutions give its starting attacks instead.
+  const list = baseEvo.length ? [] : parseAttacks(base.attacks);
   const speeds = {};
   for (const part of base.speed.split(', ')) {
     const [, kindWord, n] = /^(?:(climb|swim|fly|burrow) )?(\d+)/.exec(part) || [];
     if (n) speeds[kindWord || 'land'] = Number(n);
   }
-  speeds.land += 10 * all.filter((e) => e.key === 'limbs' && e.choice === 'legs').length;
+  // Legs it gets free with its base form are already in its speed.
+  speeds.land += 10 * all.filter((e) => e.key === 'limbs' && e.choice === 'legs' && !e.base).length;
   const skills = {};
   const resist = { ...grants.resist };
   const immune = [...grants.immune];
@@ -520,12 +534,16 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   // Size from the Large or Huge evolution.
   if (size === 'Large' || size === 'Huge') {
     const big = size === 'Huge';
-    scores[0] += big ? 16 : 8; scores[2] += big ? 8 : 4; scores[1] -= big ? 4 : 2; natural += big ? 5 : 2;
+    // Unchained halves the Strength and Constitution bonuses.
+    const half2 = unchained ? 2 : 1;
+    scores[0] += (big ? 16 : 8) / half2; scores[2] += (big ? 8 : 4) / half2; scores[1] -= big ? 4 : 2; natural += big ? 5 : 2;
   }
+  if (unchained && small && !base.small) { scores[0] -= 4; scores[1] += 2; scores[2] -= 2; }
   const step = { Small: 0, Medium: 0, Large: 1, Huge: 2 }[size] || 0;
   for (const a of list) {
     const dice = EIDOLON_DICE[single(a.name)];
     if (dice && size !== 'Small') a.dice = dice[step];
+    else if (dice && unchained) a.dice = STEP_DOWN[dice[0]] || dice[0];
   }
   for (const e of all.filter((x) => x.key === 'improved-damage' && x.choice)) {
     const a = list.find((x) => single(x.name) === single(e.choice));
@@ -535,6 +553,15 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   const attacks = list.reduce((s, a) => s + (a.rake ? 0 : a.count), 0) + (list.some((a) => a.rake) ? 1 : 0);
   if (attacks > row[9]) warnings.push(`${attacks} natural attacks, but an eidolon of this level can have ${row[9]}.`);
   const reach = size === 'Huge' ? (base.key === 'biped' ? 15 : 10) : size === 'Large' && base.key === 'biped' ? 10 : 5;
+  // Each reach evolution adds 5 ft. to one attack's reach.
+  for (const a of list) a.reach = reach + 5 * all.filter((e) => e.key === 'reach' && e.choice && single(e.choice) === single(a.name)).length;
+  const longest = Math.max(reach, ...list.map((a) => a.reach));
+  if (unchained && bought.some((e) => e.key === 'pull') && longest < 10) warnings.push('Pull needs a reach of 10 feet or more.');
+  const hasAttack = (name) => list.some((a) => single(a.name) === single(name));
+  const poison = all.find((e) => e.key === 'poison' && e.choice);
+  if (poison && !hasAttack(poison.choice)) warnings.push(`Poison: it has no ${poison.choice} attack.`);
+  if (keys.includes('swallow-whole') && !all.some((e) => e.key === 'grab' && e.choice && single(e.choice) === 'bite')) warnings.push('Swallow whole needs grab tied to its bite.');
+  if (keys.includes('wing-buffet') && keys.includes('flight-magic')) warnings.push('Wing buffet needs wings, but it flies by magic.');
   if (keys.includes('trample')) {
     const str = mod(scores[0]);
     notes.push(`Trample: ${size === 'Huge' ? '2d6' : size === 'Large' ? '1d8' : '1d6'}${plus(Math.floor(str * 1.5))}, Reflex DC ${10 + half + str} half`);
@@ -596,6 +623,7 @@ export function cleanCompanionBuild(raw = {}) {
       tricks: list(b.tricks, 20).filter((t) => TRICKS.includes(t)),
       classSkills: list(b.classSkills, 4).filter((n) => SKILLS.includes(n)),
       subtype: EIDOLON_SUBTYPES[b.subtype] ? b.subtype : '',
+      small: b.small === true,
       subtypePicks: {
         ...(ABILITIES.includes(p.ability) && { ability: p.ability }),
         ...(text(p.grab, 20) && { grab: text(p.grab, 20) }),

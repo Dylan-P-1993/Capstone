@@ -28,11 +28,13 @@ export const EIDOLON_FORMS = [
 ];
 export const FORM_BY_KEY = Object.fromEntries(EIDOLON_FORMS.map((f) => [f.key, f]));
 
+const MANY = ['claws', 'climb', 'improved-damage', 'improved-natural-armor', 'pincers', 'pull', 'push', 'resistance', 'skilled', 'slam', 'sting', 'swim', 'tail', 'tail-slap', 'tentacle', 'ability-increase', 'immunity', 'limbs'];
 const MOST = ['agathion', 'daemon', 'demon', 'devil', 'div', 'elemental', 'protean', 'psychopomp'];
 const FIENDS = ['daemon', 'demon', 'devil', 'elemental', 'protean'];
 // Evolutions: [key, name, cost, rules]. Rules: min (summoner level), forms, needs (another evolution or 'arms'/'legs'/'tail'
 // /'limbs'), choose (what's picked), plus what it changes. unchained: what's different for an unchained summoner
-// (subtypes allowed, cost, level). up: an upgrade bought on top of another evolution.
+// (subtypes allowed, cost, level). up: an upgrade bought on top of another evolution. many: can be taken more than once
+// (the rest only once, as both books say).
 export const EVOLUTIONS = [
   ['bite', 'Bite', 1, { attack: 'bite (1d6)', unchained: { subtypes: MOST } }],
   ['claws', 'Claws', 1, { attack: '2 claws (1d4)', needs: 'limbs', unchained: { subtypes: MOST } }],
@@ -67,7 +69,7 @@ export const EVOLUTIONS = [
   ['grab', 'Grab', 2, { choose: 'attack', note: 'grab on a hit with this attack, +4 on CMB to grapple' }],
   ['immunity', 'Immunity', 2, { choose: 'energy', immune: true, different: true, unchained: { min: 7 } }],
   ['limbs', 'Limbs', 2, { choose: 'limbs', limb: true }],
-  ['poison', 'Poison', 2, { min: 7, choose: 'biteOrSting', poison: true, unchained: { subtypes: FIENDS } }],
+  ['poison', 'Poison', 2, { min: 7, choose: 'biteOrSting', poison: true, many: true, unchained: { subtypes: FIENDS, many: false } }],
   ['poison-con', 'Constitution poison', 2, { up: 'poison', note: 'poison deals Constitution damage instead of Strength' }],
   ['rake', 'Rake', 2, { min: 4, forms: ['quadruped'], attack: '2 rakes (1d4)', rake: true, note: 'rakes only against a foe it’s grappling' }],
   ['rend', 'Rend', 2, { min: 6, needs: 'claws', note: 'rend when both claws hit: one claw’s damage plus 1-1/2 Strength' }],
@@ -91,7 +93,7 @@ export const EVOLUTIONS = [
   ['large', 'Large', 4, { min: 8, size: 'Large' }],
   ['huge', 'Huge', 6, { min: 13, up: 'large', size: 'Huge' }],
   ['spell-resistance', 'Spell resistance', 4, { min: 9, sr: true }],
-].map(([key, name, cost, rules]) => ({ key, name, cost, ...rules }));
+].map(([key, name, cost, rules]) => ({ key, name, cost, ...(MANY.includes(key) && { many: true }), ...rules }));
 export const EVOLUTION_BY_KEY = Object.fromEntries(EVOLUTIONS.map((e) => [e.key, e]));
 export const ENERGIES = ['acid', 'cold', 'electricity', 'fire', 'sonic'];
 export const ALIGNMENT_WORDS = ['chaotic', 'evil', 'good', 'lawful'];
@@ -103,56 +105,66 @@ export const evolutionRules = (ev, unchained) => ({ ...ev, ...(unchained ? ev.un
 // evo: free evolutions [key, choice] ('pick' means the summoner's pick); lose: ones it stops having; resist, immune, dr,
 // pool (more evolution points), saves (a situational save bonus) and note.
 const R = (types, n = 10) => Object.fromEntries(types.map((t) => [t, n]));
+// Base forms' free evolutions for each subtype (these replace the base form's own attacks).
+const ARMS_LEGS = [['limbs', 'arms'], ['limbs', 'legs']];
+const CLAW_BIPED = [['claws'], ...ARMS_LEGS];
+const SLAM_BIPED = [...ARMS_LEGS, ['slam']];
+const QUADRUPED = [['limbs', 'legs'], ['limbs', 'legs'], ['bite']];
+const SERPENT = (...more) => [['bite'], ...more, ['tail'], ['tail-slap']];
 export const EIDOLON_SUBTYPES = {
-  agathion: { name: 'Agathion', alignment: ['NG'], forms: ['biped', 'quadruped'], at: {
+  agathion: { name: 'Agathion', alignment: ['NG'], forms: ['biped', 'quadruped'], base: { biped: CLAW_BIPED, quadruped: QUADRUPED }, at: {
     1: { evo: [['resistance', 'electricity']], saves: '+4 on saves against poison and petrification' }, 4: { resist: R(['cold', 'sonic']) },
     8: { note: 'lay on hands as a paladin of its Hit Dice' }, 12: { dr: '5/evil', immune: ['petrification'], note: 'truespeech' },
     16: { lose: ['resistance:electricity'], evo: [['immunity', 'electricity']], note: 'speak with animals' }, 20: { dr: '10/evil', note: 'detect thoughts at will' } } },
-  angel: { name: 'Angel', alignment: ['LG', 'NG', 'CG'], forms: ['biped'], at: {
+  angel: { name: 'Angel', alignment: ['LG', 'NG', 'CG'], forms: ['biped'], base: { biped: SLAM_BIPED }, at: {
     1: { evo: [['resistance', 'acid'], ['resistance', 'cold']], saves: '+4 on saves against poison' }, 4: { resist: R(['electricity', 'fire']) },
     8: { evo: [['flight']] }, 12: { dr: '5/evil', immune: ['petrification'], note: 'truespeech' },
     16: { lose: ['resistance:acid', 'resistance:cold'], evo: [['immunity', 'acid'], ['immunity', 'cold']] }, 20: { note: 'protective aura' } } },
-  archon: { name: 'Archon', alignment: ['LG'], forms: ['biped'], at: {
+  archon: { name: 'Archon', alignment: ['LG'], forms: ['biped'], base: { biped: SLAM_BIPED }, at: {
     1: { evo: [['resistance', 'electricity'], ['skilled', 'Intimidate']], saves: '+4 on saves against poison' }, 4: { pool: 1 },
     8: { evo: [['ability-increase', 'pick']] }, 12: { dr: '5/evil', immune: ['petrification'], note: 'truespeech' },
     16: { lose: ['resistance:electricity', 'skilled:Intimidate'], evo: [['immunity', 'electricity']], note: 'aura of menace' },
     20: { note: 'greater teleport at will (self and 50 lb.)' } } },
-  azata: { name: 'Azata', alignment: ['CG'], forms: ['biped', 'serpentine'], at: {
+  azata: { name: 'Azata', alignment: ['CG'], forms: ['biped', 'serpentine'], base: { biped: ARMS_LEGS, serpentine: [['limbs', 'arms'], ['tail'], ['tail-slap']] }, at: {
     1: { evo: [['resistance', 'electricity'], ['weapon-training'], ['weapon-training-martial']] }, 4: { resist: R(['cold', 'fire']) },
     8: { evo: [['flight']] }, 12: { dr: '5/evil', immune: ['petrification'], note: 'truespeech' },
     16: { lose: ['resistance:electricity'], evo: [['immunity', 'electricity'], ['ability-increase', 'pick']] },
     20: { note: 'can turn into an incorporeal energy form with double fly speed' } } },
-  daemon: { name: 'Daemon', alignment: ['NE'], forms: ['biped', 'quadruped', 'serpentine'], at: {
+  daemon: { name: 'Daemon', alignment: ['NE'], forms: ['biped', 'quadruped', 'serpentine'],
+    base: { biped: CLAW_BIPED, quadruped: QUADRUPED, serpentine: [['bite'], ['reach', 'bite'], ['reach', 'sting'], ['sting'], ['tail']] }, at: {
     1: { evo: [['resistance', 'acid']], saves: '+4 on saves against death effects, disease and poison' }, 4: { resist: R(['cold', 'electricity', 'fire']) },
     8: { pool: 1 }, 12: { dr: '5/good', immune: ['death effects', 'disease', 'poison'] },
     16: { lose: ['resistance:acid'], evo: [['immunity', 'acid']], note: 'telepathy' }, 20: { note: 'devour a dying creature’s soul for a profane bonus' } } },
-  demon: { name: 'Demon', alignment: ['CE'], forms: ['biped', 'quadruped', 'serpentine'], at: {
+  demon: { name: 'Demon', alignment: ['CE'], forms: ['biped', 'quadruped', 'serpentine'],
+    base: { biped: CLAW_BIPED, quadruped: QUADRUPED, serpentine: SERPENT(['improved-damage', 'bite'], ['reach', 'bite']) }, at: {
     1: { evo: [['resistance', 'electricity'], ['resistance', 'fire']], saves: '+4 on saves against poison' }, 4: { resist: R(['acid', 'cold']) },
     8: { pool: 1, immune: ['poison'], dropSaves: true }, 12: { dr: '5/good', evo: [['ability-increase', 'pick']] },
     16: { lose: ['resistance:electricity'], evo: [['immunity', 'electricity']], note: 'telepathy' }, 20: { note: 'constant true seeing' } } },
-  devil: { name: 'Devil', alignment: ['LE'], forms: ['biped'], at: {
+  devil: { name: 'Devil', alignment: ['LE'], forms: ['biped'], base: { biped: CLAW_BIPED }, at: {
     1: { evo: [['resistance', 'fire'], ['skilled', 'Bluff']], saves: '+4 on saves against poison' }, 4: { resist: R(['acid', 'cold']) },
     8: { evo: [['skilled', 'Diplomacy']], immune: ['poison'] }, 12: { dr: '5/good', note: 'see in darkness' },
     16: { lose: ['resistance:fire'], evo: [['immunity', 'fire']], note: 'telepathy' }, 20: { note: 'regeneration 5 (good weapons, good spells)' } } },
-  div: { name: 'Div', alignment: ['NE'], forms: ['biped'], at: {
+  div: { name: 'Div', alignment: ['NE'], forms: ['biped'], base: { biped: CLAW_BIPED }, at: {
     1: { evo: [['resistance', 'fire']], saves: '+4 on saves against poison' }, 4: { resist: R(['acid', 'electricity']) },
     8: { pool: 1, immune: ['poison'] }, 12: { dr: '5/good', note: 'see in darkness' },
     16: { lose: ['resistance:fire'], evo: [['immunity', 'fire']], note: 'telepathy' }, 20: { note: 'greater teleport at will (self and 50 lb.)' } } },
-  elemental: { name: 'Elemental', alignment: ['N'], forms: ['biped', 'quadruped', 'serpentine'], element: true, at: {
+  elemental: { name: 'Elemental', alignment: ['N'], forms: ['biped', 'quadruped', 'serpentine'], element: true,
+    base: { biped: SLAM_BIPED, quadruped: QUADRUPED, serpentine: SERPENT(['improved-natural-armor'], ['reach', 'bite']) }, at: {
     1: { immune: ['paralysis', 'sleep'], air: { evo: [['immunity', 'electricity']] } }, 4: { pool: 1 },
     8: { air: { evo: [['flight'], ['flight-magic']] } }, 12: { immune: ['bleed', 'poison', 'stun'], note: 'can’t be flanked' },
     16: { immune: ['critical hits', 'precision damage'] }, 20: { air: { note: 'whirlwind' } } } },
-  inevitable: { name: 'Inevitable', alignment: ['LN'], forms: ['biped'], at: {
+  inevitable: { name: 'Inevitable', alignment: ['LN'], forms: ['biped'], base: { biped: SLAM_BIPED }, at: {
     1: { saves: '+4 on saves against death effects, disease, necromancy, paralysis, poison, sleep and stun', note: 'counts as a construct and an outsider' },
     4: { saves: '+4 on saves against mind-affecting effects', immune: ['nonlethal damage', 'fatigue', 'exhaustion'] },
     8: { immune: ['death effects', 'disease', 'poison'] }, 12: { dr: '5/chaotic', immune: ['sleep'], note: 'truespeech' },
     16: { immune: ['ability damage', 'ability drain', 'energy drain', 'necromancy effects'] },
     20: { immune: ['paralysis', 'stun', 'effects that need a Fortitude save (unless they work on objects)'] } } },
-  protean: { name: 'Protean', alignment: ['CN'], forms: ['serpentine'], at: {
+  protean: { name: 'Protean', alignment: ['CN'], forms: ['serpentine'], base: { serpentine: SERPENT() }, grab: 'tail slap', at: {
     1: { evo: [['resistance', 'acid'], ['grab', 'pick']] }, 4: { resist: R(['electricity', 'sonic']) }, 8: { evo: [['constrict']] },
     12: { dr: '5/lawful', evo: [['blindsense'], ['flight'], ['flight-magic']] },
     16: { lose: ['resistance:acid'], evo: [['immunity', 'acid']], note: 'amorphous anatomy' }, 20: { note: 'constant freedom of movement; change shape (greater polymorph)' } } },
-  psychopomp: { name: 'Psychopomp', alignment: ['N'], forms: ['biped', 'quadruped', 'serpentine'], at: {
+  psychopomp: { name: 'Psychopomp', alignment: ['N'], forms: ['biped', 'quadruped', 'serpentine'],
+    base: { biped: SLAM_BIPED, quadruped: QUADRUPED, serpentine: SERPENT(['pull', 'bite'], ['reach', 'bite']) }, at: {
     1: { immune: ['death effects', 'disease', 'poison'] }, 4: { resist: R(['cold', 'electricity']) }, 8: { pool: 1, note: 'spirit touch' },
     12: { dr: '5/adamantine', note: 'spiritsense' }, 16: { evo: [['ability-increase', 'pick']], note: 'invisibility (self) at will' },
     20: { dr: '10/adamantine', evo: [['immunity', 'cold'], ['immunity', 'electricity']] } } },
@@ -168,7 +180,7 @@ export function subtypeGrants(subtypeKey, level, picks = {}) {
   for (const lv of [1, 4, 8, 12, 16, 20].filter((n) => n <= level)) {
     const steps = [st.at[lv], picks.element === 'air' ? st.at[lv]?.air : null].filter(Boolean);
     for (const g of steps) {
-      for (const [key, choice] of g.evo || []) out.evo.push({ key, ...(choice && { choice: choice === 'pick' ? picks[key === 'grab' ? 'grab' : 'ability'] || null : choice }), free: true, from: lv });
+      for (const [key, choice] of g.evo || []) out.evo.push({ key, ...(choice && { choice: choice === 'pick' ? picks[key === 'grab' ? 'grab' : 'ability'] || (key === 'grab' && st.grab) || null : choice }), free: true, from: lv });
       for (const l of g.lose || []) lost.add(l);
       for (const [t, n] of Object.entries(g.resist || {})) out.resist[t] = Math.max(out.resist[t] || 0, n);
       out.immune.push(...(g.immune || []));

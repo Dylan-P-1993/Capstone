@@ -30,7 +30,7 @@ test('an angel eidolon gains its resistances, wings, DR and immunities as the su
   assert.equal(eidolon('biped', unchained(20), { subtype: 'agathion', evolutions: [{ key: 'damage-reduction' }] }).defenses.dr, '15/evil');
   assert.ok(warned(dr(12), /15th level/));
   assert.ok(!warned(dr(15), /pick what/));
-  assert.ok(warned(eidolon('biped', unchained(15), { subtype: 'angel', evolutions: [{ key: 'damage-reduction' }, { key: 'damage-reduction' }] }), /taken once/));
+  assert.ok(warned(eidolon('biped', unchained(15), { subtype: 'angel', evolutions: [{ key: 'damage-reduction' }, { key: 'damage-reduction' }] }), /taken only once/));
   const sixteen = at(16);
   assert.equal(sixteen.defenses.resist, 'electricity 10, fire 10');
   assert.match(sixteen.defenses.immune, /acid/);
@@ -58,6 +58,37 @@ test('evolutions check summoner level, base form, what they need and how often t
   assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'skilled', choice: 'Stealth' }, { key: 'skilled', choice: 'Stealth' }] }), /different each time/));
   assert.ok(warned(eidolon('biped', unchained(5), { subtype: 'angel', evolutions: [{ key: 'bite' }] }), /isn’t open to angel/));
   assert.ok(warned(eidolon('biped', unchained(5), { subtype: 'demon', evolutions: [{ key: 'immunity', choice: 'fire' }] }), /7th level/));
+});
+
+test('an unchained subtype gives its base form\'s own evolutions, and Unchained sizes follow its book', () => {
+  // An angel biped has a slam, not claws; a daemon serpentine has a sting with 10-ft. reach and no tail slap.
+  const angel = eidolon('biped', unchained(1), { subtype: 'angel' });
+  assert.deepEqual(angel.attacks.map((a) => a.name), ['slam']);
+  assert.match(angel.speed, /^30 ft\./);
+  const daemon = eidolon('serpentine', unchained(1), { subtype: 'daemon' });
+  assert.deepEqual(daemon.attacks.map((a) => a.name), ['bite', 'sting']);
+  assert.ok(daemon.attacks.every((a) => a.note === 'reach 10 ft.'));
+  assert.equal(eidolon('biped', unchained(1), { subtype: 'azata' }).attacks.length, 0);
+  // Large gives +4 Str and +2 Con to an unchained eidolon, +8 and +4 to the original.
+  const big = (m, evo = [{ key: 'large' }]) => eidolon('biped', m, { subtype: 'devil', increases: [], evolutions: evo });
+  assert.equal(big(unchained(8)).abilities.str - big(unchained(8), []).abilities.str, 4);
+  assert.equal(big(summoner(8)).abilities.str - big(summoner(8), []).abilities.str, 8);
+  // A Small unchained eidolon: -4 Str, +2 Dex, smaller claws.
+  const small = eidolon('biped', unchained(1), { subtype: 'devil', increases: [], small: true });
+  assert.equal(small.size, 'Small');
+  assert.deepEqual([small.abilities.str, small.abilities.dex], [12, 14]);
+  assert.match(small.attacks[0].damage, /^1d3/);
+});
+
+test('each evolution is taken once unless its text says otherwise, and its requirements are checked', () => {
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'scent' }, { key: 'scent' }] }), /Scent can be taken only once/));
+  assert.ok(!warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'claws' }, { key: 'limbs', choice: 'arms' }, { key: 'claws' }] }), /only once/));
+  assert.ok(warned(eidolon('biped', unchained(8), { subtype: 'angel', evolutions: [{ key: 'flight' }] }), /already has this from its subtype/));
+  assert.ok(warned(eidolon('quadruped', unchained(1), { subtype: 'demon', evolutions: [{ key: 'pull', choice: 'bite' }] }), /reach of 10 feet/));
+  assert.ok(warned(eidolon('biped', summoner(7), { evolutions: [{ key: 'poison', choice: 'sting' }] }), /no sting attack/));
+  assert.ok(warned(eidolon('quadruped', summoner(9), { evolutions: [{ key: 'swallow-whole' }, { key: 'grab', choice: 'bite' }] }), /needs grab/) === false);
+  assert.ok(warned(eidolon('biped', summoner(9), { evolutions: [{ key: 'swallow-whole' }, { key: 'grab', choice: 'claw' }] }), /needs grab tied to its bite/));
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'flight' }, { key: 'flight-magic' }, { key: 'wing-buffet' }] }), /needs wings/));
 });
 
 test('evolutions change speed, resistance, attacks and size the way their text says', () => {
