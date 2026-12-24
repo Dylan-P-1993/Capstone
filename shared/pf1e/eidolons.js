@@ -78,7 +78,7 @@ export const EVOLUTIONS = [
   ['weapon-training-martial', 'Martial weapon training', 2, { up: 'weapon-training', note: 'proficient with martial weapons' }],
   ['blindsense', 'Blindsense', 3, { min: 9, sense: 'blindsense 30 ft.' }],
   ['burrow', 'Burrow', 3, { min: 9, speed: 'burrow' }],
-  ['damage-reduction', 'Damage reduction', 3, { min: 9, choose: 'alignment', dr: true, unchained: { min: 15, subtypeDr: true } }],
+  ['damage-reduction', 'Damage reduction', 3, { min: 9, choose: 'alignment', dr: true, unchained: { min: 15, subtypeDr: true, choose: null } }],
   ['dr-10', 'Damage reduction 10', 2, { min: 12, up: 'damage-reduction', apgOnly: true }],
   ['frightful-presence', 'Frightful presence', 3, { min: 11, frightful: true }],
   ['swallow-whole', 'Swallow whole', 3, { min: 9, needs: 'grab', note: 'swallow a grabbed foe one size smaller', unchained: { subtypes: MOST } }],

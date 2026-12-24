@@ -23,6 +23,14 @@ test('an angel eidolon gains its resistances, wings, DR and immunities as the su
   assert.equal(at(4).defenses.resist, 'acid 5, cold 5, electricity 10, fire 10');
   assert.match(at(8).speed, /fly 30 ft\. \(good\)/);
   assert.equal(at(12).defenses.dr, '5/evil');
+  // The Damage Reduction evolution adds 5 to the subtype's DR at 15th level.
+  const dr = (lv) => eidolon('biped', unchained(lv), { subtype: 'angel', evolutions: [{ key: 'damage-reduction' }] });
+  assert.equal(dr(15).defenses.dr, '10/evil');
+  assert.equal(dr(20).defenses.dr, '10/evil');
+  assert.equal(eidolon('biped', unchained(20), { subtype: 'agathion', evolutions: [{ key: 'damage-reduction' }] }).defenses.dr, '15/evil');
+  assert.ok(warned(dr(12), /15th level/));
+  assert.ok(!warned(dr(15), /pick what/));
+  assert.ok(warned(eidolon('biped', unchained(15), { subtype: 'angel', evolutions: [{ key: 'damage-reduction' }, { key: 'damage-reduction' }] }), /taken once/));
   const sixteen = at(16);
   assert.equal(sixteen.defenses.resist, 'electricity 10, fire 10');
   assert.match(sixteen.defenses.immune, /acid/);

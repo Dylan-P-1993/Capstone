@@ -455,6 +455,7 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
     if (new Set(choices).size < choices.length) warnings.push(`${EVOLUTION_BY_KEY[k].name} applies to something different each time.`);
   }
   for (const k of ['breath-extra', 'fast-healing-more']) if (count(k) > EVOLUTION_BY_KEY[k].max()) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken ${EVOLUTION_BY_KEY[k].max()} times at most.`);
+  if (count('damage-reduction') > 1) warnings.push('Damage reduction can be taken once.');
   if (count('huge') && lv < 13) warnings.push('Huge needs a summoner of 13th level or higher.');
   const pool = row[8] + grants.pool;
   if (spent > pool) warnings.push(`${spent} evolution points spent, but the pool has ${pool}.`);
@@ -476,6 +477,7 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   const senses = [];
   const riders = [];
   let sr = null;
+  let drUp = false;
   for (const e of all) {
     const ev = EVOLUTION_BY_KEY[e.key];
     if (ev.attack) {
@@ -494,7 +496,9 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
     if (ev.resist && e.choice) resist[e.choice] = Math.max(resist[e.choice] || 0, Math.min(15, 5 + 5 * Math.floor(lv / 5)));
     if (ev.immune && e.choice) { immune.push(e.choice); delete resist[e.choice]; }
     if (ev.energyAttack && e.choice) riders.push(`1d6 ${e.choice}`);
-    if (ev.dr && e.choice) dr.push(unchained ? `its subtype’s DR improves (${e.choice})` : `${keys.includes('dr-10') ? 10 : 5}/${e.choice}`);
+    // Unchained: adds 5 to the subtype's damage reduction.
+    if (ev.dr && unchained && dr[0] && !drUp) { dr[0] = dr[0].replace(/^\d+/, (n) => Number(n) + 5); drUp = true; }
+    if (ev.dr && !unchained && e.choice) dr.push(`${keys.includes('dr-10') ? 10 : 5}/${e.choice}`);
     if (ev.sr) sr = 11 + lv;
     if (ev.note) notes.push(`${ev.name}${e.choice ? ` (${e.choice})` : ''}: ${ev.note}`);
   }
