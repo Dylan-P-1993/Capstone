@@ -512,6 +512,10 @@ function Setup({ c, onSave, onSaveBuild, onDelete }) {
               {Object.entries(EIDOLON_SUBTYPES).map(([k, st]) => <option key={k} value={k}>{st.name} ({st.alignment.join('/')}; {st.forms.join(', ')})</option>)}
             </select>
           </label>
+          <label className="inline-label">
+            <input type="checkbox" checked={c.build.small === true} onChange={(e) => onSaveBuild({ small: e.target.checked })} />{' '}
+            Small (+2 Dex, −4 Str, −2 Con, smaller attacks)
+          </label>
           {pickKind === 'ability' && (
             <label className="inline-label">Its ability increase{' '}
               <select value={picks.ability || ''} onChange={(e) => setPick('ability', e.target.value)}>
