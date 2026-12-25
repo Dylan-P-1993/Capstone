@@ -13,7 +13,7 @@ export const masterOf = (c) => ({
 /** A companion row's sheet, with what the page needs to change it. */
 export const companionFromRow = (row, master) => ({
   id: row.id, characterId: row.character_id, levelBonus: row.level_bonus, notes: row.notes, build: row.build,
-  ...companionSheet({ ...row.build, kind: row.kind, name: row.name, base: row.base, levelBonus: row.level_bonus, hpCurrent: row.hp_current }, master),
+  ...companionSheet({ ...row.build, kind: row.kind, name: row.name, base: row.base, levelBonus: row.level_bonus, hpCurrent: row.hp_current, dailyUsed: row.daily_used }, master),
 });
 
 const nameOf = (v) => {
@@ -27,6 +27,8 @@ const nameOf = (v) => {
  * An eidolon doesn't heal naturally, so it's left alone.
  */
 export async function restCompanions(client, c) {
+  // Every companion's daily uses come back, an eidolon's too.
+  await client.query("UPDATE companions SET daily_used = '{}' WHERE character_id = $1", [c.id]);
   const { rows } = await client.query("SELECT * FROM companions WHERE character_id = $1 AND hp_current IS NOT NULL AND kind <> 'eidolon'", [c.id]);
   for (const row of rows) {
     const s = companionFromRow(row, masterOf(c));
@@ -75,7 +77,8 @@ export function addCompanionRoutes(router, loadForUser) {
     reply(res, c, row);
   }));
 
-  // PATCH /:id/companions/:companionId { name?, base?, levelBonus?, build?, notes?, hpCurrent?, damage?, heal? }  ->  { companion, master }
+  // PATCH /:id/companions/:companionId { name?, base?, levelBonus?, build?, notes?, hpCurrent?, damage?, heal?, daily? }  ->  { companion, master }
+  // daily: { key, used } sets the uses spent today of one of its daily abilities (a breath weapon).
   router.patch('/:id/companions/:companionId', wrap(async (req, res) => {
     const { c, row } = await load(req, true);
     const b = req.body || {};
@@ -108,9 +111,16 @@ export function addCompanionRoutes(router, loadForUser) {
     if (b.heal !== undefined) current += Math.max(0, whole(b.heal, 'Healing'));
     if (b.hpCurrent !== undefined) current = whole(b.hpCurrent, 'Current HP');
     next.hp_current = current >= hp.max ? null : current;
+    if (b.daily !== undefined) {
+      const a = companionFromRow(next, masterOf(c)).daily.find((x) => x.key === b.daily?.key);
+      if (!a) throw new HttpError(400, 'It has no ability like that to count');
+      const used = Number(b.daily.used);
+      if (!Number.isInteger(used) || used < 0 || used > a.max) throw new HttpError(400, `Uses spent must be from 0 to ${a.max}`);
+      next.daily_used = { ...(row.daily_used || {}), [a.key]: used };
+    }
     const { rows } = await query(
-      `UPDATE companions SET name = $2, base = $3, level_bonus = $4, build = $5, notes = $6, hp_current = $7 WHERE id = $1 RETURNING *`,
-      [row.id, next.name, next.base, next.level_bonus, next.build, next.notes, next.hp_current]);
+      `UPDATE companions SET name = $2, base = $3, level_bonus = $4, build = $5, notes = $6, hp_current = $7, daily_used = $8 WHERE id = $1 RETURNING *`,
+      [row.id, next.name, next.base, next.level_bonus, next.build, next.notes, next.hp_current, next.daily_used || {}]);
     reply(res, c, rows[0]);
   }));
 
