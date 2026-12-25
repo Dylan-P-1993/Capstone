@@ -277,6 +277,7 @@ export default function CharacterSheet() {
           <Stat label="CMB" value={signed(s.cmb)} sub={`CMD ${s.cmd}`} />
           <Stat label="Speed" value={`${s.speed} ft`} sub={s.otherSpeeds.join(', ') || undefined} />
         </dl>
+        {s.senses?.length > 0 && <p className="small">Senses: {s.senses.join(', ')}</p>}
         <dl className="stat-row">
           <Stat label="Fort" value={signed(s.saves.fortitude)} />
           <Stat label="Ref" value={signed(s.saves.reflex)} />
@@ -821,7 +822,7 @@ function Wear({ wear, canEdit, onSave }) {
 
 /** Spell resistance, energy resistance and damage reduction, if the character has any. */
 function Defenses({ defenses }) {
-  if (!defenses.spellResistance && !defenses.resist && !defenses.dr && !defenses.immune?.length) return null;
+  if (!defenses.spellResistance && !defenses.resist && !defenses.dr && !defenses.immune?.length && !defenses.vulnerable?.length) return null;
   return (
     <section>
       <h2>Defenses</h2>
@@ -848,6 +849,12 @@ function Defenses({ defenses }) {
           <div>
             <dt>Immune</dt>
             <dd>{defenses.immune.join(', ')}</dd>
+          </div>
+        )}
+        {defenses.vulnerable?.length > 0 && (
+          <div>
+            <dt>Vulnerable</dt>
+            <dd>{defenses.vulnerable.join(', ')} (half again as much damage)</dd>
           </div>
         )}
       </dl>

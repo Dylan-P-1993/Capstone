@@ -5,14 +5,15 @@ import { query, transaction } from '../db/index.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { syncCombat, changingEffects } from '../lib/combat.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
+import { formGrants } from '../../../shared/pf1e/forms.js';
 
 const MAX_ALLIES = 12;
 
 /** Adds the actions route to the /api/characters router. */
 export function addActionRoutes(router, loadForUser) {
-  // POST /:id/actions { key, choice?, target?, allies? }  ->  { message, character }
+  // POST /:id/actions { key, choice?, target?, allies?, creature? }  ->  { message, character }
   // choice: one of the action's options (a judgment, a mutagen's score); target: who it's aimed at (smite, challenge);
-  // allies: party members who share it (inspire courage).
+  // allies: party members who share it (inspire courage); creature: the rules id of the animal or plant a form becomes.
   router.post('/:id/actions', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const a = (c.sheet.actions || []).find((x) => x.key === req.body.key);
@@ -27,8 +28,24 @@ export function addActionRoutes(router, loadForUser) {
       if (!option) throw new HttpError(400, `Pick which ${a.name.toLowerCase()}`);
     }
     const target = a.target ? requireText(req.body.target, 'What it’s aimed at', 60) : null;
-    const name = [a.name, option && option.label.replace(/\s*\(.*$/, ''), target].filter(Boolean).join(': ').slice(0, 100);
-    const bonuses = [...(a.bonuses || []), ...(option?.bonuses || [])];
+    // A form brings the creature's natural attacks, speeds and senses (a wolf, or the elemental of that size).
+    let grants = null;
+    if (option?.creature || option?.creatureName) {
+      const { rows: [row] } = option.creatureName
+        ? await query("SELECT name, data FROM rule_entries WHERE kind = 'creature' AND name = $1 AND owner_id IS NULL ORDER BY id LIMIT 1", [option.creatureName])
+        : await query("SELECT name, data FROM rule_entries WHERE kind = 'creature' AND id = $1 AND (owner_id IS NULL OR owner_id = $2)",
+          [String(req.body.creature || '').slice(0, 200), req.user.id]);
+      if (option.creature) {
+        if (!row) throw new HttpError(400, `Pick which ${option.creature.type} to become`);
+        if (String(row.data?.type || '').toLowerCase() !== option.creature.type || row.data?.size !== option.creature.size) {
+          throw new HttpError(400, `${row.name} isn’t a ${option.creature.size} ${option.creature.type}`);
+        }
+      }
+      if (row) grants = formGrants(row.name, row.data, option);
+    }
+    const shape = grants && option.creature ? grants.creature : option?.label.replace(/\s*\(.*$/, '');
+    const name = [a.name, shape, target].filter(Boolean).join(': ').slice(0, 100);
+    const bonuses = [...(a.bonuses || []), ...(option?.bonuses || []), ...(grants?.bonuses || [])];
     const note = [option?.note, a.note].filter(Boolean).join('; ').slice(0, 300) || null;
 
     // Who shares it: party members in the same campaign.
@@ -46,6 +63,8 @@ export function addActionRoutes(router, loadForUser) {
       afterEnd: a.afterEnd || null, tempHp: a.tempHp || 0, dice: a.dice || null, rounds: 1, ...(group && { group, owner: true }),
       // A shape change's size (wild shape into a Large animal).
       ...(option?.size && { size: option.size }),
+      ...(option?.meld && { meld: true }),
+      ...(grants && { grants }),
     };
     const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} rounds` : a.perRound ? 'while you keep it up' : 'until ended';
 

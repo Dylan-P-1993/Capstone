@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
@@ -32,6 +33,9 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const [choice, setChoice] = useState(a.options?.[0]?.value || '');
   const [target, setTarget] = useState('');
   const [allies, setAllies] = useState([]);
+  const picked = a.options?.find((o) => o.value === choice);
+  const creatures = useShapes(open ? picked?.creature : null);
+  const [creature, setCreature] = useState('');
   const on = a.active.length > 0;
   const full = on && !(a.most && a.active.length < a.most);
   const empty = a.daily && a.daily.left < 1;
@@ -39,7 +43,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const needsForm = a.options || a.target || (a.party && party.some((p) => p.id !== ch.id));
   const what = [describeBonuses(a.bonuses || []), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
   const go = () => {
-    onStart(a, { ...(a.options && { choice }), ...(a.target && { target }), ...(a.party && { allies }) });
+    onStart(a, { ...(a.options && { choice }), ...(a.target && { target }), ...(a.party && { allies }), ...(picked?.creature && { creature }) });
     setOpen(false);
     setTarget('');
   };
@@ -68,8 +72,16 @@ function ActionLine({ a, ch, party, busy, onStart }) {
         <form className="action-form" onSubmit={(e) => { e.preventDefault(); go(); }}>
           {a.options && (
             <label className="inline-label">{a.name === 'Favored enemy' ? 'Bonus' : 'Which'}{' '}
-              <select value={choice} onChange={(e) => setChoice(e.target.value)}>
+              <select value={choice} onChange={(e) => { setChoice(e.target.value); setCreature(''); }}>
                 {a.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </label>
+          )}
+          {picked?.creature && (
+            <label className="inline-label">{picked.creature.type === 'plant' ? 'Plant' : 'Animal'}{' '}
+              <select value={creature} required onChange={(e) => setCreature(e.target.value)}>
+                <option value="">{creatures ? 'Pick one' : 'Loading…'}</option>
+                {(creatures || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
               </select>
             </label>
           )}
@@ -89,9 +101,29 @@ function ActionLine({ a, ch, party, busy, onStart }) {
               ))}
             </fieldset>
           )}
-          <button type="submit" className="button small" disabled={busy || (a.target && !target.trim())}>Start {a.name.toLowerCase()}</button>
+          <button type="submit" className="button small" disabled={busy || (a.target && !target.trim()) || (picked?.creature && !creature)}>Start {a.name.toLowerCase()}</button>
         </form>
       )}
     </li>
   );
+}
+
+// The animals or plants of each size, kept while the app is open.
+const shapes = new Map();
+
+/** The creatures a form can become ({ type, size }), loaded when the form is picked; null while loading. */
+function useShapes(spec) {
+  const key = spec ? `${spec.type}:${spec.size}` : null;
+  const [list, setList] = useState(() => (key ? shapes.get(key) || null : null));
+  useEffect(() => {
+    if (!key) return undefined;
+    if (shapes.has(key)) { setList(shapes.get(key)); return undefined; }
+    setList(null);
+    const controller = new AbortController();
+    api(`/rules/shapes?type=${encodeURIComponent(spec.type)}&size=${encodeURIComponent(spec.size)}`, { signal: controller.signal })
+      .then((r) => { shapes.set(key, r.creatures); setList(r.creatures); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return list;
 }

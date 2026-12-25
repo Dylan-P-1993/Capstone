@@ -115,6 +115,22 @@ router.get('/monsters', wrap(async (req, res) => {
   });
 }));
 
+// GET /api/rules/shapes?type=animal&size=Large  ->  { creatures: [{ id, name }] }: what a wild shape into that form can
+// become (mythic versions left out, since a shape change can't take a creature with a template).
+router.get('/shapes', wrap(async (req, res) => {
+  const type = textFilter(req.query.type, 'Type', 20);
+  const size = textFilter(req.query.size, 'Size', 20);
+  if (!['animal', 'plant'].includes(type)) throw new HttpError(400, 'Unknown form type');
+  const { rows } = await query(
+    `SELECT DISTINCT ON (name) id, name FROM rule_entries
+     WHERE kind = 'creature' AND lower(data->>'type') = $1 AND data->>'size' = $2 AND data->'stats'->>'melee' IS NOT NULL
+       AND name NOT ILIKE '%mythic%' AND (owner_id IS NULL OR owner_id = $3)
+     ORDER BY name, id LIMIT 300`,
+    [type, size, req.user?.id ?? null],
+  );
+  res.json({ creatures: rows });
+}));
+
 // The filter choices never change while the server runs, so they're worked out once.
 let filterChoices = null;
 
