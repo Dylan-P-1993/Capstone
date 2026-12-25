@@ -12,6 +12,7 @@ import { featInfo } from './feats.js';
 import { classFeatures, PIERCING } from './classFeatures.js';
 import { deedsOf } from './deeds.js';
 import { blastsOf, blastDamage, overflowOf, infusionOptions } from './kineticist.js';
+import { blessingActions, aspectActions } from './optionActions.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
@@ -807,9 +808,23 @@ export function computeCharacter(c) {
       // The rage powers picked, with their numbers worked out for the class level.
       ragePowers: (cls) => pickedOptions(cls, choices).filter((o) => o.group.key === 'ragePower')
         .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, cls.levels, m)?.text || '').join(' ') })),
+      // A bloodrager's bloodline powers reached, which work while bloodraging.
+      bloodline: (cls) => pickedOptions(cls, choices).filter((o) => o.group.key === 'bloodline')
+        .flatMap(({ option }) => option.features.filter((f) => (f.level || 1) <= cls.levels && !/^bonus (feats|spells)$/i.test(f.name)))
+        .map((f) => ({ name: f.name, text: featureAt(f.fx, cls.levels, m)?.text || '' })),
       land: raceSpeed + (features.fastMovement || 0),
     }),
     ...deeds.flatMap((d) => d.actions),
+    // A warpriest's blessings and a shifter's minor forms, from the options picked.
+    ...classes.flatMap((k) => {
+      const picked = (key) => pickedOptions(k, choices).filter((o) => o.group.key === key);
+      const worked = (f) => featureAt(f.fx, k.levels, m)?.text || '';
+      if (/classes\/warpriest$/.test(k.id)) {
+        return blessingActions(k, picked('blessing').flatMap(({ option }) => option.features.filter((f) => (f.level || 1) <= k.levels).map((f) => ({ name: f.name, text: worked(f) }))));
+      }
+      if (/classes\/shifter$/.test(k.id)) return aspectActions(k, picked('aspect').map(({ option }) => ({ name: option.name, text: option.features.map(worked).join(' ') })));
+      return [];
+    }),
     // A kinetic blast with an infusion picked: it adds the infusion's burn (less infusion specialization).
     ...(kin ? [{
       key: 'kinetic-blast', name: 'Kinetic blast', from: kin.name, classId: kin.id, daily: 'Burn', instant: true, burnCost: true,

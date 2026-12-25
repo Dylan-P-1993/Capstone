@@ -26,7 +26,7 @@ export function addActionRoutes(router, loadForUser) {
     if (a.needs) {
       ({ rows: [parent] } = await query(
         "SELECT id, bonuses, ability FROM character_effects WHERE character_id = $1 AND ability->>'key' = ANY($2) LIMIT 1", [c.id, a.needs]));
-      if (!parent) throw new HttpError(400, `${a.name} only works while raging`);
+      if (!parent) throw new HttpError(400, `${a.name} only works while ${a.needs.includes('bloodrage') ? 'bloodraging' : 'raging'}`);
       if (a.oncePer && (parent.ability.spent || []).includes(a.key)) throw new HttpError(400, `${a.name} was already used this rage`);
     }
 
@@ -79,7 +79,7 @@ export function addActionRoutes(router, loadForUser) {
     const group = a.party ? `${c.id}:${a.key}:${Date.now()}` : null;
     const ability = {
       key: a.key, daily: a.daily?.key || null, perRound: Boolean(a.perRound), untilTurn: Boolean(a.untilTurn),
-      afterEnd: a.afterEnd || null, tempHp: a.tempHp || 0, dice: a.dice || null, rounds: 1, ...(group && { group, owner: true }),
+      afterEnd: a.afterEnd || null, tempHp: a.tempHp || 0, dice: [a.dice, option?.dice].filter(Boolean).join(' + ') || null, rounds: 1, ...(group && { group, owner: true }),
       // A shape change's size (wild shape into a Large animal).
       ...(option?.size && { size: option.size }),
       ...(option?.meld && { meld: true }),

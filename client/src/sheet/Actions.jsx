@@ -47,7 +47,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
     setTarget('');
   };
   const short = a.daily && !a.regain && a.daily.left < (a.cost === 'all' ? 1 : Number(a.cost) || 1);
-  const why = a.waiting ? 'Only while raging' : a.spent ? 'Already used this rage' : full ? 'Already on'
+  const why = a.waiting ? (a.needs?.includes('bloodrage') ? 'Only while bloodraging' : 'Only while raging') : a.spent ? 'Already used this rage' : full ? 'Already on'
     : a.regain ? (a.daily && a.daily.left >= a.daily.max ? 'Already full' : null)
       : short ? (a.cost > 1 ? `Takes ${a.cost} ${a.daily.unit}` : `No ${a.daily.unit} left today`) : blocked ? `Not while ${blocked}` : null;
   return (
@@ -56,9 +56,9 @@ function ActionLine({ a, ch, party, busy, onStart }) {
         <strong>{a.name}</strong> <span className="muted small">{a.from !== 'Combat' && a.from}</span>
         {what && <span className="small"> {what}</span>}
         {a.note && <div className="muted small">{a.note}</div>}
-        {a.powers?.length > 0 && <div className="muted small">Rage powers: {a.powers.join(', ')}</div>}
+        {a.powers?.length > 0 && <div className="muted small">{a.powersLabel || 'Rage powers'}: {a.powers.join(', ')}</div>}
         <div className="muted small">
-          {[a.needs && 'while raging', a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
+          {[a.needs && (a.needs.includes('bloodrage') ? 'while bloodraging' : 'while raging'), a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
             a.cost && `costs ${a.cost === 'all' ? 'all' : a.cost} ${a.daily?.unit === 'points' && a.cost === 1 ? 'point' : a.daily?.unit || ''}`,
             a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
             a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} rounds`,
