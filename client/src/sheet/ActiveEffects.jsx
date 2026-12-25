@@ -15,7 +15,7 @@ export default function ActiveEffects({ ch, onCharacter }) {
       'HP heals by 1 per level',
       ch.sheet.spells.length && 'spells come back',
       ch.sheet.mythic && 'mythic power comes back',
-      effects.length && 'every spell and potion on them ends',
+      effects.length && 'every spell, potion and ability on them ends',
     ].filter(Boolean).join(', ');
     if (window.confirm(`Rest ${ch.name} for the night? ${what[0].toUpperCase()}${what.slice(1)}.`)) act('/rest');
   };
@@ -29,7 +29,7 @@ export default function ActiveEffects({ ch, onCharacter }) {
           <ul className="effect-list">
             {effects.map((e) => (
               <li key={e.id}>
-                <strong {...ruleProps({ kind: 'spell', name: e.name })}>{e.name}</strong>{' '}
+                <strong {...ruleProps(e.ability ? { kind: 'any', name: e.name.split(':')[0] } : { kind: 'spell', name: e.name })}>{e.name}</strong>{' '}
                 <span className="small">
                   {[describeBonuses(e.bonuses), e.note].filter(Boolean).join('; ')}
                 </span>

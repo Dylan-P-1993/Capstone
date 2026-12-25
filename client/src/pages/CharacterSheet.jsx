@@ -16,6 +16,7 @@ import Spellbook from '../sheet/Spellbook.jsx';
 import Inventory from '../sheet/Inventory.jsx';
 import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
+import Actions from '../sheet/Actions.jsx';
 import Skills from '../sheet/Skills.jsx';
 import Companions from '../sheet/Companions.jsx';
 import { npcSummary } from '../../../shared/pf1e/npc.js';
@@ -297,6 +298,7 @@ export default function CharacterSheet() {
         <Mythic mythic={s.mythic} names={ch.mythicNames || {}} canEdit={ch.canEdit} onPower={setMythicPower} rulesBase={rulesBase} />
       )}
       <DailyUses list={s.daily} canEdit={ch.canEdit} onUsed={setDaily} />
+      <Actions ch={ch} party={party} onCharacter={replace} />
       <section>
         <h2>Attacks</h2>
         <table className="table">
