@@ -177,12 +177,17 @@ const CLASS_ACTIONS = {
       };
     }],
   },
-  // Wild shape: pick a form; it sets the druid's size and gives the form's bonuses for 1 hour per druid level.
+  // Wild shape: pick a form and the creature; it sets the druid's size and gives the form's bonuses, natural attacks,
+  // speeds and senses for 1 hour per druid level. Archetypes that change it ("functions at her druid level – 2") lower it.
   druid: {
     'wild shape': [4, (lv) => ({
       key: 'wild-shape', name: 'Wild shape', daily: lv >= 20 ? null : 'Wild Shape', rounds: 600 * lv, options: wildShapeForms(lv),
-      note: 'gear melds into the form; use the creature’s natural attacks; no speaking, and no spells without Natural Spell',
-    })],
+      note: 'gear melds into the form; no speaking, and no spells without Natural Spell',
+    }), (text) => {
+      const minus = /druid level\s*[–−-]\s*(\d+)/i.exec(text || '');
+      const at = /(?:gains this ability at|^at) (\d+)(?:st|nd|rd|th) level/i.exec(text || '');
+      return minus ? { minus: Number(minus[1]), at: at ? Number(at[1]) : 4 } : null;
+    }],
   },
   shifter: {
     'wild shape': [4, () => ({
@@ -201,16 +206,20 @@ const CLASS_ACTIONS = {
 /**
  * The actions a character's classes give, keyed so they don't repeat (two classes' sneak attack add up their dice).
  * classes: [{ id, name, levels }]; replacedFor(cls) gives what its archetypes replace ([{ base }]).
- * x: { m (ability modifiers), hd, alignment }
+ * x: { m (ability modifiers), hd, alignment, archText (cls, feature) -> the text of an archetype's feature by that name }
  */
 export function classActions(classes, replacedFor, x) {
   const out = [];
   for (const cls of classes) {
     const slug = String(cls.id).split('/').pop();
     const replaced = replacedFor(cls);
-    for (const [feature, [at, fn]] of Object.entries(CLASS_ACTIONS[slug] || {})) {
-      if (cls.levels < at || replaced.some((r) => r.base === feature)) continue;
-      const a = { ...fn(cls.levels, x), from: cls.name, classId: cls.id };
+    for (const [feature, [at, fn, changed]] of Object.entries(CLASS_ACTIONS[slug] || {})) {
+      // An archetype that only changes the feature (a druid's wild shape at her level – 2) keeps it, at a lower level.
+      const text = replaced.some((r) => r.base === feature) ? x.archText?.(cls, feature) : null;
+      const change = text != null && changed ? changed(text) : null;
+      const lv = change ? cls.levels - change.minus : cls.levels;
+      if (cls.levels < (change ? change.at : at) || lv < 1 || (replaced.some((r) => r.base === feature) && !change)) continue;
+      const a = { ...fn(lv, x), from: cls.name, classId: cls.id };
       const had = out.find((o) => o.key === a.key);
       // Sneak attack from two classes adds up.
       if (had && a.key === 'sneak-attack') {

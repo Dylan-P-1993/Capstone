@@ -259,6 +259,11 @@ export function computeCharacter(c) {
   const race = raceWithOptions(c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 }, c.raceId, choices);
   // Size: the race's, or a shape change's (wild shape takes a form's size; enlarge person goes a size up).
   const sizeName = bodySize(race.size, c.effects || []);
+  // What switched-on abilities bring besides bonuses: a form's natural attacks, speeds and senses (see forms.js).
+  const grants = (c.effects || []).map((e) => e.ability?.grants).filter(Boolean);
+  const form = grants.find((g) => g.creature);
+  // Wild shape into an animal melds gear into the body: armor and shields stop counting, and weapons can't be used.
+  const meld = (c.effects || []).some((e) => e.ability?.meld);
   const size = SIZE[sizeName] || SIZE.Medium;
   const warnings = [];
   const situational = [];
@@ -302,7 +307,7 @@ export function computeCharacter(c) {
   for (const g of gifts) for (const n of g.notes || []) note('skills', n, g.name);
   const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects]);
   // Armor and shield worn, with any special material (see materials.js).
-  const worn = (c.items || []).filter((i) => i.equipped !== false);
+  const worn = (c.items || []).filter((i) => i.equipped !== false && !(meld && ['armor', 'shield', 'weapon'].includes(i.category)));
   const wornArmor = worn.find((i) => i.category === 'armor');
   const wornShield = worn.find((i) => i.category === 'shield');
   const armorStuff = wornArmor ? materialArmor(wornArmor, armorWeight(wornArmor)) : null;
@@ -466,7 +471,8 @@ export function computeCharacter(c) {
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
   const slowed = !race.armorDoesNotSlow
     && ((weight === 'medium' && training < 1) || (weight === 'heavy' && training < 2) || carry.load !== 'light');
-  const raceSpeed = race.speed + (race.speedBonus || 0);
+  // A form's base speed takes the place of the race's.
+  const raceSpeed = form?.land != null ? form.land : race.speed + (race.speedBonus || 0);
   let speed = slowed ? slowedSpeed(raceSpeed) : raceSpeed;
   if (features.fastMovement && weight !== 'heavy' && carry.load !== 'heavy' && carry.load !== 'overloaded') speed += features.fastMovement;
   if (features.monkSpeed && !armor && !shield && carry.load === 'light') speed += features.monkSpeed;
@@ -474,8 +480,10 @@ export function computeCharacter(c) {
   speed += fx('speed');
   // Blinded, entangled and exhausted halve speed, rounded down to a 5-foot square.
   if (cond.halfSpeed) speed = Math.floor(speed / 10) * 5;
-  const otherSpeeds = ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
-  if (features.fly && !race.fly) otherSpeeds.push(`fly ${features.fly} ft.`);
+  const otherSpeeds = form ? [...form.speeds] : ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
+  if (features.fly && !race.fly && !form) otherSpeeds.push(`fly ${features.fly} ft.`);
+  // Speeds other abilities give (a rage power's climb speed) where the character has none of that kind.
+  for (const g of grants.filter((x) => !x.creature)) for (const sp of g.speeds || []) if (!otherSpeeds.some((x) => x.split(' ')[0] === sp.split(' ')[0])) otherSpeeds.push(sp);
   // Climbing and Swimming Master (mythic): a speed equal to the land speed, or 30 feet more than the race's.
   for (const k of mfx.speeds) {
     const at = otherSpeeds.findIndex((x) => x.startsWith(k));
@@ -579,7 +587,7 @@ export function computeCharacter(c) {
   });
 
   // Monks always have an unarmed strike, with bigger dice as they level.
-  if (features.unarmed) {
+  if (features.unarmed && !meld) {
     const dice = damageForSize(features.unarmed, sizeName);
     const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack;
     const dmg = m.str + cond.damage + fxDamage + meleeDamage + 2 * powerAttack;
@@ -601,18 +609,30 @@ export function computeCharacter(c) {
     }
   }
 
-  // Natural attacks from race, like a tengu's bite. Next to weapons they're secondary: −5 to hit and half Strength.
+  // Natural attacks: a form's (wild shape), or the race's and class's (a tengu's bite), and any an ability gives while
+  // it's on (a rage power's claws). Bestiary rules: secondary ones (and all of them next to weapons) are at −5 (−2 with
+  // Multiattack) with half Strength; a lone natural attack adds 1½ × Strength. Weapon Finesse lets Dex hit.
   const withWeapons = attacks.length > 0;
-  for (const nat of [...(race.naturalAttacks || []), ...features.naturalAttacks]) {
-    const dice = damageForSize(nat.damage, sizeName);
-    const strDmg = withWeapons ? Math.floor(m.str / 2) : m.str;
-    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack - (withWeapons ? 5 : 0);
+  const naturals = [...(form ? form.attacks.map((a) => ({ ...a, atSize: form.size || sizeName })) : [...(race.naturalAttacks || []), ...features.naturalAttacks]),
+    ...grants.filter((g) => !g.creature).flatMap((g) => g.attacks || [])];
+  const lone = !withWeapons && naturals.length === 1 && (naturals[0].count || 1) === 1;
+  const natHit = hasFeat('weapon-finesse') ? Math.max(m.str, m.dex) : m.str;
+  for (const nat of naturals) {
+    const secondary = withWeapons || nat.secondary;
+    // Dice the form lists are for its own size; the rest are a Medium creature's.
+    const dice = nat.atSize ? damageForSize(nat.damage, sizeName, nat.atSize) : damageForSize(nat.damage, sizeName);
+    const strDmg = m.str < 0 ? m.str : secondary ? Math.floor(m.str / 2) : lone ? Math.floor(m.str * 1.5) : m.str;
+    const pa = Math.floor(2 * powerAttack * (secondary ? 0.5 : lone ? 1.5 : 1));
+    const bonus = bab + natHit + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack - (secondary ? (hasFeat('multiattack') ? 2 : 5) : 0);
+    const dmg = strDmg + cond.damage + fxDamage + meleeDamage + pa;
+    const said = [nat.plus?.length && `plus ${nat.plus.join(' and ')}`, nat.note, nat.from].filter(Boolean).join('; ');
     attacks.push({
-      name: `${nat.count ? `${nat.count} × ` : ''}${nat.name}${withWeapons ? ' (secondary)' : ''}`,
+      name: `${(nat.count || 1) > 1 ? `${nat.count} × ` : ''}${nat.name}${secondary ? ' (secondary)' : ''}`,
       bonus,
       attacks: signed(bonus),
-      damage: `${dice}${strDmg + cond.damage + fxDamage + meleeDamage + 2 * powerAttack ? signed(strDmg + cond.damage + fxDamage + meleeDamage + 2 * powerAttack) : ''}${extraDice}`,
+      damage: `${dice}${dmg ? signed(dmg) : ''}${extraDice}`,
       crit: '×2',
+      ...(said && { note: said }),
     });
   }
 
@@ -727,7 +747,10 @@ export function computeCharacter(c) {
     worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
   });
   const actions = [
-    ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), { m, hd: level, alignment: c.alignment }),
+    ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), {
+      m, hd: level, alignment: c.alignment,
+      archText: (cls, feature) => archDone.find((p) => p.cls.id === cls.id && p.feature.name.toLowerCase().replace(/\s*\(.*\)$/, '') === feature)?.r.text ?? null,
+    }),
     ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
   ].map((a) => {
     const use = a.daily && daily.find((d) => d.name.toLowerCase() === a.daily.toLowerCase() && (!a.classId || d.key.startsWith(a.classId)));
@@ -735,6 +758,13 @@ export function computeCharacter(c) {
       active: (c.effects || []).filter((e) => e.ability?.key === a.key).map((e) => e.id) };
   });
 
+  // What a form or switched-on ability says besides numbers: a form's grab and reach, immunities, and notes like a rage
+  // power's "+2 on saves against spells" (worked into rolls below).
+  if (form) note('other', `${form.creature} form: ${[...form.specials, ...form.notes].join(', ') || 'no special attacks'}`, 'Shape change');
+  for (const g of grants) {
+    if (g.immune?.length) note('saves', `Immune to ${g.immune.join(', ')}`, g.creature ? 'Shape change' : g.from || 'Ability');
+    for (const [target, text, from] of g.situational || []) note(target, text, from);
+  }
   const covered = [...actions.map((a) => a.name), ...(attacks.some((a) => a.name === 'Flurry of blows') ? ['Flurry of blows'] : []),
     ...(actions.some((a) => a.key === 'studied-combat') ? ['Studied strike'] : [])];
   // Notes an action or attack line now covers (rage, smite, flurry) are left out; the rest get their rolls worked out.
@@ -781,7 +811,9 @@ export function computeCharacter(c) {
     spells,
     effects: c.effects || [],
     mythic,
-    defenses: { spellResistance, resist: resistText, dr: drText, immune: worked.immune },
+    defenses: { spellResistance, resist: resistText, dr: drText, immune: worked.immune, vulnerable: [...new Set(grants.flatMap((g) => g.vulnerable || []))] },
+    // Senses a form or ability gives while it's on (darkvision, scent).
+    senses: [...new Set(grants.flatMap((g) => g.senses || []))],
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
     // Each class's own features the same way, for classes outside the Core Rulebook.
     classAbilities: abilityTexts,

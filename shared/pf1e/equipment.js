@@ -77,10 +77,10 @@ const BIGGER = { 1: '1d2', '1d2': '1d3', '1d3': '1d4', '1d4': '1d6', '1d6': '1d8
 const SMALLER = { ...SMALL_DAMAGE, '2d8': '2d6', '2d10': '2d8', '3d6': '2d6', '3d8': '2d8', '4d6': '3d6', '4d8': '3d8', '6d6': '4d6', '6d8': '4d8',
   '8d6': '6d6', '8d8': '6d8', '12d6': '8d6', '12d8': '8d8' };
 const ORDER = ['Fine', 'Diminutive', 'Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan', 'Colossal'];
-/** A Medium weapon's damage dice for a creature of this size. */
-export function damageForSize(dice, size = 'Medium') {
+/** A Medium weapon's damage dice for a creature of this size (or dice for size from, moved to size). */
+export function damageForSize(dice, size = 'Medium', from = 'Medium') {
   let out = dice;
-  const steps = ORDER.indexOf(size) - 4;
+  const steps = ORDER.indexOf(size) - ORDER.indexOf(from);
   for (let i = 0; i < Math.abs(steps) && out; i++) out = (steps > 0 ? BIGGER : SMALLER)[out] || out;
   return out;
 }
