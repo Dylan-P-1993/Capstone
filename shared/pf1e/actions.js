@@ -5,6 +5,8 @@
 // afterEnd ({ condition, rounds } or { condition, times } for times the rounds it lasted), blockedBy (conditions),
 // target (needs a target named), options (a pick, each with its own bonuses and note), party (allies can share it) }.
 
+import { wildShapeForms, shifterForms } from './forms.js';
+
 const b = (stat, type, value) => ({ stat, type, value });
 const SKILL_NAMES = ['Bluff', 'Knowledge', 'Perception', 'Sense Motive', 'Survival'];
 const skillsUp = (type, n) => SKILL_NAMES.map((s) => b(`skill:${s}`, type, n));
@@ -174,6 +176,19 @@ const CLASS_ACTIONS = {
         note: `+${n} enhancement to one weapon for 1 minute (stacks with its own, up to +5)`,
       };
     }],
+  },
+  // Wild shape: pick a form; it sets the druid's size and gives the form's bonuses for 1 hour per druid level.
+  druid: {
+    'wild shape': [4, (lv) => ({
+      key: 'wild-shape', name: 'Wild shape', daily: lv >= 20 ? null : 'Wild Shape', rounds: 600 * lv, options: wildShapeForms(lv),
+      note: 'gear melds into the form; use the creature’s natural attacks; no speaking, and no spells without Natural Spell',
+    })],
+  },
+  shifter: {
+    'wild shape': [4, () => ({
+      key: 'wild-shape', name: 'Wild shape', daily: 'Wild Shape', rounds: 600, options: shifterForms(),
+      note: 'each hour spends one; the aspect’s major form abilities apply',
+    })],
   },
   rogue: { 'sneak attack': [1, (lv) => sneak(Math.ceil(lv / 2))] },
   'rogue-unchained': { 'sneak attack': [1, (lv) => sneak(Math.ceil(lv / 2))] },

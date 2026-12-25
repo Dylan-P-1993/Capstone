@@ -44,6 +44,8 @@ export function addActionRoutes(router, loadForUser) {
     const ability = {
       key: a.key, daily: a.daily?.key || null, perRound: Boolean(a.perRound), untilTurn: Boolean(a.untilTurn),
       afterEnd: a.afterEnd || null, tempHp: a.tempHp || 0, dice: a.dice || null, rounds: 1, ...(group && { group, owner: true }),
+      // A shape change's size (wild shape into a Large animal).
+      ...(option?.size && { size: option.size }),
     };
     const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} rounds` : a.perRound ? 'while you keep it up' : 'until ended';
 
@@ -76,7 +78,7 @@ export function addActionRoutes(router, loadForUser) {
       }
       await syncCombat(client, c.id);
     });
-    const what = [describeBonuses(bonuses), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
+    const what = [option?.size && `${option.size}`, describeBonuses(bonuses), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
     const spent = a.daily ? ` (${a.daily.left - 1} ${a.daily.unit} left today)` : '';
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
     res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${shared}`, character: await loadForUser(req) });

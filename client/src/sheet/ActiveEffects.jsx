@@ -29,7 +29,7 @@ export default function ActiveEffects({ ch, onCharacter }) {
           <ul className="effect-list">
             {effects.map((e) => (
               <li key={e.id}>
-                <strong {...ruleProps(e.ability ? { kind: 'any', name: e.name.split(':')[0] } : { kind: 'spell', name: e.name })}>{e.name}</strong>{' '}
+                <strong {...ruleProps(e.ability?.key ? { kind: 'any', name: e.name.split(':')[0] } : { kind: 'spell', name: e.name })}>{e.name}</strong>{' '}
                 <span className="small">
                   {[describeBonuses(e.bonuses), e.note].filter(Boolean).join('; ')}
                 </span>
