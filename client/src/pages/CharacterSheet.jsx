@@ -68,6 +68,8 @@ function pickRollsFor(s) {
     // Ability checks include penalties like −2 while shaken.
     ...Object.entries(s.abilities).map(([ab, a]) => ({ label: `${ABILITY_NAMES[ab]} check`, dice: d20(a.mod + (s.abilityCheck || 0)) })),
     ...s.skills.filter((k) => k.usable).map((k) => ({ label: k.name, dice: d20(k.total) })),
+    // Situational rolls with their bonus already in, like "Will save against fear".
+    ...(s.situational || []).flatMap((n) => n.rolls || []).map((r) => ({ label: r.label, dice: d20(r.total) })),
   ];
 }
 
@@ -868,7 +870,7 @@ function Wear({ wear, canEdit, onSave }) {
 
 /** Spell resistance, energy resistance and damage reduction, if the character has any. */
 function Defenses({ defenses }) {
-  if (!defenses.spellResistance && !defenses.resist && !defenses.dr) return null;
+  if (!defenses.spellResistance && !defenses.resist && !defenses.dr && !defenses.immune?.length) return null;
   return (
     <section>
       <h2>Defenses</h2>
@@ -889,6 +891,12 @@ function Defenses({ defenses }) {
           <div>
             <dt>Damage reduction</dt>
             <dd>{defenses.dr}</dd>
+          </div>
+        )}
+        {defenses.immune?.length > 0 && (
+          <div>
+            <dt>Immune</dt>
+            <dd>{defenses.immune.join(', ')}</dd>
           </div>
         )}
       </dl>
@@ -912,7 +920,7 @@ function Situational({ notes }) {
   return (
     <section className="situational">
       <h2>Situational bonuses</h2>
-      <p className="muted small">These only apply sometimes, so they aren’t added into the numbers above.</p>
+      <p className="muted small">These only apply sometimes, so they aren’t added into the numbers above. Their rolls are in Quick rolls.</p>
       {SITUATIONAL_GROUPS.filter(([key]) => notes.some((n) => n.target === key)).map(([key, label]) => (
         <div key={key}>
           <h3>{label}</h3>
@@ -920,6 +928,11 @@ function Situational({ notes }) {
             {notes.filter((n) => n.target === key).map((n) => (
               <li key={n.text}>
                 {n.text} <span className="muted small">({n.source})</span>
+                {(n.rolls || n.totals) && (
+                  <div className="situational-worked small">
+                    {[...(n.rolls || []).map((r) => `${r.label} ${signed(r.total)}`), ...(n.totals || []).map((t) => `${t.label} ${t.value}`)].join(' · ')}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
