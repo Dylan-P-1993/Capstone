@@ -148,6 +148,8 @@ const OTHER_CLASSES = {
   alchemist: {
     alchemy: atLevel(1, (lv) => ({ skills: { 'Craft (alchemy)': lv } })),
     bomb: atLevel(1, (lv) => ({ notes: [['attack', `Bomb: ${Math.ceil(lv / 2)}d6 + Int fire damage, splash ${Math.ceil(lv / 2)} + Int`]] })),
+    // +2 at 2nd, +4 at 5th, +6 at 8th, immune at 10th.
+    'poison resistance': atLevel(2, (lv) => ({ notes: [['saves', lv >= 10 ? 'Poison immunity: immune to poison' : `Poison resistance: +${lv >= 8 ? 6 : lv >= 5 ? 4 : 2} on saves against poison`]] })),
   },
   cavalier: {
     challenge: atLevel(1, (lv) => ({ notes: [['attack', `Challenge: +${lv} damage against the target; −2 AC against everyone else`]] })),
@@ -222,7 +224,7 @@ const OTHER_CLASSES = {
     alchemy: atLevel(1, (lv) => ({ skills: { 'Craft (alchemy)': lv } })),
     trapfinding: atLevel(1, (lv) => ({ skills: { 'Disable Device': atLeast1Half(lv) }, notes: [['skills', `Trapfinding: +${atLeast1Half(lv)} Perception to find traps`]] })),
     'keen recollection': atLevel(3, () => ({ knowledgeUntrained: true })),
-    'poison resistance': atLevel(2, (lv) => ({ notes: [['saves', lv >= 11 ? 'Immune to poison' : `+${lv >= 8 ? 6 : lv >= 5 ? 4 : 2} on saves against poison`]] })),
+    'poison resistance': atLevel(2, (lv) => ({ notes: [['saves', lv >= 11 ? 'Poison immunity: immune to poison' : `+${lv >= 8 ? 6 : lv >= 5 ? 4 : 2} on saves against poison`]] })),
     'studied combat': atLevel(4, (lv) => ({ notes: [['attack', `Studied combat: +${Math.floor(lv / 2)} insight on attack and damage against your studied target`]] })),
     'studied strike': atLevel(4, (lv) => ({ notes: [['attack', `Studied strike: +${Math.floor((lv - 2) / 2)}d6 precision damage against your studied target`]] })),
   },

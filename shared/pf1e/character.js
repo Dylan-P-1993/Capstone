@@ -14,6 +14,7 @@ import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
 import { classActions, generalActions } from './actions.js';
+import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
 import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
 
@@ -735,6 +736,9 @@ export function computeCharacter(c) {
 
   const covered = [...actions.map((a) => a.name), ...(attacks.some((a) => a.name === 'Flurry of blows') ? ['Flurry of blows'] : []),
     ...(actions.some((a) => a.key === 'studied-combat') ? ['Studied strike'] : [])];
+  // Notes an action or attack line now covers (rage, smite, flurry) are left out; the rest get their rolls worked out.
+  const worked = workSituational(situational.filter((n) => !covered.some((name) => n.text.startsWith(`${name}:`))),
+    { saves, ac, cmd, initiative, skills, attacks, abilities });
 
   return {
     race: race.name,
@@ -775,7 +779,7 @@ export function computeCharacter(c) {
     spells,
     effects: c.effects || [],
     mythic,
-    defenses: { spellResistance, resist: resistText, dr: drText },
+    defenses: { spellResistance, resist: resistText, dr: drText, immune: worked.immune },
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
     // Each class's own features the same way, for classes outside the Core Rulebook.
     classAbilities: abilityTexts,
@@ -785,8 +789,8 @@ export function computeCharacter(c) {
     daily,
     // Abilities switched on in play (rage, smite, Power Attack), with their daily uses left and the effects now on.
     actions,
-    // Notes an action or attack line now covers (rage, smite, flurry) are left out.
-    situational: situational.filter((n) => !covered.some((name) => n.text.startsWith(`${name}:`))),
+    // Bonuses that only apply sometimes, each with its rolls and totals worked out ("Will save against fear +7").
+    situational: worked.notes,
     conditions,
     warnings,
   };
