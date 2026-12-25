@@ -141,3 +141,23 @@ test('the Core Rulebook animals match the book: a crocodile gains no natural arm
   const horse = companionSheet({ kind: 'animal', base: 'horse', name: 'H' }, { classes: [{ id: 'pf1e:crb:classes/druid', levels: 1 }] });
   assert.ok(horse.attacks.find((a) => /hooves/.test(a.name)).secondary);
 });
+
+test('limbs cap claws, pincers, slams, stings and tail slaps', () => {
+  // A biped starts with claws, one pair of arms and one of legs: claws fit twice (arms and legs), not three times.
+  assert.ok(!warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'claws' }] }), /Claws can be taken/));
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'claws' }, { key: 'claws' }] }), /Claws can be taken once for each pair of arms and one pair of legs \(2 here\)/));
+  assert.ok(!warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'limbs', choice: 'arms' }, { key: 'claws' }, { key: 'claws' }] }), /Claws can be taken/));
+  assert.ok(warned(eidolon('biped', summoner(5), { evolutions: [{ key: 'slam' }, { key: 'slam' }] }), /Slam can be taken once for each pair of arms \(1 here\)/));
+  // A serpentine eidolon has one tail, with its tail slap already.
+  assert.ok(warned(eidolon('serpentine', summoner(5), { evolutions: [{ key: 'tail-slap' }] }), /Tail slap can be taken once for each tail/));
+  assert.ok(!warned(eidolon('serpentine', summoner(5), { evolutions: [{ key: 'tail' }, { key: 'tail-slap' }] }), /Tail slap can be taken/));
+});
+
+test('an eidolon’s breath weapon, web and an agathion’s lay on hands get daily uses', () => {
+  const e = eidolon('biped', summoner(9), { evolutions: [{ key: 'breath-weapon', choice: 'fire' }, { key: 'breath-extra' }], dailyUsed: { 'breath-weapon': 1 } });
+  assert.deepEqual(e.daily, [{ key: 'breath-weapon', name: 'Breath weapon', max: 2, unit: 'uses', used: 1 }]);
+  const ag = eidolon('biped', unchained(8), { subtype: 'agathion' });
+  const loh = ag.daily.find((d) => d.key === 'lay-on-hands');
+  assert.equal(loh.max, Math.floor(ag.hd / 2) + ag.mods.cha);
+  assert.deepEqual(eidolon('biped', summoner(1)).daily, []);
+});

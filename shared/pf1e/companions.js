@@ -177,7 +177,7 @@ export function companionSheet(comp, master = {}) {
 
   let base; let size; let speed; let natural; let attacks; let scores; let hd; let bab; let saves; let special = [];
   let senses = []; let skillRanks = 0; let featCount = 0; let classSkills = []; let increasesAt = []; let tableRow;
-  const extra = { skills: {}, resist: {}, immune: [], dr: [], sr: null, pool: null, riders: [], reach: null, subtype: null, maneuver: null };
+  const extra = { skills: {}, resist: {}, immune: [], dr: [], sr: null, pool: null, riders: [], reach: null, subtype: null, maneuver: null, daily: [] };
 
   if (kind === 'animal') {
     base = ANIMAL_BY_KEY[comp.base] || ANIMALS[0];
@@ -228,7 +228,7 @@ export function companionSheet(comp, master = {}) {
     increasesAt = [5, 10, 15].filter((n) => lv >= n);
     classSkills = [...EIDOLON_SKILLS, ...(comp.classSkills || []).slice(0, 4)];
     senses = ['darkvision 60 ft.', ...e.senses];
-    Object.assign(extra, { skills: e.skills, resist: e.resist, immune: e.immune, dr: e.dr, sr: e.sr, pool: e.pool, riders: e.riders, reach: e.reach, subtype: e.subtype, maneuver: e.maneuver });
+    Object.assign(extra, { skills: e.skills, resist: e.resist, immune: e.immune, dr: e.dr, sr: e.sr, pool: e.pool, riders: e.riders, reach: e.reach, subtype: e.subtype, maneuver: e.maneuver, daily: e.daily });
   }
 
   // Improved evasion takes the place of evasion.
@@ -371,7 +371,14 @@ export function companionSheet(comp, master = {}) {
   if (kind === 'eidolon') notes.push('An eidolon doesn’t heal naturally; it heals by magic, or returns at half hit points the day after it’s slain');
   if (armor) notes.push(`Wears ${armor.name}: +${armorBonus} armor${Number.isInteger(armor.maxDex) ? `, max Dex +${armor.maxDex}` : ''}${armorCheck ? `, ${armorCheck} on Str and Dex skills` : ''}`);
 
+  // Abilities it can use so many times a day, with how many are spent (comp.dailyUsed, { key: n }); a night's rest clears them.
+  const daily = extra.daily
+    .map((d) => ({ ...d, max: d.layOnHands ? Math.max(1, Math.floor(hd / 2) + m.cha) : d.max }))
+    .filter((d) => d.max > 0)
+    .map((d) => ({ key: d.key, name: d.name, max: d.max, unit: d.unit, used: Math.min(d.max, Math.max(0, Number(comp.dailyUsed?.[d.key]) || 0)) }));
+
   return {
+    daily,
     kind, kindName: COMPANION_KINDS[kind], name: comp.name, base: { key: base.key, name: base.name, book: base.book || null, entryId: base.entryId || null },
     level: lv, from, unchained: kind === 'eidolon' ? unchained : false, subtype: extra.subtype,
     type: kind === 'animal' ? (/\(vermin\)/.test(base.name) ? 'vermin' : /\(plant\)/.test(base.name) ? 'plant' : 'animal') : kind === 'familiar' ? 'magical beast' : 'outsider',
@@ -467,6 +474,29 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
     if (mine.length > 1) warnings.push(`${ev.name} can be taken only once.`);
     else if (owned.some((e) => (e.choice || null) === (mine[0].choice || null))) warnings.push(`${ev.name}: it already has this from its subtype.`);
   }
+  // Limbs set how many of some attacks it can have: claws for each pair of arms (and one pair of legs), pincers and
+  // slams for each pair of arms, stings and tail slaps for each tail. The base form's own count too.
+  const start = { arms: 0, legs: 0, tail: 0, claws: 0, slam: 0, pincers: 0, sting: 0, 'tail-slap': 0 };
+  if (baseEvo.length) {
+    for (const e of baseEvo) {
+      if (e.key === 'limbs') start[e.choice] += 1;
+      else if (e.key in start) start[e.key] += 1;
+    }
+  } else {
+    for (const part of base.free.split(/,\s*/)) {
+      const m2 = /^(limbs \((arms|legs)\)|tail slap|tail|claws|slam|pincers|sting)(?: \((\d+)\))?$/.exec(part.trim());
+      if (!m2) continue;
+      const key = m2[2] || (m2[1] === 'tail slap' ? 'tail-slap' : m2[1]);
+      start[key] += Number(m2[3]) || 1;
+    }
+  }
+  const have = (k, choice) => start[choice || k] + bought.filter((e) => e.key === k && (!choice || e.choice === choice)).length;
+  const arms = have('limbs', 'arms');
+  const legs = have('limbs', 'legs');
+  const tails = have('tail');
+  if (have('claws') > arms + Math.min(1, legs)) warnings.push(`Claws can be taken once for each pair of arms and one pair of legs (${arms + Math.min(1, legs)} here).`);
+  for (const k of ['pincers', 'slam']) if (have(k) > arms) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken once for each pair of arms (${arms} here).`);
+  for (const k of ['sting', 'tail-slap']) if (have(k) > tails) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken once for each tail (${tails} here).`);
   for (const k of ['breath-extra', 'fast-healing-more']) if (count(k) > EVOLUTION_BY_KEY[k].max()) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken ${EVOLUTION_BY_KEY[k].max()} times at most.`);
   if (count('huge') && lv < 13) warnings.push('Huge needs a summoner of 13th level or higher.');
   const pool = row[8] + grants.pool;
@@ -573,6 +603,12 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   return {
     base, row, size, speed, natural, attacks: list, scores, senses, skills, resist, immune, dr, sr, riders, maneuver,
     reach: reach > 5 ? reach : null, subtype: st ? { key: comp.subtype, name: st.name } : null, pool: { size: pool, spent },
+    daily: [
+      ...(keys.includes('breath-weapon') ? [{ key: 'breath-weapon', name: 'Breath weapon', max: 1 + count('breath-extra'), unit: 'uses' }] : []),
+      ...(keys.includes('web') ? [{ key: 'web', name: 'Web', max: 8, unit: 'uses' }] : []),
+      // An agathion lays on hands as a paladin of its Hit Dice: half its Hit Dice plus its Charisma modifier a day.
+      ...(comp.subtype === 'agathion' && unchained && lv >= 8 ? [{ key: 'lay-on-hands', name: 'Lay on hands', layOnHands: true, unit: 'uses' }] : []),
+    ],
   };
 }
 
