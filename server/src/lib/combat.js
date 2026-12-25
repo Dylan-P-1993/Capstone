@@ -35,6 +35,12 @@ export async function finishEffects(client, id, rows) {
   await client.query('DELETE FROM character_effects WHERE id = ANY($1)', [rows.map((r) => r.id)]);
   for (const { ability: a } of rows) {
     if (!a) continue;
+    // What only works during this one ends with it: a rage's stances and rage powers.
+    if (a.key) {
+      const { rows: tied } = await client.query(
+        "SELECT id, ability FROM character_effects WHERE character_id = $1 AND ability->'needs' ? $2", [id, a.key]);
+      await finishEffects(client, id, tied);
+    }
     if (a.tempHp) await client.query('UPDATE characters SET hp_temp = greatest(0, hp_temp - $1) WHERE id = $2', [a.tempHp, id]);
     if (a.afterEnd) {
       const rounds = a.afterEnd.times ? a.afterEnd.times * Math.max(1, a.rounds || 1) : a.afterEnd.rounds;

@@ -3,7 +3,8 @@
 import { HttpError, wrap, requireText } from '../lib/http.js';
 import { query, transaction } from '../db/index.js';
 import { loadCharacter } from '../lib/characterSheet.js';
-import { syncCombat, changingEffects } from '../lib/combat.js';
+import { syncCombat, changingEffects, finishEffects } from '../lib/combat.js';
+import { parseDice, roll } from '../../../shared/pf1e/dice.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { formGrants } from '../../../shared/pf1e/forms.js';
 
@@ -21,6 +22,14 @@ export function addActionRoutes(router, loadForUser) {
     const blocked = (a.blockedBy || []).find((n) => c.sheet.conditions.includes(n));
     if (blocked) throw new HttpError(400, `${c.name} can’t start ${a.name.toLowerCase()} while ${blocked}`);
     if (a.daily && a.daily.left < 1) throw new HttpError(400, `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
+    // A rage power works only while raging, and one used once per rage waits for the next rage.
+    let parent = null;
+    if (a.needs) {
+      ({ rows: [parent] } = await query(
+        "SELECT id, bonuses, ability FROM character_effects WHERE character_id = $1 AND ability->>'key' = ANY($2) LIMIT 1", [c.id, a.needs]));
+      if (!parent) throw new HttpError(400, `${a.name} only works while raging`);
+      if (a.oncePer && (parent.ability.spent || []).includes(a.key)) throw new HttpError(400, `${a.name} was already used this rage`);
+    }
 
     let option = null;
     if (a.options) {
@@ -45,7 +54,11 @@ export function addActionRoutes(router, loadForUser) {
     }
     const shape = grants && option.creature ? grants.creature : option?.label.replace(/\s*\(.*$/, '');
     const name = [a.name, shape, target].filter(Boolean).join(': ').slice(0, 100);
-    const bonuses = [...(a.bonuses || []), ...(option?.bonuses || []), ...(grants?.bonuses || [])];
+    // Moment of clarity and the calm stance take away the rage's bonuses and penalties (its temporary hit points stay).
+    const undo = a.undoRage && parent ? (parent.bonuses || []).filter((x) => !/^(dr|resist:)/.test(x.stat)).map((x) => ({ stat: x.stat, type: 'untyped', value: -x.value })) : [];
+    const bonuses = [...(a.bonuses || []), ...(option?.bonuses || []), ...(grants?.bonuses || []), ...undo];
+    // What it brings besides bonuses: a form's attacks and senses, a rage's rage powers, a rolling dodge's note.
+    const given = grants || a.grants || (a.situational ? { situational: a.situational } : null);
     const note = [option?.note, a.note].filter(Boolean).join('; ').slice(0, 300) || null;
 
     // Who shares it: party members in the same campaign.
@@ -64,20 +77,41 @@ export function addActionRoutes(router, loadForUser) {
       // A shape change's size (wild shape into a Large animal).
       ...(option?.size && { size: option.size }),
       ...(option?.meld && { meld: true }),
-      ...(grants && { grants }),
+      ...(given && { grants: given }),
+      ...(a.needs && { needs: a.needs }),
+      ...(a.stance && { stance: true }),
+      ...(a.sizeStep && { sizeStep: a.sizeStep }),
     };
     const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} rounds` : a.perRound ? 'while you keep it up' : 'until ended';
 
+    let healed = null;
     await transaction(async (client) => {
       const { rows: on } = await client.query(
         "SELECT id, name FROM character_effects WHERE character_id = $1 AND ability->>'key' = $2", [c.id, a.key]);
       // A studied target can be several foes at once; everything else is on or off.
       if (on.some((e) => e.name === name) || (on.length && !a.most)) throw new HttpError(400, `${a.name} is already on: end it first`);
       if (a.most && on.length >= a.most) throw new HttpError(400, `${a.name} works on ${a.most} at a time: end one first`);
-      await changingEffects(client, c.id, () => client.query(
-        `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left, ability)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [c.id, name, a.from, JSON.stringify(bonuses), note, duration, a.rounds || null, JSON.stringify(ability)]));
+      // One stance at a time: a new one ends the last.
+      if (a.stance) {
+        const { rows: stances } = await client.query(
+          "SELECT id, ability FROM character_effects WHERE character_id = $1 AND ability->>'stance' = 'true'", [c.id]);
+        await changingEffects(client, c.id, () => finishEffects(client, c.id, stances));
+      }
+      // Something used at once (a powerful blow, renewed vigor) spends its use and leaves no effect behind.
+      if (!a.instant) {
+        await changingEffects(client, c.id, () => client.query(
+          `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left, ability)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+          [c.id, name, a.from, JSON.stringify(bonuses), note, duration, a.rounds || null, JSON.stringify(ability)]));
+      }
+      if (a.oncePer && parent) {
+        await client.query("UPDATE character_effects SET ability = jsonb_set(ability, '{spent}', COALESCE(ability->'spent', '[]'::jsonb) || to_jsonb($1::text)) WHERE id = $2", [a.key, parent.id]);
+      }
+      const dice = a.heal && parseDice(a.heal);
+      if (dice) {
+        healed = roll(dice).total;
+        await client.query('UPDATE characters SET hp_current = least($1, COALESCE(hp_current, $1) + $2) WHERE id = $3', [c.sheet.hp.max, healed, c.id]);
+      }
       if (a.daily) {
         await client.query(
           "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + 1)) WHERE id = $2",
@@ -91,7 +125,7 @@ export function addActionRoutes(router, loadForUser) {
           await client.query(
             `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, ability)
              VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-            [ally.id, name, c.name, JSON.stringify(bonuses), note, `while ${c.name} keeps it up`, JSON.stringify({ key: a.key, group, owner: false })]);
+            [ally.id, name, c.name, JSON.stringify(bonuses), note, `while ${c.name} keeps it up`, JSON.stringify({ key: a.key, group, owner: false, ...(given && { grants: given }) })]);
         });
         await syncCombat(client, ally.id);
       }
@@ -100,6 +134,7 @@ export function addActionRoutes(router, loadForUser) {
     const what = [option?.size && `${option.size}`, describeBonuses(bonuses), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
     const spent = a.daily ? ` (${a.daily.left - 1} ${a.daily.unit} left today)` : '';
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
-    res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${shared}`, character: await loadForUser(req) });
+    const result = healed != null ? ` Heals ${healed} hit points.` : a.instant && a.note ? ` ${a.note}` : '';
+    res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${result}${shared}`, character: await loadForUser(req) });
   }));
 }

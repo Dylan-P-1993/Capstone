@@ -47,15 +47,18 @@ function ActionLine({ a, ch, party, busy, onStart }) {
     setOpen(false);
     setTarget('');
   };
-  const why = full ? 'Already on' : empty ? `No ${a.daily.unit} left today` : blocked ? `Not while ${blocked}` : null;
+  const why = a.waiting ? 'Only while raging' : a.spent ? 'Already used this rage' : full ? 'Already on'
+    : empty ? `No ${a.daily.unit} left today` : blocked ? `Not while ${blocked}` : null;
   return (
-    <li>
+    <li className={a.needs ? 'action-sub' : undefined}>
       <div>
         <strong>{a.name}</strong> <span className="muted small">{a.from !== 'Combat' && a.from}</span>
         {what && <span className="small"> {what}</span>}
         {a.note && <div className="muted small">{a.note}</div>}
+        {a.powers?.length > 0 && <div className="muted small">Rage powers: {a.powers.join(', ')}</div>}
         <div className="muted small">
-          {[a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
+          {[a.needs && 'while raging', a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
+            a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
             a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} rounds`,
             a.afterEnd && `${a.afterEnd.condition} afterward`, on && 'on now'].filter(Boolean).join(' · ')}
         </div>
