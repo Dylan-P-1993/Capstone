@@ -71,6 +71,19 @@ export const findEquipment = (key) => EQUIPMENT.find((e) => e.key === key);
 // Small weapons deal less damage (Core Rulebook Table 6-5).
 const SMALL_DAMAGE = { '1d2': '1', '1d3': '1d2', '1d4': '1d3', '1d6': '1d4', '1d8': '1d6', '1d10': '1d8', '1d12': '1d10', '2d4': '1d6', '2d6': '1d10' };
 export const smallDamage = (dice) => SMALL_DAMAGE[dice] || dice;
+// A size up or down from there, for shape changes and enlarge person (Core Rulebook Table 6-5 and the size increase steps).
+const BIGGER = { 1: '1d2', '1d2': '1d3', '1d3': '1d4', '1d4': '1d6', '1d6': '1d8', '1d8': '2d6', '1d10': '2d8', '1d12': '3d6', '2d4': '2d6', '2d6': '3d6',
+  '2d8': '3d8', '2d10': '4d8', '3d6': '4d6', '3d8': '4d8', '4d6': '6d6', '4d8': '6d8', '6d6': '8d6', '6d8': '8d8', '8d6': '12d6', '8d8': '12d8' };
+const SMALLER = { ...SMALL_DAMAGE, '2d8': '2d6', '2d10': '2d8', '3d6': '2d6', '3d8': '2d8', '4d6': '3d6', '4d8': '3d8', '6d6': '4d6', '6d8': '4d8',
+  '8d6': '6d6', '8d8': '6d8', '12d6': '8d6', '12d8': '8d8' };
+const ORDER = ['Fine', 'Diminutive', 'Tiny', 'Small', 'Medium', 'Large', 'Huge', 'Gargantuan', 'Colossal'];
+/** A Medium weapon's damage dice for a creature of this size. */
+export function damageForSize(dice, size = 'Medium') {
+  let out = dice;
+  const steps = ORDER.indexOf(size) - 4;
+  for (let i = 0; i < Math.abs(steps) && out; i++) out = (steps > 0 ? BIGGER : SMALLER)[out] || out;
+  return out;
+}
 
 export const WEAPON_GROUP_NAMES = {
   axes: 'Axes', bows: 'Bows', close: 'Close', crossbows: 'Crossbows', double: 'Double weapons', flails: 'Flails',

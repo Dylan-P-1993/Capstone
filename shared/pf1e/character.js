@@ -6,7 +6,8 @@ import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 import { missingChoices, optionFeatures } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
-import { WEAPONS, armorWeight, slowedSpeed, smallDamage, weaponGroups } from './equipment.js';
+import { WEAPONS, armorWeight, slowedSpeed, damageForSize, weaponGroups } from './equipment.js';
+import { bodySize } from './forms.js';
 import { featInfo } from './feats.js';
 import { classFeatures } from './classFeatures.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
@@ -256,7 +257,9 @@ export function computeCharacter(c) {
   const choices = c.choices || {};
   // The race with any heritage and alternate racial traits worked in (see racialTraits.js).
   const race = raceWithOptions(c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 }, c.raceId, choices);
-  const size = SIZE[race.size] || SIZE.Medium;
+  // Size: the race's, or a shape change's (wild shape takes a form's size; enlarge person goes a size up).
+  const sizeName = bodySize(race.size, c.effects || []);
+  const size = SIZE[sizeName] || SIZE.Medium;
   const warnings = [];
   const situational = [];
   const note = (target, text, source) => situational.push({ target, text, source });
@@ -403,7 +406,7 @@ export function computeCharacter(c) {
   const shieldBonus = Math.max(shield ? (shield.armorBonus || 0) + (shield.enhancement || 0) + shieldFocus : 0, fx('ac', ['shield']));
   // What the character carries (CRB Table: Carrying Capacity): a medium or heavy load limits Dex to AC and adds a
   // check penalty, like armor; the worse of the two counts.
-  const carry = carryingLoad((c.items || []).reduce((n, i) => n + (Number(i.pounds) || 0) * (i.quantity || 1), 0), scores.str, race.size);
+  const carry = carryingLoad((c.items || []).reduce((n, i) => n + (Number(i.pounds) || 0) * (i.quantity || 1), 0), scores.str, sizeName);
   const armorMaxDex = armor?.maxDex == null || mastered ? Infinity : armor.maxDex + training;
   const maxDex = Math.min(armorMaxDex, shield?.maxDex == null ? Infinity : shield.maxDex, carry.maxDex);
   const armorCheck = Math.min((armor && !mastered ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
@@ -553,7 +556,7 @@ export function computeCharacter(c) {
     const strDmg = w.ranged ? 0 : (w.twoHanded && m.str > 0 ? Math.floor(m.str * 1.5) : m.str);
     const dmgMod = strDmg + (w.enhancement || 0) + made.damage + forWeapon(w, 'damage') + trained + cond.damage + fxDamage
       + (w.ranged ? rangedDamage : meleeDamage + Math.floor(2 * powerAttack * (w.twoHanded ? 1.5 : 1)));
-    const dice = race.size === 'Small' ? smallDamage(w.damageDice) : w.damageDice;
+    const dice = damageForSize(w.damageDice, sizeName);
     // Keen doubles the threat range too, but not on top of Improved Critical.
     const powers = itemAbilities(w);
     const crit = forWeapon(w, 'improvedCritical') || powers.some((p) => p.does.keen) ? improvedCrit(w.crit) : w.crit;
@@ -577,9 +580,7 @@ export function computeCharacter(c) {
 
   // Monks always have an unarmed strike, with bigger dice as they level.
   if (features.unarmed) {
-    const dice = race.size === 'Small'
-      ? { '1d6': '1d4', '1d8': '1d6', '1d10': '1d8', '2d6': '1d10', '2d8': '2d6', '2d10': '2d8' }[features.unarmed]
-      : features.unarmed;
+    const dice = damageForSize(features.unarmed, sizeName);
     const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack;
     const dmg = m.str + cond.damage + fxDamage + meleeDamage + 2 * powerAttack;
     const damage = `${dice}${dmg ? signed(dmg) : ''}${extraDice}`;
@@ -603,7 +604,7 @@ export function computeCharacter(c) {
   // Natural attacks from race, like a tengu's bite. Next to weapons they're secondary: −5 to hit and half Strength.
   const withWeapons = attacks.length > 0;
   for (const nat of [...(race.naturalAttacks || []), ...features.naturalAttacks]) {
-    const dice = race.size === 'Small' ? smallDamage(nat.damage) : nat.damage;
+    const dice = damageForSize(nat.damage, sizeName);
     const strDmg = withWeapons ? Math.floor(m.str / 2) : m.str;
     const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack - (withWeapons ? 5 : 0);
     attacks.push({
@@ -749,7 +750,7 @@ export function computeCharacter(c) {
     // What the character is proficient with, in words for the sheet
     proficiency: proficiencyWords(prof, familiarMartial),
     deity,
-    size: race.size,
+    size: sizeName,
     speed,
     otherSpeeds,
     // Added to every ability check, like −2 while shaken.

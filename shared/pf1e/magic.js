@@ -61,7 +61,7 @@ const ABILITY_BUFFS = { 'bulls-strength': 'str', 'cats-grace': 'dex', 'bears-end
  * What casting a spell does, for the spells the sheet can apply by itself.
  * heal: dice + 1 per caster level, up to cap. temp: temporary HP the same way.
  * bonuses: numbers added to the sheet until the effect ends. note: what to remember that isn't a number.
- * self: personal spells, which can only be cast on yourself.
+ * self: personal spells, which can only be cast on yourself. sizeStep: grows (1) or shrinks (−1) the target a size.
  */
 export const SPELL_EFFECTS = {
   'cure-light-wounds': { heal: { dice: '1d8', cap: 5 } },
@@ -76,6 +76,9 @@ export const SPELL_EFFECTS = {
   'mage-armor': { bonuses: () => [B('ac', 'armor', 4)], duration: hours },
   shield: { self: true, bonuses: () => [B('ac', 'shield', 4)], note: 'Blocks magic missile', duration: minutes },
   'shield-of-faith': { bonuses: (cl) => [B('ac', 'deflection', 2 + Math.min(3, Math.floor(cl / 6)))], duration: minutes },
+  // A size up or down; the size's own changes to AC, attacks, CMB and weapon damage come with it.
+  'enlarge-person': { sizeStep: 1, bonuses: () => [B('str', 'size', 2), B('dex', 'size', -2)], note: 'humanoids only; Large: 10-ft. reach', duration: minutes },
+  'reduce-person': { sizeStep: -1, bonuses: () => [B('dex', 'size', 2), B('str', 'size', -2)], note: 'humanoids only', duration: minutes },
   barkskin: { bonuses: (cl) => [B('ac', 'natural', Math.min(5, 2 + Math.max(0, Math.floor((cl - 3) / 3))))], duration: tenMinutes },
   ...Object.fromEntries(Object.entries(ABILITY_BUFFS).map(([key, ab]) =>
     [key, { bonuses: () => [B(ab, 'enhancement', 4)], duration: minutes }])),
@@ -119,18 +122,10 @@ export const SPELL_EFFECTS = {
     temp: { cap: 20 }, bonuses: () => [B('attack', 'morale', 4), B('saves', 'morale', 4), B('skills', 'morale', 4)],
     note: 'Immune to fear', duration: minutes,
   },
-  'enlarge-person': {
-    bonuses: () => [B('str', 'size', 2), B('dex', 'size', -2), B('attack', 'size', -1), B('ac', 'size', -1)],
-    note: 'Large: reach 10 ft., and weapons deal damage as one size bigger', duration: minutes,
-  },
-  'reduce-person': {
-    bonuses: () => [B('str', 'size', -2), B('dex', 'size', 2), B('attack', 'size', 1), B('ac', 'size', 1)],
-    note: 'Small: weapons deal damage as one size smaller', duration: minutes,
-  },
   'righteous-might': {
-    self: true,
-    bonuses: () => [B('str', 'size', 4), B('con', 'size', 4), B('ac', 'natural', 2), B('attack', 'size', -1), B('ac', 'size', -1)],
-    note: (cl) => `Large: reach 10 ft.; DR ${cl >= 15 ? 10 : cl >= 12 ? 5 : 3}/evil or good`, duration: rounds,
+    self: true, sizeStep: 1,
+    bonuses: () => [B('str', 'size', 4), B('con', 'size', 4), B('dex', 'size', -2), B('ac', 'natural', 2)],
+    note: (cl) => `DR ${cl >= 15 ? 10 : 5}/evil (if you channel positive energy) or good (negative)`, duration: rounds,
   },
   'magic-weapon': { bonuses: () => [B('attack', 'enhancement', 1), B('damage', 'enhancement', 1)], note: 'On one weapon', duration: minutes },
   'magic-weapon/greater': {
@@ -192,7 +187,7 @@ export function resolveEffect(effect, cl, random) {
   const bonuses = effect.bonuses ? effect.bonuses(cl) : [];
   const note = typeof effect.note === 'function' ? effect.note(cl) : effect.note || null;
   if (bonuses.length || note || out.temp) {
-    out.lasting = { bonuses, note, duration: effect.duration ? effect.duration(cl) : null };
+    out.lasting = { bonuses, note, duration: effect.duration ? effect.duration(cl) : null, ...(effect.sizeStep && { sizeStep: effect.sizeStep }) };
   }
   return out;
 }

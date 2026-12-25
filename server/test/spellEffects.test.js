@@ -17,7 +17,10 @@ test('enlarge person makes the sheet stronger, clumsier and easier to hit', () =
   const base = { raceId: 'pf1e:crb:races/humans', racialBonus: 'str', abilities: { str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 10 },
     classes: [{ id: 'pf1e:crb:classes/fighter', name: 'Fighter', levels: 3, hitDie: 10 }], skills: {}, feats: [], items: [], choices: {} };
   const plain = computeCharacter(base);
-  const big = computeCharacter({ ...base, effects: [{ name: 'Enlarge person', ...at('enlarge-person', 1).lasting }] });
+  // Stored the way the server saves it: the size step goes with the effect.
+  const lasting = at('enlarge-person', 1).lasting;
+  const big = computeCharacter({ ...base, effects: [{ name: 'Enlarge person', ...lasting, ability: { sizeStep: lasting.sizeStep } }] });
+  assert.equal(big.size, 'Large');
   assert.equal(big.abilities.str.score, plain.abilities.str.score + 2);
   assert.equal(big.abilities.dex.score, plain.abilities.dex.score - 2);
   assert.equal(big.ac.total, plain.ac.total - 2); // −1 size, −1 for Dex

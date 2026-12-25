@@ -292,9 +292,17 @@ export const RACES = {
 export const CORE_RACES = Object.fromEntries(Object.entries(RACES).filter(([, r]) => r.group === 'core'));
 
 // Size modifiers (Core Rulebook, Table 8-1 and Combat chapter).
+// Every size, for shape changes too: its modifier to AC and attacks, to CMB and CMD, and to Stealth and Fly.
 export const SIZE = {
+  Fine: { acAttack: 8, cmb: -8, stealth: 16, fly: 8 },
+  Diminutive: { acAttack: 4, cmb: -4, stealth: 12, fly: 6 },
+  Tiny: { acAttack: 2, cmb: -2, stealth: 8, fly: 4 },
   Small: { acAttack: 1, cmb: -1, stealth: 4, fly: 2 },
   Medium: { acAttack: 0, cmb: 0, stealth: 0, fly: 0 },
+  Large: { acAttack: -1, cmb: 1, stealth: -4, fly: -2 },
+  Huge: { acAttack: -2, cmb: 2, stealth: -8, fly: -4 },
+  Gargantuan: { acAttack: -4, cmb: 4, stealth: -12, fly: -6 },
+  Colossal: { acAttack: -8, cmb: 8, stealth: -16, fly: -8 },
 };
 
 /** Final ability scores after racial adjustments. `race` is a race's numbers, or a race id. `chosenBonus` is one ability or a list. */

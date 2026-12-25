@@ -39,14 +39,14 @@ async function applyEffect(client, target, effect, cl, name, source) {
     parts.push(`${r.temp.amount} temporary HP (${r.temp.text})`);
   }
   if (r.lasting) {
-    const { bonuses, note, duration } = r.lasting;
+    const { bonuses, note, duration, sizeStep } = r.lasting;
     await changingEffects(client, target.id, async () => {
       // Casting it again starts it over instead of adding a second copy.
       await client.query('DELETE FROM character_effects WHERE character_id = $1 AND name = $2', [target.id, name]);
       await client.query(
-        `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [target.id, name, source, JSON.stringify(bonuses), note, duration, roundsIn(duration)]);
+        `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left, ability)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [target.id, name, source, JSON.stringify(bonuses), note, duration, roundsIn(duration), sizeStep ? JSON.stringify({ sizeStep }) : null]);
     });
     const what = [describeBonuses(bonuses), note].filter(Boolean).join('; ');
     if (what) parts.push(`${what}${duration ? ` for ${duration}` : ''}`);
