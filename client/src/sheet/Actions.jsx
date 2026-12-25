@@ -106,7 +106,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
               ))}
             </fieldset>
           )}
-          <button type="submit" className="button small" disabled={busy || (a.target && !target.trim()) || (picked?.creature && !creature)}>Start {a.name.toLowerCase()}</button>
+          <button type="submit" className="button small" disabled={busy || (a.target && !target.trim()) || (picked?.creature && !creature)}>{a.instant ? 'Use' : 'Start'} {a.name.toLowerCase()}</button>
         </form>
       )}
     </li>

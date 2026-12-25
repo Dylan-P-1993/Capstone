@@ -21,12 +21,6 @@ export function addActionRoutes(router, loadForUser) {
     if (!a) throw new HttpError(400, `${c.name} has no ability like that`);
     const blocked = (a.blockedBy || []).find((n) => c.sheet.conditions.includes(n));
     if (blocked) throw new HttpError(400, `${c.name} can’t start ${a.name.toLowerCase()} while ${blocked}`);
-    // Deeds can cost more than one point, or all of them; regaining one needs a point spent.
-    const cost = a.regain ? -1 : a.cost === 'all' ? Math.max(1, a.daily?.left || 0) : Number(a.cost) || 1;
-    if (a.regain && a.daily && a.daily.left >= a.daily.max) throw new HttpError(400, `${c.name}’s ${a.daily.unit === 'points' ? 'points are' : 'uses are'} already full`);
-    if (a.daily && !a.regain && a.daily.left < cost) {
-      throw new HttpError(400, cost > 1 ? `${a.name} takes ${cost} ${a.daily.unit}; ${c.name} has ${a.daily.left}` : `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
-    }
     // A rage power works only while raging, and one used once per rage waits for the next rage.
     let parent = null;
     if (a.needs) {
@@ -40,6 +34,13 @@ export function addActionRoutes(router, loadForUser) {
     if (a.options) {
       option = a.options.find((o) => o.value === req.body.choice);
       if (!option) throw new HttpError(400, `Pick which ${a.name.toLowerCase()}`);
+    }
+    // Deeds can cost more than one point, or all of them; regaining one needs a point spent; an infusion costs its burn.
+    const cost = a.regain ? -1 : a.burnCost ? option?.burn || 0 : a.cost === 'all' ? Math.max(1, a.daily?.left || 0) : Number(a.cost) || 1;
+    if (a.regain && a.daily && a.daily.left >= a.daily.max) throw new HttpError(400, `${c.name}’s ${a.daily.unit === 'points' ? 'points are' : 'uses are'} already full`);
+    if (a.daily && !a.regain && a.daily.left < cost) {
+      throw new HttpError(400, a.burnCost ? `${option.label.replace(/\s*\(.*$/, '')} would take ${c.name} past the most burn (${a.daily.left} left)`
+        : cost > 1 ? `${a.name} takes ${cost} ${a.daily.unit}; ${c.name} has ${a.daily.left}` : `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
     }
     const target = a.target ? requireText(req.body.target, 'What it’s aimed at', 60) : null;
     // A form brings the creature's natural attacks, speeds and senses (a wolf, or the elemental of that size).
@@ -125,7 +126,7 @@ export function addActionRoutes(router, loadForUser) {
         await client.query('UPDATE characters SET hp_current = least($1, COALESCE(hp_current, $1) + $2) WHERE id = $3', [c.sheet.hp.max, healed, c.id]);
       }
       // A hunter's second aspect at the same time is paid for by the first.
-      if (a.daily && !(a.sharedUse && on.length)) {
+      if (a.daily && cost !== 0 && !(a.sharedUse && on.length)) {
         await client.query(
           "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(greatest(0, COALESCE((daily_used->>$1)::int, 0) + $3))) WHERE id = $2",
           [a.daily.key, c.id, cost]);
@@ -149,6 +150,7 @@ export function addActionRoutes(router, loadForUser) {
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
     const result = healed != null ? ` Heals ${healed} hit points.`
       : rolled ? ` Add ${rolled.reduce((n, x) => n + x, 0)} to the check${rolled.length > 1 ? ` (${rolled.join(' + ')})` : ''}.`
+        : a.burnCost ? ` ${cost ? `Accepts ${cost} burn.` : 'No burn.'}${option?.note ? ` ${option.note}` : ''}`
         : a.instant && a.note ? ` ${a.note.charAt(0).toUpperCase()}${a.note.slice(1).replace(/\.$/, '')}.` : '';
     res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${result}${shared}`, character: await loadForUser(req) });
   }));
