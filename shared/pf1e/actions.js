@@ -233,7 +233,8 @@ export function classActions(classes, replacedFor, x) {
       const lv = change ? cls.levels - change.minus : cls.levels;
       if (cls.levels < (change ? change.at : at) || lv < 1 || (replaced.some((r) => r.base === feature) && !change)) continue;
       const a = { ...fn(lv, x), from: cls.name, classId: cls.id };
-      const powers = ['rage', 'inspired-rage'].includes(a.key) ? x.ragePowers?.(cls) || [] : [];
+      // Rage powers go with a rage; a bloodrager's bloodline powers with a bloodrage.
+      const powers = ['rage', 'inspired-rage'].includes(a.key) ? x.ragePowers?.(cls) || [] : a.key === 'bloodrage' ? x.bloodline?.(cls) || [] : [];
       const after = [];
       if (powers.length) {
         const rp = ragePowerEffects(powers, { lv, m: x.m, land: x.land || 30, needs: a.key });
@@ -241,6 +242,7 @@ export function classActions(classes, replacedFor, x) {
         if (rp.dice.length) a.dice = [a.dice, ...rp.dice].filter(Boolean).join(' + ');
         a.grants = rp.grants;
         a.powers = powers.map((p) => p.name);
+        if (a.key === 'bloodrage') a.powersLabel = 'Bloodline powers';
         after.push(...rp.actions.map((more) => ({ ...more, classId: cls.id })).filter((more) => !out.some((o) => o.key === more.key)));
       }
       const had = out.find((o) => o.key === a.key);

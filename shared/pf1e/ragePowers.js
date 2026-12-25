@@ -95,6 +95,12 @@ export function ragePowerEffects(powers, x) {
       case 'chaos-totem': bonuses.push(b('skill:Escape Artist', 'untyped', n)); continue;
       case 'draconic-blood': bonuses.push(b('ac', 'natural', first(/\+(\d+) natural armor/i, t, 1))); note('other', 'Resistance 5 to the energy type picked for draconic blood', p.name); continue;
       case 'infernal-blood-greater': note('saves', `+${n} on saves against enchantment and fear effects`, p.name); continue;
+      case 'abyssal-bloodrage': {
+        // The bloodrage's Strength bonus goes up (+2, +4 at 16th, +6 at 20th) and its AC penalty becomes −4.
+        const more = [...t.matchAll(/increases by (\d+)/gi)].map((m) => Number(m[1])).at(-1) || 2;
+        bonuses.push(b('str', 'untyped', more), b('ac', 'untyped', -2));
+        continue;
+      }
       case 'calm-stance': action(p, { stance: true, undoRage: true, note: 'no rage bonuses or penalties except the temporary hit points' }); continue;
       case 'reckless-abandon': {
         // Core Rulebook: −1 AC for +1 attack, both growing by 1 at 4th level and every 4 levels after.
@@ -147,7 +153,8 @@ export function ragePowerEffects(powers, x) {
     const drAlign = /DR\/(\w+) equal to (\d+)/i.exec(t);
     if (drAlign) bonuses.push(b('dr', drAlign[1], Number(drAlign[2])));
     if (res && !PICKED.test(t)) {
-      const amount = Number(/^\d/.test(res[1]) ? res[1] : res[2]);
+      // "At 16th level, these resistances increase to 10."
+      const amount = Number((/resistances? increases? to (\d+)/i.exec(t) || [])[1] || (/^\d/.test(res[1]) ? res[1] : res[2]));
       const kinds = (/^\d/.test(res[1]) ? res[2] : res[1]).toLowerCase();
       for (const e of ENERGIES) if (kinds.includes(e)) bonuses.push(b(`resist:${e}`, 'untyped', amount));
     }
@@ -163,7 +170,42 @@ export function ragePowerEffects(powers, x) {
     const acVs = /\+(\d+) (deflection|insight|dodge) bonus to (?:AC|Armor Class) against ([^.]+?)(?: and an? \+|\.|$)/i.exec(t);
     if (acVs) note('ac', `+${Number(acVs[1]) + totemCount(p)} ${acVs[2]} to AC against ${acVs[3]}`, p.name);
     if (drAlign || (res && !PICKED.test(t)) || save || acVs || skill) continue;
+    if (readPlain(p, t)) continue;
     others.push(p.name);
+  }
+
+  // Bloodline powers and others said in plain words: natural attacks, immunities, speeds, senses, reach, more DR, and
+  // choices made when the rage starts (a bigger size, a spell's effect).
+  function readPlain(p, t) {
+    const plain = t.replace(/\s*\([^)]*\)/g, '');
+    let hit = false;
+    const nat = /\b(two|a|an) (claw|bite|gore|slam|tail slap|talon)s? attacks?\b/i.exec(plain);
+    if (nat && !/\b(?:bite attack with|with (?:your|her|his) bite)\b/i.test(plain)) {
+      const dice = [...plain.matchAll(/\b(?:deals?|dealing|increases? to) (\d+d\d+)/gi)].map((m) => m[1]);
+      grants.attacks.push({ name: nat[2].toLowerCase(), count: nat[1].toLowerCase() === 'two' ? 2 : 1, damage: dice.at(-1) || '1d6', plus: [], secondary: false, from: p.name });
+      hit = true;
+    }
+    const imm = /\b(?:become|are|is) immune to ([^.]+)/i.exec(plain);
+    if (imm && !/effects of black blood/i.test(imm[1])) { note('saves', `Immune to ${imm[1].replace(/,?\s+and to /, ', ')}`, p.name); hit = true; }
+    for (const m of plain.matchAll(/\b(swim|climb|fly|burrow) speed of (\d+) feet/gi)) {
+      const more = new RegExp(`${m[1]} speed increases to (\\d+) feet`, 'i').exec(plain);
+      grants.speeds.push(`${m[1].toLowerCase()} ${more ? more[1] : m[2]} ft.`);
+      hit = true;
+    }
+    for (const m of plain.matchAll(/\b(darkvision|blindsense|blindsight|tremorsense)(?: with a range of| to a range of| out to)? (\d+) feet(?! in water)(?!\s*(?:when |while )?(?:in|under) ?water)/gi)) {
+      grants.senses.push(`${m[1].toLowerCase()} ${m[2]} ft.`);
+      hit = true;
+    }
+    const reach = /\breach increases by (\d+) feet/i.exec(plain);
+    if (reach) { note('other', `Reach +${reach[1]} ft.`, p.name); hit = true; }
+    const dr = /\bdamage reduction increases by (\d+)/i.exec(plain);
+    if (dr) { bonuses.push(b('dr+', '—', Number(dr[1]))); hit = true; }
+    if (/when entering a (?:blood)?rage,? you can choose/i.test(plain)) {
+      const big = /one size category larger/i.test(plain);
+      action(p, { ...(big && { sizeStep: 1, bonuses: [b('str', 'size', 2), b('dex', 'size', -2)] }), note: sentence(plain.replace(/^At \d+\w* level,\s*/i, '')) });
+      hit = true;
+    }
+    return hit;
   }
 
   // A bite one size larger, and a greater beast totem's 1d8 claws that crit at ×3.
