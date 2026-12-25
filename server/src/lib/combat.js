@@ -26,6 +26,31 @@ export async function changingEffects(client, id, change) {
   if (after !== before) await client.query('UPDATE characters SET hp_current = hp_current + $1 WHERE id = $2', [after - before, id]);
 }
 
+/**
+ * Ends effects on a character (rows with id and ability), doing what an ability does when it stops: rage leaves you
+ * fatigued, its temporary hit points go, and a song or aura ends on the allies sharing it. Run inside changingEffects.
+ */
+export async function finishEffects(client, id, rows) {
+  if (!rows.length) return;
+  await client.query('DELETE FROM character_effects WHERE id = ANY($1)', [rows.map((r) => r.id)]);
+  for (const { ability: a } of rows) {
+    if (!a) continue;
+    if (a.tempHp) await client.query('UPDATE characters SET hp_temp = greatest(0, hp_temp - $1) WHERE id = $2', [a.tempHp, id]);
+    if (a.afterEnd) {
+      const rounds = a.afterEnd.times ? a.afterEnd.times * Math.max(1, a.rounds || 1) : a.afterEnd.rounds;
+      await addCondition(client, { characterId: id }, a.afterEnd.condition, rounds || null);
+    }
+    if (a.group && a.owner) {
+      const { rows: shared } = await client.query(
+        "SELECT id, character_id FROM character_effects WHERE ability->>'group' = $1 AND character_id <> $2", [a.group, id]);
+      for (const other of shared) {
+        await changingEffects(client, other.character_id, () => client.query('DELETE FROM character_effects WHERE id = $1', [other.id]));
+        await syncCombat(client, other.character_id);
+      }
+    }
+  }
+}
+
 /** At the end of a character's turn their timed effects lose a round, and any on their last round end. Returns what ended. */
 export async function tickEffects(client, id) {
   const { rows: timed } = await client.query(
@@ -34,13 +59,46 @@ export async function tickEffects(client, id) {
   let ended = [];
   await changingEffects(client, id, async () => {
     const { rows } = await client.query(
-      'DELETE FROM character_effects WHERE character_id = $1 AND rounds_left = 1 RETURNING name', [id]);
+      'SELECT id, name, ability FROM character_effects WHERE character_id = $1 AND rounds_left = 1', [id]);
     ended = rows.map((r) => r.name);
+    await finishEffects(client, id, rows);
     await client.query(
       'UPDATE character_effects SET rounds_left = rounds_left - 1 WHERE character_id = $1 AND rounds_left > 1', [id]);
   });
   if (ended.length) await syncCombat(client, id);
   return ended;
+}
+
+/**
+ * At the start of a character's turn: what lasts until then ends (charge, total defense), and what's paid for each
+ * round (rage, inspire courage) spends another round, ending when there are none left. Returns what ended.
+ */
+export async function startTurn(client, id) {
+  const { rows: effects } = await client.query(
+    'SELECT id, name, ability FROM character_effects WHERE character_id = $1 AND ability IS NOT NULL', [id]);
+  if (!effects.length) return [];
+  const ended = [];
+  await changingEffects(client, id, async () => {
+    const sheet = (await loadCharacter(client, id)).sheet;
+    const used = {};
+    for (const e of effects) {
+      const a = e.ability;
+      if (a.untilTurn) { ended.push(e); continue; }
+      if (!a.perRound || !a.daily) continue;
+      const d = sheet.daily.find((x) => x.key === a.daily);
+      const spent = (d?.used || 0) + (used[a.daily] || 0);
+      if (!d || spent >= d.max) { ended.push(e); continue; }
+      used[a.daily] = (used[a.daily] || 0) + 1;
+      await client.query('UPDATE character_effects SET ability = jsonb_set(ability, \'{rounds}\', to_jsonb($1::int)) WHERE id = $2', [(a.rounds || 1) + 1, e.id]);
+    }
+    for (const [key, n] of Object.entries(used)) {
+      await client.query(
+        "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + $2)) WHERE id = $3", [key, n, id]);
+    }
+    await finishEffects(client, id, ended);
+  });
+  if (ended.length) await syncCombat(client, id);
+  return ended.map((e) => e.name);
 }
 
 /**

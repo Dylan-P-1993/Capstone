@@ -1,0 +1,84 @@
+// Abilities switched on in play: rage, smite evil, inspire courage, Power Attack and the rest (see actions.js).
+// Starting one puts an effect on the sheet and spends its daily use; the End button on the effect stops it.
+import { HttpError, wrap, requireText } from '../lib/http.js';
+import { query, transaction } from '../db/index.js';
+import { loadCharacter } from '../lib/characterSheet.js';
+import { syncCombat, changingEffects } from '../lib/combat.js';
+import { describeBonuses } from '../../../shared/pf1e/magic.js';
+
+const MAX_ALLIES = 12;
+
+/** Adds the actions route to the /api/characters router. */
+export function addActionRoutes(router, loadForUser) {
+  // POST /:id/actions { key, choice?, target?, allies? }  ->  { message, character }
+  // choice: one of the action's options (a judgment, a mutagen's score); target: who it's aimed at (smite, challenge);
+  // allies: party members who share it (inspire courage).
+  router.post('/:id/actions', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const a = (c.sheet.actions || []).find((x) => x.key === req.body.key);
+    if (!a) throw new HttpError(400, `${c.name} has no ability like that`);
+    const blocked = (a.blockedBy || []).find((n) => c.sheet.conditions.includes(n));
+    if (blocked) throw new HttpError(400, `${c.name} can’t start ${a.name.toLowerCase()} while ${blocked}`);
+    if (a.daily && a.daily.left < 1) throw new HttpError(400, `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
+
+    let option = null;
+    if (a.options) {
+      option = a.options.find((o) => o.value === req.body.choice);
+      if (!option) throw new HttpError(400, `Pick which ${a.name.toLowerCase()}`);
+    }
+    const target = a.target ? requireText(req.body.target, 'What it’s aimed at', 60) : null;
+    const name = [a.name, option && option.label.replace(/\s*\(.*$/, ''), target].filter(Boolean).join(': ').slice(0, 100);
+    const bonuses = [...(a.bonuses || []), ...(option?.bonuses || [])];
+    const note = [option?.note, a.note].filter(Boolean).join('; ').slice(0, 300) || null;
+
+    // Who shares it: party members in the same campaign.
+    const allyIds = a.party ? [...new Set((Array.isArray(req.body.allies) ? req.body.allies : []).map(Number))].filter((n) => n !== c.id).slice(0, MAX_ALLIES) : [];
+    const allies = [];
+    for (const id of allyIds) {
+      const ally = Number.isInteger(id) && await loadCharacter({ query }, id);
+      if (!ally || c.campaignId === null || ally.campaignId !== c.campaignId) throw new HttpError(404, 'That character isn’t in your party');
+      allies.push(ally);
+    }
+
+    const group = a.party ? `${c.id}:${a.key}:${Date.now()}` : null;
+    const ability = {
+      key: a.key, daily: a.daily?.key || null, perRound: Boolean(a.perRound), untilTurn: Boolean(a.untilTurn),
+      afterEnd: a.afterEnd || null, tempHp: a.tempHp || 0, dice: a.dice || null, rounds: 1, ...(group && { group, owner: true }),
+    };
+    const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} rounds` : a.perRound ? 'while you keep it up' : 'until ended';
+
+    await transaction(async (client) => {
+      const { rows: on } = await client.query(
+        "SELECT id, name FROM character_effects WHERE character_id = $1 AND ability->>'key' = $2", [c.id, a.key]);
+      // A studied target can be several foes at once; everything else is on or off.
+      if (on.some((e) => e.name === name) || (on.length && !a.most)) throw new HttpError(400, `${a.name} is already on: end it first`);
+      if (a.most && on.length >= a.most) throw new HttpError(400, `${a.name} works on ${a.most} at a time: end one first`);
+      await changingEffects(client, c.id, () => client.query(
+        `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left, ability)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [c.id, name, a.from, JSON.stringify(bonuses), note, duration, a.rounds || null, JSON.stringify(ability)]));
+      if (a.daily) {
+        await client.query(
+          "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + 1)) WHERE id = $2",
+          [a.daily.key, c.id]);
+      }
+      // Temporary hit points from different sources don't add up: the bigger amount counts.
+      if (a.tempHp) await client.query('UPDATE characters SET hp_temp = greatest(hp_temp, $1) WHERE id = $2', [a.tempHp, c.id]);
+      for (const ally of allies) {
+        await changingEffects(client, ally.id, async () => {
+          await client.query("DELETE FROM character_effects WHERE character_id = $1 AND ability->>'key' = $2", [ally.id, a.key]);
+          await client.query(
+            `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, ability)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [ally.id, name, c.name, JSON.stringify(bonuses), note, `while ${c.name} keeps it up`, JSON.stringify({ key: a.key, group, owner: false })]);
+        });
+        await syncCombat(client, ally.id);
+      }
+      await syncCombat(client, c.id);
+    });
+    const what = [describeBonuses(bonuses), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
+    const spent = a.daily ? ` (${a.daily.left - 1} ${a.daily.unit} left today)` : '';
+    const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
+    res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${shared}`, character: await loadForUser(req) });
+  }));
+}

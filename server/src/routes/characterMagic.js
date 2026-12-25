@@ -8,7 +8,7 @@ import { usableOf } from '../../../shared/pf1e/homebrew.js';
 import { displaced, freeSpot, spotsFor } from '../../../shared/pf1e/slots.js';
 import { isMaterialFor } from '../../../shared/pf1e/materials.js';
 import { cleanSpecial } from '../../../shared/pf1e/specialAbilities.js';
-import { syncCombat, changingEffects, addCondition } from '../lib/combat.js';
+import { syncCombat, changingEffects, addCondition, finishEffects } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
@@ -428,16 +428,17 @@ export function addMagicRoutes(router, loadForUser) {
     await reply(req, res, null);
   }));
 
-  // DELETE /:id/effects/:effectId  ->  ends a spell or potion that's working on the character
+  // DELETE /:id/effects/:effectId  ->  ends a spell, potion or switched-on ability (rage leaves the character fatigued)
   router.delete('/:id/effects/:effectId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const effect = c.sheet.effects.find((e) => e.id === idParam(req.params.effectId));
     if (!effect) throw new HttpError(404, 'That effect already ended');
     await transaction(async (client) => {
-      await changingEffects(client, c.id, () => client.query('DELETE FROM character_effects WHERE id = $1', [effect.id]));
+      await changingEffects(client, c.id, () => finishEffects(client, c.id, [effect]));
       await syncCombat(client, c.id);
     });
-    await reply(req, res, `${effect.name} ended.`);
+    const after = effect.ability?.afterEnd;
+    await reply(req, res, `${effect.name} ended.${after ? ` ${c.name} is ${after.condition} now.` : ''}`);
   }));
 
   // POST /:id/rest  ->  a night's rest: spells, mythic power and daily abilities come back, effects end, and 1 HP per level heals

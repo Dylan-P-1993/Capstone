@@ -5,7 +5,7 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
-import { touchEncounter, tickEffects, addCondition, tickConditions } from '../lib/combat.js';
+import { touchEncounter, tickEffects, addCondition, tickConditions, startTurn } from '../lib/combat.js';
 import { describeConditions, monsterAc } from '../../../shared/pf1e/conditions.js';
 import { SITUATIONS, checkBonus, concentrationDc, describeCheck, monsterCasting } from '../../../shared/pf1e/concentration.js';
 
@@ -420,6 +420,9 @@ encounters.post('/:id/next-turn', wrap(async (req, res) => {
     const next = current ? (order.indexOf(current.id) + 1) % order.length : 0;
     const round = current && next === 0 ? enc.round + 1 : enc.round;
     await client.query('UPDATE encounters SET current_combatant_id = $1, round = $2 WHERE id = $3', [order[next], round, enc.id]);
+    // A character starting their turn: a charge's penalty ends, and rage spends another round.
+    const up = enc.combatants.find((c) => c.id === order[next]);
+    if (up?.characterId) await startTurn(client, up.characterId);
     await touchEncounter(client, enc.id);
   });
   await reply(res, enc.id, isGM);
