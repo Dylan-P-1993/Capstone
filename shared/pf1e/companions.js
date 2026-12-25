@@ -1,5 +1,6 @@
 // Animal companions, familiars and eidolons: their stats worked out from their master's level, as the books' tables say.
 import { ANIMAL_LIST } from './animalCompanions.js';
+import { aspect, ASPECT_NAMES, focusLevel } from './animalFocus.js';
 import { SKILLS } from './skillNames.js';
 import { FEATS } from './feats.js';
 import { sumConditions, describeConditions, CONDITION_NAMES } from './conditions.js';
@@ -236,6 +237,19 @@ export function companionSheet(comp, master = {}) {
   // Ability score increases (+1 each) at the table's levels.
   const increases = (comp.increases || []).filter((a) => ABILITIES.includes(a)).slice(0, increasesAt.length);
   for (const a of increases) if (scores[ABILITIES.indexOf(a)] != null) scores[ABILITIES.indexOf(a)] += 1;
+  // A hunter's animal focus on her companion: it keeps the aspect until she changes it (two from 8th level).
+  const focusLv = kind === 'animal' ? focusLevel(master.classes) : 0;
+  const aspects = focusLv ? [...new Set(comp.focus || [])].filter((k) => ASPECT_NAMES[k]).slice(0, focusLv >= 8 ? 2 : 1).map((k) => aspect(k, focusLv)) : [];
+  for (const asp of aspects) {
+    for (const x of asp.bonuses) {
+      if (ABILITIES.includes(x.stat) && scores[ABILITIES.indexOf(x.stat)] != null) scores[ABILITIES.indexOf(x.stat)] += x.value;
+      else if (x.stat.startsWith('skill:')) extra.skills[x.stat.slice(6)] = (extra.skills[x.stat.slice(6)] || 0) + x.value;
+      else if (x.stat === 'speed') speed = String(speed).replace(/^(\d+)/, (n) => String(Number(n) + x.value));
+    }
+    senses.push(...asp.senses);
+    for (const [, text] of asp.situational) notes.push(text);
+  }
+  if (focusLv && !aspects.length) warnings.push('Pick its animal focus aspect.');
   if (increases.length < increasesAt.length) warnings.push(`Pick ${increasesAt.length - increases.length} more ability score increase${increasesAt.length - increases.length === 1 ? '' : 's'} (+1 each).`);
   // Conditions: fatigue and the like lower Strength and Dexterity; helpless drops Dex to 0.
   scores = scores.map((n, i) => (n == null ? null : cond.zeroScores.includes(ABILITIES[i]) ? 0 : Math.max(0, n + (cond[ABILITIES[i]] || 0))));
@@ -396,6 +410,8 @@ export function companionSheet(comp, master = {}) {
     conditions: comp.conditions || [], conditionNotes,
     increases: { at: increasesAt, picked: increases }, tricks, evolutions: kind === 'eidolon' ? (comp.evolutions || []) : null,
     pool: extra.pool, warnings,
+    // The hunter's animal focus on it: the aspects it has, and how many it can have (0 if its master has none).
+    focus: { picked: aspects.map((a) => a.value), most: focusLv ? (focusLv >= 8 ? 2 : 1) : 0 },
   };
 }
 
@@ -657,6 +673,7 @@ export function cleanCompanionBuild(raw = {}) {
       skills,
       evolutions,
       tricks: list(b.tricks, 20).filter((t) => TRICKS.includes(t)),
+      ...(list(b.focus, 2).some((k) => ASPECT_NAMES[k]) && { focus: [...new Set(list(b.focus, 2).filter((k) => ASPECT_NAMES[k]))] }),
       classSkills: list(b.classSkills, 4).filter((n) => SKILLS.includes(n)),
       subtype: EIDOLON_SUBTYPES[b.subtype] ? b.subtype : '',
       small: b.small === true,

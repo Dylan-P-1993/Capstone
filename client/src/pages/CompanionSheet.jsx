@@ -10,6 +10,7 @@ import { ruleProps } from '../rules/ruleRef.js';
 import { parseDice } from '../../../shared/pf1e/dice.js';
 import { companionBases, EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_SUBTYPES, ELEMENTS, TRICKS, evolutionRules } from '../../../shared/pf1e/companions.js';
 import { CONDITIONS, CONDITION_NAMES, addingCondition } from '../../../shared/pf1e/conditions.js';
+import { ASPECT_NAMES } from '../../../shared/pf1e/animalFocus.js';
 import { SKILLS } from '../../../shared/pf1e/skillNames.js';
 import DailyUses from '../sheet/DailyUses.jsx';
 
@@ -150,6 +151,7 @@ export default function CompanionSheet() {
         <Defenses d={c.defenses} />
         <CompanionConditions c={c} canEdit={canEdit} onSave={(conditions) => saveBuild({ conditions })} />
         <DailyUses list={c.daily} canEdit={canEdit} onUsed={(a, used) => save({ daily: { key: a.key, used } })} />
+        {c.focus?.most > 0 && <AnimalFocus c={c} canEdit={canEdit} onSave={(focus) => saveBuild({ focus })} />}
       </section>
       <CompanionSkills c={c} canEdit={canEdit} onSave={(skills) => saveBuild({ skills })} />
       <section>
@@ -555,5 +557,27 @@ function Setup({ c, onSave, onSaveBuild, onDelete }) {
       <ArmorForm c={c} onSaveBuild={onSaveBuild} />
       <button type="button" className="button ghost small" onClick={onDelete}>Delete {c.name}</button>
     </section>
+  );
+}
+
+/** The hunter's animal focus on her companion: one aspect (two from 8th level) that stays until she changes it. */
+function AnimalFocus({ c, canEdit, onSave }) {
+  const picked = c.focus.picked;
+  const set = (i, key) => {
+    const next = [...picked];
+    next[i] = key;
+    onSave(next.filter(Boolean));
+  };
+  return (
+    <div className="small companion-focus">
+      <strong>Animal focus</strong>{' '}
+      {Array.from({ length: c.focus.most }, (_, i) => (canEdit ? (
+        <select key={i} aria-label={`Aspect ${i + 1}`} value={picked[i] || ''} onChange={(e) => set(i, e.target.value)}>
+          <option value="">None</option>
+          {Object.entries(ASPECT_NAMES).filter(([k]) => k === picked[i] || !picked.includes(k)).map(([k, name]) => <option key={k} value={k}>{name}</option>)}
+        </select>
+      ) : <span key={i}>{ASPECT_NAMES[picked[i]] || '—'} </span>))}
+      <span className="muted"> stays on until the hunter changes it</span>
+    </div>
   );
 }
