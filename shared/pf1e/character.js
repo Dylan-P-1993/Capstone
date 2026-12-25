@@ -11,6 +11,7 @@ import { bodySize } from './forms.js';
 import { featInfo } from './feats.js';
 import { classFeatures, PIERCING } from './classFeatures.js';
 import { deedsOf } from './deeds.js';
+import { blastsOf, blastDamage, overflowOf, infusionOptions } from './kineticist.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
@@ -306,7 +307,13 @@ export function computeCharacter(c) {
   warnings.push(...mfx.repeats);
   for (const name of mfx.unpicked) warnings.push(`${name}: pick what it applies to in the Mythic step.`);
   for (const g of gifts) for (const n of g.notes || []) note('skills', n, g.name);
-  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects]);
+  // A kineticist's elemental overflow: with burn, size bonuses to her physical scores (see kineticist.js).
+  const kin = classes.find((k) => /classes\/kineticist$/.test(k.id) && k.levels > 0);
+  const kinBurn = kin ? Math.max(0, Number(c.dailyUsed?.[`${kin.id}:burn`]) || 0) : 0;
+  const overflowOrder = [...new Set([...(Array.isArray(choices.overflow) ? choices.overflow : []).filter((a) => ['str', 'dex', 'con'].includes(a)), 'dex', 'con', 'str'])];
+  const overflow = kin && !replacedBy(pickedArchetypes(kin, choices)).some((r) => r.base === 'elemental overflow') ? overflowOf(kin.levels, kinBurn, overflowOrder) : null;
+  const overflowFx = overflow?.bonuses.length ? [{ name: 'Elemental overflow', bonuses: overflow.bonuses }] : [];
+  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx]);
   // Armor and shield worn, with any special material (see materials.js).
   const worn = (c.items || []).filter((i) => i.equipped !== false && !(meld && ['armor', 'shield', 'weapon'].includes(i.category)));
   const wornArmor = worn.find((i) => i.category === 'armor');
@@ -364,7 +371,7 @@ export function computeCharacter(c) {
       const v = b.value + (b.ab ? (b.positive ? Math.max(0, m[b.ab]) : m[b.ab]) : 0);
       return { name: b.source, bonuses: [{ stat: b.stat, type: b.type, value: b.most != null ? Math.min(b.most, v) : v }] };
     });
-  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...archBonuses, ...classBonuses]);
+  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx, ...archBonuses, ...classBonuses]);
 
   // Feats, with what each one does.
   const chosenFeats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
@@ -643,6 +650,20 @@ export function computeCharacter(c) {
     });
   }
 
+  // Kinetic blasts: ranged attacks (energy ones against touch AC), with elemental overflow's bonuses from the burn she has.
+  if (kin) {
+    const element = pickedOptions(kin, choices).find((o) => o.group.key === 'element')?.option.name;
+    for (const [name, kind, type] of blastsOf(element)) {
+      const bonus = bab + m.dex + size.acAttack + cond.attack + fxAttack + rangedAttack + (overflow?.attack || 0);
+      attacks.push({
+        name, bonus, attacks: signed(bonus), damage: blastDamage(kind, kin.levels, m.con, overflow?.damage || 0), crit: '×2',
+        note: [kind === 'physical' ? `${type}; range 30 ft.; counts as magic` : `${type}; ranged touch, range 30 ft.; spell resistance applies`,
+          overflow?.attack && `includes elemental overflow +${overflow.attack}/+${overflow.damage}`].filter(Boolean).join('; '),
+      });
+    }
+    if (overflow?.ignore) note('ac', `Elemental overflow: ${overflow.ignore}% chance to ignore a critical hit or sneak attack`, kin.name);
+  }
+
   // Skills.
   const raceSkillChoices = (choices.raceSkills || []).slice(0, race.skillChoices?.count || 0);
   const classSkills = [
@@ -789,6 +810,13 @@ export function computeCharacter(c) {
       land: raceSpeed + (features.fastMovement || 0),
     }),
     ...deeds.flatMap((d) => d.actions),
+    // A kinetic blast with an infusion picked: it adds the infusion's burn (less infusion specialization).
+    ...(kin ? [{
+      key: 'kinetic-blast', name: 'Kinetic blast', from: kin.name, classId: kin.id, daily: 'Burn', instant: true, burnCost: true,
+      options: infusionOptions(pickedOptions(kin, choices).filter((o) => o.group.key === 'infusion')
+        .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, kin.levels, m)?.text || '').join(' ') })), kin.levels),
+      note: 'pick an infusion and its burn is added for you; if you gathered power first, untick that much burn afterward',
+    }] : []),
     ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
   ].map((a) => {
     const use = a.daily && daily.find((d) => d.name.toLowerCase() === a.daily.toLowerCase() && (!a.classId || d.key.startsWith(a.classId)));
