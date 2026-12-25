@@ -58,7 +58,7 @@ export function addActionRoutes(router, loadForUser) {
     const undo = a.undoRage && parent ? (parent.bonuses || []).filter((x) => !/^(dr|resist:)/.test(x.stat)).map((x) => ({ stat: x.stat, type: 'untyped', value: -x.value })) : [];
     const bonuses = [...(a.bonuses || []), ...(option?.bonuses || []), ...(grants?.bonuses || []), ...undo];
     // What it brings besides bonuses: a form's attacks and senses, a rage's rage powers, a rolling dodge's note.
-    const given = grants || a.grants || (a.situational ? { situational: a.situational } : null);
+    const given = grants || option?.grants || a.grants || (a.situational ? { situational: a.situational } : null);
     const note = [option?.note, a.note].filter(Boolean).join('; ').slice(0, 300) || null;
 
     // Who shares it: party members in the same campaign.
@@ -112,7 +112,8 @@ export function addActionRoutes(router, loadForUser) {
         healed = roll(dice).total;
         await client.query('UPDATE characters SET hp_current = least($1, COALESCE(hp_current, $1) + $2) WHERE id = $3', [c.sheet.hp.max, healed, c.id]);
       }
-      if (a.daily) {
+      // A hunter's second aspect at the same time is paid for by the first.
+      if (a.daily && !(a.sharedUse && on.length)) {
         await client.query(
           "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + 1)) WHERE id = $2",
           [a.daily.key, c.id]);

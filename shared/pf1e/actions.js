@@ -7,6 +7,7 @@
 
 import { wildShapeForms, shifterForms } from './forms.js';
 import { ragePowerEffects } from './ragePowers.js';
+import { aspectOptions } from './animalFocus.js';
 
 const b = (stat, type, value) => ({ stat, type, value });
 const SKILL_NAMES = ['Bluff', 'Knowledge', 'Perception', 'Sense Motive', 'Survival'];
@@ -194,6 +195,14 @@ const CLASS_ACTIONS = {
     'wild shape': [4, () => ({
       key: 'wild-shape', name: 'Wild shape', daily: 'Wild Shape', rounds: 600, options: shifterForms(),
       note: 'each hour spends one; the aspect’s major form abilities apply',
+    })],
+  },
+  // Animal focus: an aspect for a minute at a time out of the hunter's minutes a day; two at once from 8th level.
+  hunter: {
+    'animal focus': [1, (lv) => ({
+      key: 'animal-focus', name: 'Animal focus', daily: 'Animal Focus', rounds: 10, options: aspectOptions(lv),
+      ...(lv >= 8 && { most: 2, sharedUse: true }),
+      note: `each start is 1 minute (10 rounds)${lv >= 8 ? '; a second aspect at the same time costs nothing more' : ''}; the companion’s aspect is set on its page`,
     })],
   },
   rogue: { 'sneak attack': [1, (lv) => sneak(Math.ceil(lv / 2))] },
