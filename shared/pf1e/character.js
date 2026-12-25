@@ -756,7 +756,8 @@ export function computeCharacter(c) {
     abilityCheck: cond.abilityChecks,
     level,
     abilities,
-    hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0, nonlethal: Math.max(0, Number(c.nonlethal) || 0) },
+    // A kineticist's burn is nonlethal damage too, until a night's rest.
+    hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0, nonlethal: Math.max(0, Number(c.nonlethal) || 0) + daily.filter((d) => d.nonlethalEach).reduce((n, d) => n + d.used * d.nonlethalEach, 0) },
     // Ability damage and drain, negative levels: what's worn the character down until it heals or is restored
     wear: { negativeLevels, damage: Object.fromEntries(ABILITIES.filter((ab) => abilities[ab].damage).map((ab) => [ab, abilities[ab].damage])), drain: Object.fromEntries(ABILITIES.filter((ab) => abilities[ab].drain).map((ab) => [ab, abilities[ab].drain])) },
     ac,

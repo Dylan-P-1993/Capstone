@@ -93,3 +93,29 @@ test('a hex that lasts longer at 8th and 16th level', () => {
   const t = 'The shaman grants a creature within 30 feet a bit of good luck for 1 round. At 8th and 16th levels, the duration of this hex is extended by 1 round.';
   assert.deepEqual([2, 8, 16].map((lv) => /for (\d+) rounds?/.exec(featureAt(readFeature(t, 'Fortune'), lv, {}).text)[1]), ['1', '2', '3']);
 });
+
+test('pools and uses the reader missed before: bombs, pools, tricks, a modifier after the number, and uses each level', () => {
+  const m = { str: 0, dex: 0, con: 2, int: 2, wis: 3, cha: 2 };
+  assert.deepEqual(usesInText('An alchemist can use a number of bombs each day equal to 14. Bombs are', { m }), { max: 14, unit: 'uses' });
+  assert.deepEqual(usesInText('The investigator has an inspiration pool equal to 8. An', { m }), { max: 8, unit: 'points' });
+  assert.deepEqual(usesInText("The number of points in the ninja's ki pool is equal to 8. As", { m }), { max: 8, unit: 'points' });
+  assert.deepEqual(usesInText('An occultist has a number of points of mental focus equal to 14; these', { m }), { max: 14, unit: 'points' });
+  assert.deepEqual(usesInText('This arcane pool has a number of points equal to 6 (minimum 1) + his Intelligence modifier.', { m }), { max: 8, unit: 'points' });
+  assert.deepEqual(usesInText('for a number of rounds per day equal to 5. For each level thereafter, he can use raging song for 2 additional rounds per day.', { m, level: 12 }), { max: 27, unit: 'rounds' });
+  // The first number, not the cap; and a fraction isn't a count.
+  assert.deepEqual(usesInText('a number of times per day (in any combination) equal to 9 (to a maximum of 13 times per day at 20th level)'), { max: 9, unit: 'uses' });
+  assert.equal(usesInText('he expends a number of points from his arcane pool equal to 1/2 the spell’s level'), null);
+  assert.deepEqual(usesInText('A shifter can use wild shape for a number of hours each day equal to 15.'), { max: 15, unit: 'hours' });
+});
+
+test('an antipaladin smites good and touches with corruption; a kineticist’s burn is nonlethal damage', () => {
+  const anti = { id: 'pf1e:apg:rules/core-classes/paladin/antipaladin', name: 'Antipaladin', levels: 7, hitDie: 10 };
+  const d = sheet({ classes: [anti] }).daily;
+  assert.equal(d.find((a) => a.name === 'Smite Good').max, 3);
+  assert.equal(d.find((a) => a.name === 'Touch of Corruption').max, 3 + 2);
+  const kin = { id: 'pf1e:oa:classes/kineticist', name: 'Kineticist', levels: 6, hitDie: 8 };
+  const burn = sheet({ classes: [kin] }).daily.find((a) => a.name === 'Burn');
+  assert.deepEqual([burn.max, burn.nonlethalEach], [3 + 2, 6]);
+  const burnt = sheet({ classes: [kin], dailyUsed: { [burn.key]: 2 } });
+  assert.equal(burnt.hp.nonlethal, 12);
+});

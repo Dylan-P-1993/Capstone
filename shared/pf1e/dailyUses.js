@@ -40,8 +40,16 @@ const RACE = {
 const EXTRA = [
   ['extra-rage', /\brage\b/i, 6], ['extra-performance', /performance/i, 6], ['extra-channel', /channel/i, 2],
   ['extra-lay-on-hands', /lay on hands/i, 2], ['extra-ki', /\bki\b/i, 2], ['extra-grit', /\bgrit\b/i, 2],
-  ['extra-arcane-pool', /arcane pool/i, 1], ['extra-panache', /panache/i, 2],
+  ['extra-arcane-pool', /arcane pool/i, 1], ['extra-panache', /panache/i, 2], ['extra-bombs', /^bomb/i, 2], ['extra-inspiration', /^inspiration/i, 3],
 ];
+
+// Classes whose daily uses aren't written in a way the text reader can count: [name, unit, first level, uses].
+const MORE = {
+  antipaladin: [['Smite Good', 'uses', 1, (lv) => 1 + Math.floor((lv - 1) / 3)], ['Touch of Corruption', 'uses', 2, (lv, m) => Math.floor(lv / 2) + m.cha]],
+};
+// Features that list talents or options to pick from: a "once per day" in them belongs to an option, not the feature.
+const MENU = /^(social|vigilante|rogue|slayer|investigator|ninja) talents?$|^(discovery|discoveries|magus arcana|rage powers?|ninja tricks?|arcanist exploits?|exploits?)$/i;
+const ABILITY_WORDS = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
 
 const ORDINAL = ['0th', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
 const WORD = { once: 1, twice: 2, thrice: 3, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -51,13 +59,29 @@ const COUNT = '\\d+|one|two|three|four|five|six|seven|eight|nine|ten';
  * How often a worked-out ability can be used, from its text: { max, unit } or null.
  * "5 times per day", "once a day", "a number of rounds per day equal to 9", "a pool of ki points equal to 4".
  */
-export function usesInText(text) {
+export function usesInText(text, x = {}) {
   const t = String(text || '');
+  // "6 (minimum 1) + his Intelligence modifier": the modifier the worked text left as words; and "for each level
+  // thereafter, 2 additional rounds per day" when the worked text didn't fold it in.
+  const plus = (after) => {
+    const ab = /^(?: \(minimum 1\))? (?:\+|plus) (?:his|her|its|their) (strength|dexterity|constitution|intelligence|wisdom|charisma) (modifier|bonus)/i.exec(after);
+    const mod = ab && x.m ? x.m[ABILITY_WORDS[ab[1].toLowerCase()]] || 0 : 0;
+    const perLevel = /for each (?:level thereafter|(?:additional )?level (?:after|beyond) 1st)[^.]*?(\d+) additional (?:rounds|times|uses)/i.exec(after);
+    return (ab && ab[2].toLowerCase() === 'bonus' ? Math.max(0, mod) : mod) + (perLevel && x.level ? Number(perLevel[1]) * (x.level - 1) : 0);
+  };
+  const at = (match, n) => Math.max(1, Number(n) + plus(t.slice(match.index + match[0].length)));
   let m;
-  if ((m = /\ba (?:total )?number(?: of)? (times|rounds|minutes) (?:per|each) day equal to (\d+)/i.exec(t))) return { max: Number(m[2]), unit: m[1] === 'times' ? 'uses' : m[1] };
+  if ((m = /\ba (?:total )?number(?: of)? (times|rounds|minutes) (?:per|each) day(?: \([^)]*\))? equal to (\d+)/i.exec(t))) return { max: at(m, m[2]), unit: m[1] === 'times' ? 'uses' : m[1] };
+  // "Each day he can use this ability a number of times equal to 8", "implant a number of these tricks equal to 6".
+  if ((m = /\beach day,? [^.]{0,40}?a number of (times|rounds|minutes|hours|[a-z ]{1,25}?) equal to (\d+)(?![/\d])/i.exec(t))) return { max: at(m, m[2]), unit: /^(rounds|minutes|hours)$/.test(m[1]) ? m[1] : 'uses' };
+  // "use a number of bombs each day equal to 14".
+  if ((m = /\bnumber of ([a-z]+) each day equal to (\d+)(?![/\d])/i.exec(t))) return { max: at(m, m[2]), unit: /^(rounds|minutes|hours)$/.test(m[1]) ? m[1] : 'uses' };
+  // "an inspiration pool equal to 8", "points in the ninja's ki pool is equal to 8", "points of mental focus equal to 14".
+  if ((m = /\b(?:an? )?[a-z]+ pool (?:is )?equal to (\d+)(?![/\d])/i.exec(t)) || (m = /\bpoints in (?:the |a )?[\w’' -]{0,30}?pool (?:is )?equal to (\d+)(?![/\d])/i.exec(t))
+    || (m = /\bnumber of points of [a-z ]{1,20}? equal to (\d+)(?![/\d])/i.exec(t))) return { max: at(m, m[1]), unit: 'points' };
   if ((m = /\b(\d+) (rounds|minutes) (?:per|each|a) day\b/i.exec(t))) return { max: Number(m[1]), unit: m[2] };
   if ((m = /\b(?:pool|reservoir) of (?:[\w-]+ ){0,2}points?[^.]{0,80}?equal to (\d+)/i.exec(t))
-    || (m = /\bnumber of (?:[\w-]+ ){0,2}points (?:in (?:his|her|its|their) pool )?equal to (\d+)/i.exec(t))) return { max: Number(m[1]), unit: 'points' };
+    || (m = /\bnumber of (?:[\w-]+ ){0,2}points (?:in (?:his|her|its|their) pool )?equal to (\d+)/i.exec(t))) return { max: at(m, m[1]), unit: 'points' };
   if ((m = new RegExp(`\\b(once|twice|thrice|(${COUNT}) times)(?: each)? (?:per|each|a) day\\b`, 'i').exec(t))) {
     return { max: m[2] ? WORD[m[2].toLowerCase()] ?? Number(m[2]) : WORD[m[1].toLowerCase()], unit: 'uses' };
   }
@@ -71,7 +95,7 @@ const POWER = /\b([A-Z][\w’'-]*(?: (?:of|the|and|to|in|a|[A-Z][\w’'-]*)){0,5
  * Each power in a feature's text that has daily uses: [{ name, max, unit }]. A bloodline or domain has several
  * powers, each named; a feature with one power keeps the feature's name.
  */
-export function usesByPower(name, text) {
+export function usesByPower(name, text, x = {}) {
   const t = String(text || '');
   // "cast dancing lights, darkness, and faerie fire, once each per day": a row for each spell.
   const list = /\bcast ((?:[a-z][\w' /-]*?,\s*)+(?:and|or) [a-z][\w' /-]*?),?\s+(once|twice|three times) each (?:per|a) day/i.exec(t);
@@ -82,14 +106,14 @@ export function usesByPower(name, text) {
   }
   const heads = [...t.matchAll(POWER)];
   if (heads.length < 2) {
-    const u = usesInText(t);
+    const u = usesInText(t, x);
     return u ? [{ name, ...u }] : [];
   }
   const out = [];
-  const before = usesInText(t.slice(0, heads[0].index));
+  const before = usesInText(t.slice(0, heads[0].index), x);
   if (before) out.push({ name, ...before });
   heads.forEach((h, i) => {
-    const u = usesInText(t.slice(h.index, heads[i + 1]?.index ?? t.length));
+    const u = usesInText(t.slice(h.index, heads[i + 1]?.index ?? t.length), x);
     if (u) out.push({ name: `${name}: ${h[1]}`, ...u });
   });
   return out;
@@ -120,8 +144,24 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
   }
 
   // Other classes, archetypes and picked options, from their worked-out text.
+  const levelsOf = Object.fromEntries(classes.map((k) => [k.id, k.levels]));
   for (const f of worked) {
-    for (const u of usesByPower(f.name, f.text)) push(`${f.classId}:${slug(f.from)}:${slug(u.name)}`, u.name, f.from, u.max, u.unit);
+    if (MENU.test(f.name)) continue;
+    for (const u of usesByPower(f.name, f.text, { m, level: levelsOf[f.classId] })) push(`${f.classId}:${slug(f.from)}:${slug(u.name)}`, u.name, f.from, u.max, u.unit);
+  }
+  for (const cls of classes) {
+    const key = String(cls.id).split('/').pop();
+    const replaced = replacedFor(cls);
+    for (const [name, unit, at, uses] of MORE[key] || []) {
+      if (cls.levels < at || replaced.some((r) => covers(r, name)) || out.some((a) => a.name === name && a.from === cls.name)) continue;
+      push(`${cls.id}:${slug(name)}`, name, cls.name, uses(cls.levels, m), unit);
+    }
+    // A kineticist's burn: up to 3 + Con points, each 1 nonlethal damage per character level until a night's rest.
+    if (key === 'kineticist' && !out.some((a) => a.name === 'Burn')) {
+      push(`${cls.id}:burn`, 'Burn', cls.name, 3 + m.con, 'points of burn');
+      const burn = out.find((a) => a.name === 'Burn');
+      if (burn) burn.nonlethalEach = level;
+    }
   }
 
   // A shaman's spirit magic: one spell a day of each level she can cast, from 1st on up, from her spirits' lists.
@@ -138,6 +178,8 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
   for (const [feat, target, by] of EXTRA) {
     const times = featIds.filter((id) => id.endsWith(`feats/${feat}`)).length;
     const a = times && out.find((x) => target.test(x.name));
+    // Extra Lay On Hands works on an antipaladin's touch of corruption too.
+    if (!a && feat === 'extra-lay-on-hands') { const t = out.find((x) => /touch of corruption/i.test(x.name)); if (t) t.max += by * times; }
     if (a) a.max += by * times;
   }
 
