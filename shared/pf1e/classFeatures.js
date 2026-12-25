@@ -139,8 +139,8 @@ const skills = (names, type, value) => names.map((n) => bonus(`skill:${n}`, type
 const sneak = (dice) => ({ notes: [['attack', `Sneak attack: +${dice}d6 damage against flat-footed or flanked foes`]] });
 const uncanny = () => ({ uncannyDodge: true });
 const atLevel = (lv, fn) => [lv, fn];
-// Light and one-handed melee weapons that deal piercing damage, for the swashbuckler's weapon training.
-const PIERCING = ['Dagger', 'Punching dagger', 'Spiked gauntlet', 'Wooden stake', 'Shortspear', 'Gladius', 'Light pick', 'Short sword',
+// Light and one-handed melee weapons that deal piercing damage, for the swashbuckler's weapon training and precise strike.
+export const PIERCING = ['Dagger', 'Punching dagger', 'Spiked gauntlet', 'Wooden stake', 'Shortspear', 'Gladius', 'Light pick', 'Short sword',
   'Spiked armor', 'Spiked light shield', 'Starknife', 'Heavy pick', 'Rapier', 'Scizore', 'Sibat', 'Spiked heavy shield', 'Sword cane',
   'Trident', 'Emei piercer', 'Quadrens', 'Siangham', 'Wakizashi', 'Morningstar', 'Shotel'];
 

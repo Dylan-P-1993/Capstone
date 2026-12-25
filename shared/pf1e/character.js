@@ -9,7 +9,8 @@ import { sumConditions } from './conditions.js';
 import { WEAPONS, armorWeight, slowedSpeed, damageForSize, weaponGroups } from './equipment.js';
 import { bodySize } from './forms.js';
 import { featInfo } from './feats.js';
-import { classFeatures } from './classFeatures.js';
+import { classFeatures, PIERCING } from './classFeatures.js';
+import { deedsOf } from './deeds.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
@@ -445,7 +446,7 @@ export function computeCharacter(c) {
     will: best('will') + m.wis + featSave('will') + (raceSaves.will || 0) + grace + cond.saves + fxSave('will'),
   };
   // Initiative is a Dexterity check, so fear and sickness lower it like any ability check.
-  const initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + cond.abilityChecks
+  let initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + cond.abilityChecks
     + (mythic?.initiativeBonus || 0) + (race.initiative || 0) + fx('initiative');
 
   // Combat maneuvers. Monks use their monk level for CMB, and Agile Maneuvers uses Dex if it's better.
@@ -755,6 +756,29 @@ export function computeCharacter(c) {
     featIds: feats.map((f) => f.id), spells,
     worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
   });
+  // Panache and grit deeds: the ones that work with a point left go into the numbers; the rest spend points (see deeds.js).
+  const deeds = deedsOf(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), m);
+  for (const d of deeds) {
+    const pool = daily.find((x) => x.name === d.pool && x.key.startsWith(d.classId));
+    if (!pool || pool.max - pool.used < 1) {
+      if (d.keep.length) note('other', `${d.keep.map((k) => k.name).join(', ')}: need at least 1 ${d.pool.toLowerCase()} point`, d.className);
+      continue;
+    }
+    for (const k of d.keep) {
+      initiative += k.initiative || 0;
+      if (k.saves) note('saves', k.saves, k.name);
+      else if (!k.precise && !k.initiative) note('other', `${k.name}: ${k.note}`, d.className);
+      // Precise strike: the swashbuckler level as precision damage with light or one-handed piercing melee weapons.
+      if (k.precise) {
+        for (const at of attacks) {
+          const w = worn.find((i) => i.category === 'weapon' && i.name === at.name);
+          if (!w || !PIERCING.includes(w.name) || !at.damage) continue;
+          at.damage = at.damage.replace(/^(\d+d\d+)([+−-]\d+)?/, (all, dice, mod) => `${dice}${signed(Number((mod || '0').replace('−', '-')) + k.precise)}`);
+          at.note = [at.note, `includes precise strike +${k.precise}`].filter(Boolean).join('; ');
+        }
+      }
+    }
+  }
   const actions = [
     ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), {
       m, hd: level, alignment: c.alignment,
@@ -764,12 +788,13 @@ export function computeCharacter(c) {
         .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, cls.levels, m)?.text || '').join(' ') })),
       land: raceSpeed + (features.fastMovement || 0),
     }),
+    ...deeds.flatMap((d) => d.actions),
     ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
   ].map((a) => {
     const use = a.daily && daily.find((d) => d.name.toLowerCase() === a.daily.toLowerCase() && (!a.classId || d.key.startsWith(a.classId)));
     // A rage power only starts while raging, and one used once per rage waits for the next rage.
     const parent = a.needs && (c.effects || []).find((e) => a.needs.includes(e.ability?.key));
-    return { ...a, daily: use ? { key: use.key, left: use.max - use.used, unit: use.unit } : null,
+    return { ...a, daily: use ? { key: use.key, left: use.max - use.used, max: use.max, unit: use.unit } : null,
       ...(a.needs && { waiting: !parent, spent: Boolean(a.oncePer && parent?.ability?.spent?.includes(a.key)) }),
       active: (c.effects || []).filter((e) => e.ability?.key === a.key).map((e) => e.id) };
   });
