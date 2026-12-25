@@ -6,6 +6,7 @@
 // target (needs a target named), options (a pick, each with its own bonuses and note), party (allies can share it) }.
 
 import { wildShapeForms, shifterForms } from './forms.js';
+import { ragePowerEffects } from './ragePowers.js';
 
 const b = (stat, type, value) => ({ stat, type, value });
 const SKILL_NAMES = ['Bluff', 'Knowledge', 'Perception', 'Sense Motive', 'Survival'];
@@ -206,7 +207,10 @@ const CLASS_ACTIONS = {
 /**
  * The actions a character's classes give, keyed so they don't repeat (two classes' sneak attack add up their dice).
  * classes: [{ id, name, levels }]; replacedFor(cls) gives what its archetypes replace ([{ base }]).
- * x: { m (ability modifiers), hd, alignment, archText (cls, feature) -> the text of an archetype's feature by that name }
+ * x: { m (ability modifiers), hd, alignment, land (base land speed), archText (cls, feature) -> the text of an archetype's
+ * feature by that name, ragePowers (cls) -> [{ name, text }] the class's rage powers picked }
+ * A rage (or a skald's inspired rage) carries its rage powers: their bonuses, attacks and senses, and their own actions
+ * (once per rage, stances), which only start while it's on.
  */
 export function classActions(classes, replacedFor, x) {
   const out = [];
@@ -220,6 +224,16 @@ export function classActions(classes, replacedFor, x) {
       const lv = change ? cls.levels - change.minus : cls.levels;
       if (cls.levels < (change ? change.at : at) || lv < 1 || (replaced.some((r) => r.base === feature) && !change)) continue;
       const a = { ...fn(lv, x), from: cls.name, classId: cls.id };
+      const powers = ['rage', 'inspired-rage'].includes(a.key) ? x.ragePowers?.(cls) || [] : [];
+      const after = [];
+      if (powers.length) {
+        const rp = ragePowerEffects(powers, { lv, m: x.m, land: x.land || 30, needs: a.key });
+        a.bonuses = [...(a.bonuses || []), ...rp.bonuses];
+        if (rp.dice.length) a.dice = [a.dice, ...rp.dice].filter(Boolean).join(' + ');
+        a.grants = rp.grants;
+        a.powers = powers.map((p) => p.name);
+        after.push(...rp.actions.map((more) => ({ ...more, classId: cls.id })).filter((more) => !out.some((o) => o.key === more.key)));
+      }
       const had = out.find((o) => o.key === a.key);
       // Sneak attack from two classes adds up.
       if (had && a.key === 'sneak-attack') {
@@ -227,7 +241,7 @@ export function classActions(classes, replacedFor, x) {
         continue;
       }
       if (had) continue;
-      out.push(a);
+      out.push(a, ...after);
     }
   }
   return out;

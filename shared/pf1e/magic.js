@@ -228,6 +228,7 @@ export function describeBonuses(bonuses = []) {
   // Power Attack and Deadly Aim say what they do in their own note.
   return bonuses.filter((b) => !['power-attack', 'deadly-aim'].includes(b.stat)).map((b) => {
     if (b.stat === 'dr') return `DR ${b.value}/${b.type}`;
+    if (b.stat === 'dr+') return `+${b.value} DR/—`;
     if (b.stat.startsWith('resist:')) return `${b.stat.slice(7)} resistance ${b.value}`;
     const sign = b.value >= 0 ? '+' : '−';
     const what = names[b.stat] || (b.stat.startsWith('skill:') ? b.stat.slice(6) : b.stat.toUpperCase());

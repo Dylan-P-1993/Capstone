@@ -3,7 +3,7 @@
 import { RACES, SIZE, applyRace } from './races.js';
 import { picksWanted, raceWithOptions } from './racialTraits.js';
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
-import { missingChoices, optionFeatures } from './classOptions.js';
+import { missingChoices, optionFeatures, pickedOptions } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
 import { WEAPONS, armorWeight, slowedSpeed, damageForSize, weaponGroups } from './equipment.js';
@@ -618,6 +618,12 @@ export function computeCharacter(c) {
   const lone = !withWeapons && naturals.length === 1 && (naturals[0].count || 1) === 1;
   const natHit = hasFeat('weapon-finesse') ? Math.max(m.str, m.dex) : m.str;
   for (const nat of naturals) {
+    // Spirit wisps (a rage power) hit with base attack and Charisma, on their own.
+    if (nat.hitWith) {
+      const hit = bab + m[nat.hitWith];
+      attacks.push({ name: nat.name, bonus: hit, attacks: signed(hit), damage: `${nat.damage}${m[nat.hitWith] ? signed(m[nat.hitWith]) : ''}`, crit: '×2', note: [nat.note, nat.from].filter(Boolean).join('; ') });
+      continue;
+    }
     const secondary = withWeapons || nat.secondary;
     // Dice the form lists are for its own size; the rest are a Medium creature's.
     const dice = nat.atSize ? damageForSize(nat.damage, sizeName, nat.atSize) : damageForSize(nat.damage, sizeName);
@@ -631,7 +637,7 @@ export function computeCharacter(c) {
       bonus,
       attacks: signed(bonus),
       damage: `${dice}${dmg ? signed(dmg) : ''}${extraDice}`,
-      crit: '×2',
+      crit: nat.crit || '×2',
       ...(said && { note: said }),
     });
   }
@@ -707,6 +713,9 @@ export function computeCharacter(c) {
     ...[...wornGear, ...(c.effects || [])].flatMap((g) => (g.bonuses || []).filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...mfx.dr];
   const drBest = {};
   for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
+  // Increased Damage Reduction (a rage power) adds to the DR/— the character has.
+  const drMore = (c.effects || []).flatMap((e) => e.bonuses || []).filter((x) => x.stat === 'dr+').reduce((n, x) => n + x.value, 0);
+  if (drMore) drBest['—'] = (drBest['—'] || 0) + drMore;
   const resistBest = {};
   // A race's "cold, electricity or fire 5" (pick one) stays as written.
   const plainResist = /^\w+ \d+(, \w+ \d+)*$/.test(race.resist || '');
@@ -750,11 +759,18 @@ export function computeCharacter(c) {
     ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), {
       m, hd: level, alignment: c.alignment,
       archText: (cls, feature) => archDone.find((p) => p.cls.id === cls.id && p.feature.name.toLowerCase().replace(/\s*\(.*\)$/, '') === feature)?.r.text ?? null,
+      // The rage powers picked, with their numbers worked out for the class level.
+      ragePowers: (cls) => pickedOptions(cls, choices).filter((o) => o.group.key === 'ragePower')
+        .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, cls.levels, m)?.text || '').join(' ') })),
+      land: raceSpeed + (features.fastMovement || 0),
     }),
     ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
   ].map((a) => {
     const use = a.daily && daily.find((d) => d.name.toLowerCase() === a.daily.toLowerCase() && (!a.classId || d.key.startsWith(a.classId)));
+    // A rage power only starts while raging, and one used once per rage waits for the next rage.
+    const parent = a.needs && (c.effects || []).find((e) => a.needs.includes(e.ability?.key));
     return { ...a, daily: use ? { key: use.key, left: use.max - use.used, unit: use.unit } : null,
+      ...(a.needs && { waiting: !parent, spent: Boolean(a.oncePer && parent?.ability?.spent?.includes(a.key)) }),
       active: (c.effects || []).filter((e) => e.ability?.key === a.key).map((e) => e.id) };
   });
 
