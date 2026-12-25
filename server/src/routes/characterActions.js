@@ -21,7 +21,12 @@ export function addActionRoutes(router, loadForUser) {
     if (!a) throw new HttpError(400, `${c.name} has no ability like that`);
     const blocked = (a.blockedBy || []).find((n) => c.sheet.conditions.includes(n));
     if (blocked) throw new HttpError(400, `${c.name} can’t start ${a.name.toLowerCase()} while ${blocked}`);
-    if (a.daily && a.daily.left < 1) throw new HttpError(400, `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
+    // Deeds can cost more than one point, or all of them; regaining one needs a point spent.
+    const cost = a.regain ? -1 : a.cost === 'all' ? Math.max(1, a.daily?.left || 0) : Number(a.cost) || 1;
+    if (a.regain && a.daily && a.daily.left >= a.daily.max) throw new HttpError(400, `${c.name}’s ${a.daily.unit === 'points' ? 'points are' : 'uses are'} already full`);
+    if (a.daily && !a.regain && a.daily.left < cost) {
+      throw new HttpError(400, cost > 1 ? `${a.name} takes ${cost} ${a.daily.unit}; ${c.name} has ${a.daily.left}` : `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
+    }
     // A rage power works only while raging, and one used once per rage waits for the next rage.
     let parent = null;
     if (a.needs) {
@@ -85,6 +90,7 @@ export function addActionRoutes(router, loadForUser) {
     const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} rounds` : a.perRound ? 'while you keep it up' : 'until ended';
 
     let healed = null;
+    let rolled = null;
     await transaction(async (client) => {
       const { rows: on } = await client.query(
         "SELECT id, name FROM character_effects WHERE character_id = $1 AND ability->>'key' = $2", [c.id, a.key]);
@@ -107,6 +113,12 @@ export function addActionRoutes(router, loadForUser) {
       if (a.oncePer && parent) {
         await client.query("UPDATE character_effects SET ability = jsonb_set(ability, '{spent}', COALESCE(ability->'spent', '[]'::jsonb) || to_jsonb($1::text)) WHERE id = $2", [a.key, parent.id]);
       }
+      // Derring-do: 1d6, and another each time it comes up 6, up to the Dex modifier.
+      if (a.roll) {
+        const rolls = [roll(parseDice(a.roll)).total];
+        while (rolls.at(-1) === 6 && rolls.length <= (a.explode || 0)) rolls.push(roll(parseDice(a.roll)).total);
+        rolled = rolls;
+      }
       const dice = a.heal && parseDice(a.heal);
       if (dice) {
         healed = roll(dice).total;
@@ -115,8 +127,8 @@ export function addActionRoutes(router, loadForUser) {
       // A hunter's second aspect at the same time is paid for by the first.
       if (a.daily && !(a.sharedUse && on.length)) {
         await client.query(
-          "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + 1)) WHERE id = $2",
-          [a.daily.key, c.id]);
+          "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(greatest(0, COALESCE((daily_used->>$1)::int, 0) + $3))) WHERE id = $2",
+          [a.daily.key, c.id, cost]);
       }
       // Temporary hit points from different sources don't add up: the bigger amount counts.
       if (a.tempHp) await client.query('UPDATE characters SET hp_temp = greatest(hp_temp, $1) WHERE id = $2', [a.tempHp, c.id]);
@@ -133,9 +145,11 @@ export function addActionRoutes(router, loadForUser) {
       await syncCombat(client, c.id);
     });
     const what = [option?.size && `${option.size}`, describeBonuses(bonuses), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
-    const spent = a.daily ? ` (${a.daily.left - 1} ${a.daily.unit} left today)` : '';
+    const spent = a.daily ? ` (${Math.min(a.daily.max ?? Infinity, a.daily.left - cost)} ${a.daily.unit} left${a.regain ? '' : ' today'})` : '';
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
-    const result = healed != null ? ` Heals ${healed} hit points.` : a.instant && a.note ? ` ${a.note}` : '';
+    const result = healed != null ? ` Heals ${healed} hit points.`
+      : rolled ? ` Add ${rolled.reduce((n, x) => n + x, 0)} to the check${rolled.length > 1 ? ` (${rolled.join(' + ')})` : ''}.`
+        : a.instant && a.note ? ` ${a.note.charAt(0).toUpperCase()}${a.note.slice(1).replace(/\.$/, '')}.` : '';
     res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${result}${shared}`, character: await loadForUser(req) });
   }));
 }

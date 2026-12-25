@@ -38,7 +38,6 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const [creature, setCreature] = useState('');
   const on = a.active.length > 0;
   const full = on && !(a.most && a.active.length < a.most);
-  const empty = a.daily && a.daily.left < 1;
   const blocked = (a.blockedBy || []).find((n) => ch.sheet.conditions.includes(n));
   const needsForm = a.options || a.target || (a.party && party.some((p) => p.id !== ch.id));
   const what = [describeBonuses(a.bonuses || []), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
@@ -47,8 +46,10 @@ function ActionLine({ a, ch, party, busy, onStart }) {
     setOpen(false);
     setTarget('');
   };
+  const short = a.daily && !a.regain && a.daily.left < (a.cost === 'all' ? 1 : Number(a.cost) || 1);
   const why = a.waiting ? 'Only while raging' : a.spent ? 'Already used this rage' : full ? 'Already on'
-    : empty ? `No ${a.daily.unit} left today` : blocked ? `Not while ${blocked}` : null;
+    : a.regain ? (a.daily && a.daily.left >= a.daily.max ? 'Already full' : null)
+      : short ? (a.cost > 1 ? `Takes ${a.cost} ${a.daily.unit}` : `No ${a.daily.unit} left today`) : blocked ? `Not while ${blocked}` : null;
   return (
     <li className={a.needs ? 'action-sub' : undefined}>
       <div>
@@ -58,6 +59,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
         {a.powers?.length > 0 && <div className="muted small">Rage powers: {a.powers.join(', ')}</div>}
         <div className="muted small">
           {[a.needs && 'while raging', a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
+            a.cost && `costs ${a.cost === 'all' ? 'all' : a.cost} ${a.daily?.unit === 'points' && a.cost === 1 ? 'point' : a.daily?.unit || ''}`,
             a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
             a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} rounds`,
             a.afterEnd && `${a.afterEnd.condition} afterward`, on && 'on now'].filter(Boolean).join(' · ')}
@@ -67,7 +69,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
         <div className="action-buttons">
           <button type="button" className="button small" disabled={busy || Boolean(why)} title={why || undefined}
             onClick={() => (needsForm ? setOpen((v) => !v) : onStart(a, {}))}>
-            {needsForm && open ? 'Cancel' : 'Start'}
+            {needsForm && open ? 'Cancel' : a.regain ? 'Regain 1' : a.instant ? 'Use' : 'Start'}
           </button>
         </div>
       )}
