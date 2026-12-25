@@ -124,7 +124,9 @@ test('Dodge, Intimidating Prowess, Agile Maneuvers and Weapon Finesse', () => {
 
 test('fight options show their numbers', () => {
   const s = make({ classes: [{ ...FIGHTER, levels: 8 }], feats: [feat('power-attack')] });
-  assert.ok(s.situational.some((n) => n.text === 'Power Attack: −3 melee attack, +6 damage (+9 two-handed)'));
+  // Power Attack is an action now, so its note isn't listed twice.
+  assert.equal(s.actions.find((a) => a.key === 'power-attack').note, '−3 melee attack and CMB, +6 melee damage (+9 two-handed)');
+  assert.ok(!s.situational.some((n) => n.text.startsWith('Power Attack:')));
 });
 
 test('spells: slots, bonus spells, save DCs and concentration', () => {

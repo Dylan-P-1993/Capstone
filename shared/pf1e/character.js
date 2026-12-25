@@ -13,6 +13,7 @@ import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
+import { classActions, generalActions } from './actions.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
 import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
 
@@ -444,7 +445,16 @@ export function computeCharacter(c) {
   const cmbAbility = hasFeat('agile-maneuvers') ? Math.max(m.str, m.dex) : m.str;
   const fxAttack = fx('attack');
   const fxDamage = fx('damage');
-  const cmb = cmbBab + cmbAbility + size.cmb + cond.attack + fxAttack + fx('cmb');
+  // Switched-on abilities that count only in melee or at range, and Power Attack and Deadly Aim.
+  const powerAttack = fx('power-attack');
+  const deadlyAim = fx('deadly-aim');
+  const meleeAttack = fx('attack:melee') - powerAttack;
+  const rangedAttack = fx('attack:ranged') - deadlyAim;
+  const meleeDamage = fx('damage:melee');
+  const rangedDamage = fx('damage:ranged') + 2 * deadlyAim;
+  // Extra dice from sneak attack, bane and the like, while they're switched on.
+  const extraDice = (c.effects || []).map((e) => e.ability?.dice).filter(Boolean).map((d) => ` + ${d}`).join('');
+  const cmb = cmbBab + cmbAbility + size.cmb + cond.attack + fxAttack + meleeAttack + fx('cmb');
   // Armor limits Dex to AC but not to CMD.
   const cmdDex = cond.loseDexToAc ? Math.min(0, m.dex) : m.dex;
   const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther + fx('cmd') - negativeLevels;
@@ -537,10 +547,11 @@ export function computeCharacter(c) {
     const proficient = proficientWith(w);
     const gun = WEAPONS.find((x) => x.name === w.name)?.firearm;
     const bonus = bab + m[ability] + size.acAttack + (w.enhancement || 0) + made.attack + forWeapon(w, 'attack') + trained
-      + cond.attack + (w.ranged ? 0 : cond.meleeAttack) + fxAttack + (proficient ? 0 : -4) + unskilledArmor;
+      + cond.attack + (w.ranged ? rangedAttack : cond.meleeAttack + meleeAttack) + fxAttack + (proficient ? 0 : -4) + unskilledArmor;
     // Two-handed weapons add 1½ × a Strength bonus (a penalty still counts once).
     const strDmg = w.ranged ? 0 : (w.twoHanded && m.str > 0 ? Math.floor(m.str * 1.5) : m.str);
-    const dmgMod = strDmg + (w.enhancement || 0) + made.damage + forWeapon(w, 'damage') + trained + cond.damage + fxDamage;
+    const dmgMod = strDmg + (w.enhancement || 0) + made.damage + forWeapon(w, 'damage') + trained + cond.damage + fxDamage
+      + (w.ranged ? rangedDamage : meleeDamage + Math.floor(2 * powerAttack * (w.twoHanded ? 1.5 : 1)));
     const dice = race.size === 'Small' ? smallDamage(w.damageDice) : w.damageDice;
     // Keen doubles the threat range too, but not on top of Improved Critical.
     const powers = itemAbilities(w);
@@ -556,7 +567,7 @@ export function computeCharacter(c) {
       ...(gun && { note: [!proficient && 'not proficient (−4)', made.note, `touch AC within ${gun.range} ft.`, `misfires on ${gun.misfire}`, gun.capacity > 1 && `${gun.capacity} shots`].filter(Boolean).join('; ') }),
       bonus,
       attacks: iteratives(bonus, bab),
-      damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}${extra.map((x) => ` + ${x}`).join('')}` : null,
+      damage: dice ? `${dice}${dmgMod ? signed(dmgMod) : ''}${extra.map((x) => ` + ${x}`).join('')}${extraDice}` : null,
       ...(powerNotes.length && { powers: powerNotes }),
       ...(ammoFor(w) && { ammo: ammoFor(w) }),
       crit: crit || null,
@@ -568,9 +579,24 @@ export function computeCharacter(c) {
     const dice = race.size === 'Small'
       ? { '1d6': '1d4', '1d8': '1d6', '1d10': '1d8', '2d6': '1d10', '2d8': '2d6', '2d10': '2d8' }[features.unarmed]
       : features.unarmed;
-    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack;
-    const dmg = m.str + cond.damage + fxDamage;
-    attacks.push({ name: 'Unarmed strike', bonus, attacks: iteratives(bonus, bab), damage: `${dice}${dmg ? signed(dmg) : ''}`, crit: '×2' });
+    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack;
+    const dmg = m.str + cond.damage + fxDamage + meleeDamage + 2 * powerAttack;
+    const damage = `${dice}${dmg ? signed(dmg) : ''}${extraDice}`;
+    attacks.push({ name: 'Unarmed strike', bonus, attacks: iteratives(bonus, bab), damage, crit: '×2' });
+    // Flurry of blows, on a full attack. A monk uses his monk level as his base attack, at −2, with extra attacks at
+    // his best bonus (and at −5 and −10 at 8th and 15th level). An unchained monk gets one more attack (two from 11th).
+    const flurry = features.notes.some(([, t]) => /^Flurry/.test(t));
+    const monk = classes.find((k) => /classes\/monk$/.test(k.id));
+    const unchainedMonk = classes.find((k) => /classes\/monk-unchained$/.test(k.id));
+    if (flurry && (monk || unchainedMonk)) {
+      const fBab = monk ? bab - babFor('3/4', monk.levels) + monk.levels : bab;
+      const top = bonus - bab + fBab - (monk ? 2 : 0);
+      const list = iteratives(top, fBab).split('/').map(Number);
+      const more = monk ? [top, ...(monk.levels >= 8 ? [top - 5] : []), ...(monk.levels >= 15 ? [top - 10] : [])]
+        : [top, ...(unchainedMonk.levels >= 11 ? [top] : [])];
+      const all = [...list, ...more].sort((a, b2) => b2 - a);
+      attacks.push({ name: 'Flurry of blows', bonus: top, attacks: all.map(signed).join('/'), damage, crit: '×2', note: 'full attack only, with unarmed strikes and monk weapons' });
+    }
   }
 
   // Natural attacks from race, like a tengu's bite. Next to weapons they're secondary: −5 to hit and half Strength.
@@ -578,12 +604,12 @@ export function computeCharacter(c) {
   for (const nat of [...(race.naturalAttacks || []), ...features.naturalAttacks]) {
     const dice = race.size === 'Small' ? smallDamage(nat.damage) : nat.damage;
     const strDmg = withWeapons ? Math.floor(m.str / 2) : m.str;
-    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack - (withWeapons ? 5 : 0);
+    const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack - (withWeapons ? 5 : 0);
     attacks.push({
       name: `${nat.count ? `${nat.count} × ` : ''}${nat.name}${withWeapons ? ' (secondary)' : ''}`,
       bonus,
       attacks: signed(bonus),
-      damage: `${dice}${strDmg + cond.damage + fxDamage ? signed(strDmg + cond.damage + fxDamage) : ''}`,
+      damage: `${dice}${strDmg + cond.damage + fxDamage + meleeDamage + 2 * powerAttack ? signed(strDmg + cond.damage + fxDamage + meleeDamage + 2 * powerAttack) : ''}${extraDice}`,
       crit: '×2',
     });
   }
@@ -656,7 +682,7 @@ export function computeCharacter(c) {
   // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
   const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
     ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...features.dr,
-    ...wornGear.flatMap((g) => g.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...mfx.dr];
+    ...[...wornGear, ...(c.effects || [])].flatMap((g) => (g.bonuses || []).filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...mfx.dr];
   const drBest = {};
   for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
   const resistBest = {};
@@ -668,7 +694,7 @@ export function computeCharacter(c) {
       resistBest[kind] = Math.max(resistBest[kind] || 0, Number(n));
     }
   }
-  for (const p of [...archDone.map((x) => ({ bonuses: x.r.bonuses })), ...wornGear]) for (const b of p.bonuses.filter((x) => x.stat.startsWith('resist:'))) {
+  for (const p of [...archDone.map((x) => ({ bonuses: x.r.bonuses })), ...wornGear, ...(c.effects || [])]) for (const b of (p.bonuses || []).filter((x) => x.stat.startsWith('resist:'))) {
     const kind = b.stat.slice(7);
     resistBest[kind] = Math.max(resistBest[kind] || 0, b.value);
   }
@@ -690,6 +716,25 @@ export function computeCharacter(c) {
   const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
     classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
   }));
+
+  const daily = dailyUses({
+    classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
+    traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
+    replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
+    featIds: feats.map((f) => f.id), spells,
+    worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
+  });
+  const actions = [
+    ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), { m, hd: level, alignment: c.alignment }),
+    ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
+  ].map((a) => {
+    const use = a.daily && daily.find((d) => d.name.toLowerCase() === a.daily.toLowerCase() && (!a.classId || d.key.startsWith(a.classId)));
+    return { ...a, daily: use ? { key: use.key, left: use.max - use.used, unit: use.unit } : null,
+      active: (c.effects || []).filter((e) => e.ability?.key === a.key).map((e) => e.id) };
+  });
+
+  const covered = [...actions.map((a) => a.name), ...(attacks.some((a) => a.name === 'Flurry of blows') ? ['Flurry of blows'] : []),
+    ...(actions.some((a) => a.key === 'studied-combat') ? ['Studied strike'] : [])];
 
   return {
     race: race.name,
@@ -737,14 +782,11 @@ export function computeCharacter(c) {
     // The class's picked options the same way, marked choice.
     archetypeFeatures: optionTexts,
     // Abilities used so many times a day, with how many are spent today, for the sheet's boxes.
-    daily: dailyUses({
-      classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
-      traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
-      replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
-      featIds: feats.map((f) => f.id), spells,
-      worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
-    }),
-    situational,
+    daily,
+    // Abilities switched on in play (rage, smite, Power Attack), with their daily uses left and the effects now on.
+    actions,
+    // Notes an action or attack line now covers (rage, smite, flurry) are left out.
+    situational: situational.filter((n) => !covered.some((name) => n.text.startsWith(`${name}:`))),
     conditions,
     warnings,
   };

@@ -228,10 +228,14 @@ export function sumEffects(effects = []) {
 
 /** Bonuses written out, like "+4 armor AC, +1 attack". */
 export function describeBonuses(bonuses = []) {
-  const names = { ac: 'AC', attack: 'attack', damage: 'damage', saves: 'saves', skills: 'skills', speed: 'ft. speed', fortitude: 'Fort', reflex: 'Ref', will: 'Will' };
-  return bonuses.map((b) => {
+  const names = { ac: 'AC', attack: 'attack', damage: 'damage', saves: 'saves', skills: 'skills', speed: 'ft. speed', fortitude: 'Fort', reflex: 'Ref', will: 'Will',
+    'attack:melee': 'melee attack', 'damage:melee': 'melee damage', 'attack:ranged': 'ranged attack', 'damage:ranged': 'ranged damage' };
+  // Power Attack and Deadly Aim say what they do in their own note.
+  return bonuses.filter((b) => !['power-attack', 'deadly-aim'].includes(b.stat)).map((b) => {
+    if (b.stat === 'dr') return `DR ${b.value}/${b.type}`;
+    if (b.stat.startsWith('resist:')) return `${b.stat.slice(7)} resistance ${b.value}`;
     const sign = b.value >= 0 ? '+' : '−';
-    const what = names[b.stat] || b.stat.toUpperCase();
+    const what = names[b.stat] || (b.stat.startsWith('skill:') ? b.stat.slice(6) : b.stat.toUpperCase());
     const type = b.type === 'untyped' ? '' : `${b.type} `;
     return `${sign}${Math.abs(b.value)} ${type}${what}`;
   }).join(', ');
