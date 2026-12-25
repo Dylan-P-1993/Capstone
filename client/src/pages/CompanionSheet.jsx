@@ -11,6 +11,7 @@ import { parseDice } from '../../../shared/pf1e/dice.js';
 import { companionBases, EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_SUBTYPES, ELEMENTS, TRICKS, evolutionRules } from '../../../shared/pf1e/companions.js';
 import { CONDITIONS, CONDITION_NAMES, addingCondition } from '../../../shared/pf1e/conditions.js';
 import { SKILLS } from '../../../shared/pf1e/skillNames.js';
+import DailyUses from '../sheet/DailyUses.jsx';
 
 const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -148,6 +149,7 @@ export default function CompanionSheet() {
         <p className="small"><strong>Speed</strong> {c.speed}{c.reach && <> · <strong>Reach</strong> {c.reach} ft.</>} · <strong>Senses</strong> {c.senses.join(', ') || '—'}</p>
         <Defenses d={c.defenses} />
         <CompanionConditions c={c} canEdit={canEdit} onSave={(conditions) => saveBuild({ conditions })} />
+        <DailyUses list={c.daily} canEdit={canEdit} onUsed={(a, used) => save({ daily: { key: a.key, used } })} />
       </section>
       <CompanionSkills c={c} canEdit={canEdit} onSave={(skills) => saveBuild({ skills })} />
       <section>
