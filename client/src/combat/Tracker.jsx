@@ -163,6 +163,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
               </span>
               <span className="small">
                 HP {c.hpCurrent}/{c.hpMax}
+                {c.nonlethal > 0 && ` · ${c.nonlethal} nonlethal`}
                 {c.armorClass !== null && ` · AC ${c.armorClass}`}
                 {c.acWithConditions !== null && c.acWithConditions !== undefined && c.acWithConditions !== c.armorClass && (
                   <strong className="ac-now" title="AC with its conditions"> → {c.acWithConditions}</strong>
@@ -203,7 +204,8 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
             <span className="chip" key={k.id} title={CONDITIONS[k.name]?.note} {...ruleProps({ kind: 'condition', name: k.name })}>
               {k.name}
               {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
-              {canEdit && (
+              {k.why && ` (${k.why})`}
+              {canEdit && !k.why && (
                 <button
                   type="button"
                   className="chip-x"
@@ -237,6 +239,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
             </label>
             <button type="button" className="button small" onClick={() => changeHp('damage')} disabled={!typed}>Damage</button>
             <button type="button" className="button small ghost" onClick={() => changeHp('heal')} disabled={!typed}>Heal</button>
+            <button type="button" className="button small ghost" onClick={() => changeHp('nonlethal')} disabled={!typed}>Nonlethal</button>
           </div>
           <form className="edit-row" onSubmit={addCondition}>
             <label className="inline-label">

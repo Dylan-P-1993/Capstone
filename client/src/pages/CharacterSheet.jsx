@@ -168,8 +168,9 @@ export default function CharacterSheet() {
     });
   const setDaily = (ability, used) =>
     run(async () => {
-      const { daily } = await api(`/characters/${ch.id}/daily`, { method: 'PATCH', body: { key: ability.key, used } });
-      update({ sheet: { ...s, daily } });
+      // The whole sheet comes back: burn changes nonlethal damage and elemental overflow.
+      const { character } = await api(`/characters/${ch.id}/daily`, { method: 'PATCH', body: { key: ability.key, used } });
+      replace(character);
     });
   const shoot = (itemId) =>
     run(async () => {
@@ -183,8 +184,9 @@ export default function CharacterSheet() {
     });
   const changeHp = (body) =>
     run(async () => {
-      const { hp } = await api(`/characters/${ch.id}/hp`, { method: 'PATCH', body });
-      update({ sheet: { ...s, hp } });
+      // The whole sheet comes back: nonlethal damage can stagger or knock out.
+      const { character } = await api(`/characters/${ch.id}/hp`, { method: 'PATCH', body });
+      replace(character);
     });
 
   const left = (
@@ -267,7 +269,7 @@ export default function CharacterSheet() {
       </section>
 
       <section className="vitals" aria-label="Health and defenses">
-        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} onNonlethal={(n) => setWear({ nonlethal: Math.max(0, n) })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
+        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} onClearNonlethal={() => setWear({ nonlethal: 0 })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
         <Wear wear={s.wear} canEdit={ch.canEdit} onSave={setWear} />
         {s.load && <p className="small load-line">Carrying {s.load.carried} lb.: <strong>{s.load.load === 'overloaded' ? 'overloaded' : `${s.load.load} load`}</strong> <span className="muted">(light up to {s.load.light} lb., medium up to {s.load.medium}, heavy up to {s.load.heavy})</span></p>}
         <dl className="stat-row">
@@ -707,7 +709,7 @@ function Stat({ label, value, sub }) {
 }
 
 /** Current HP with a health bar, and damage, heal and temporary HP buttons for whoever can edit. */
-function HpBox({ hp, canEdit, onChange, onNonlethal, deadAt, hardToKill }) {
+function HpBox({ hp, canEdit, onChange, onClearNonlethal, deadAt, hardToKill }) {
   const [amount, setAmount] = useState('');
   // A max of 0 would divide by zero, so the bar just shows empty.
   const pct = hp.max > 0 ? Math.max(0, Math.min(100, (hp.current / hp.max) * 100)) : 0;
@@ -724,7 +726,7 @@ function HpBox({ hp, canEdit, onChange, onNonlethal, deadAt, hardToKill }) {
         <span className="hp-current">{hp.current}</span>
         <span className="muted">/ {hp.max} HP</span>
         {hp.temp > 0 && <span className="chip">+{hp.temp} temp</span>}
-        {hp.nonlethal > 0 && <span className="chip">{hp.nonlethal} nonlethal</span>}
+        {hp.nonlethal > 0 && <span className="chip">{hp.nonlethal} nonlethal{hp.fromBurn ? ` (${hp.fromBurn} from burn)` : ''}</span>}
       </div>
       {hp.nonlethal > 0 && hp.current > 0 && hp.nonlethal >= hp.current && (
         <p className="dying">{hp.nonlethal === hp.current ? 'Staggered (nonlethal damage equals hit points)' : 'Unconscious (more nonlethal damage than hit points)'}</p>
@@ -765,10 +767,10 @@ function HpBox({ hp, canEdit, onChange, onNonlethal, deadAt, hardToKill }) {
           <button type="button" className="button small ghost" onClick={() => apply('hpTemp', 0)} disabled={!typed}>
             Set temp
           </button>
-          <button type="button" className="button small ghost" onClick={() => { const n = Number.parseInt(amount, 10); if (n >= 0) { onNonlethal(hp.nonlethal + n); setAmount(''); } }} disabled={!typed}>
+          <button type="button" className="button small ghost" onClick={() => apply('nonlethal')} disabled={!typed}>
             Nonlethal
           </button>
-          {hp.nonlethal > 0 && <button type="button" className="link-button small" onClick={() => onNonlethal(0)}>Clear nonlethal</button>}
+          {hp.nonlethal > (hp.fromBurn || 0) && <button type="button" className="link-button small" onClick={onClearNonlethal}>Clear nonlethal</button>}
         </div>
       )}
     </div>

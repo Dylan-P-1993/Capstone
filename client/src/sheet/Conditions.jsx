@@ -9,6 +9,7 @@ const title = (name) => name[0].toUpperCase() + name.slice(1);
 /**
  * The character's conditions, in a fight or not: each with a reminder of what it does, and what they add up to.
  * The owner and the GM can add and remove them. Shaken twice becomes frightened, and fatigued twice exhausted.
+ * Staggered or unconscious from nonlethal damage comes and goes with the damage, so it has no remove button.
  */
 export default function Conditions({ ch, onCharacter }) {
   const { act, note, busy } = useSheetAction(ch.id, onCharacter);
@@ -16,8 +17,10 @@ export default function Conditions({ ch, onCharacter }) {
   const [custom, setCustom] = useState('');
   const [rounds, setRounds] = useState('');
   const active = ch.activeConditions || [];
-  const summary = describeConditions(active.map((k) => k.name));
-  if (!active.length && !ch.canEdit) return null;
+  const auto = (ch.sheet.autoConditions || []).map((k) => ({ ...k, id: `auto-${k.name}` }));
+  const all = [...active, ...auto];
+  const summary = describeConditions(all.map((k) => k.name));
+  if (!all.length && !ch.canEdit) return null;
 
   const add = async (e) => {
     e.preventDefault();
@@ -33,11 +36,12 @@ export default function Conditions({ ch, onCharacter }) {
     <div className="sheet-conditions" aria-label="Conditions">
       <p className="conditions">
         Conditions:{' '}
-        {active.length ? active.map((k) => (
+        {all.length ? all.map((k) => (
           <span className="chip" key={k.id} title={CONDITIONS[k.name]?.note} {...ruleProps({ kind: 'condition', name: k.name })}>
             {title(k.name)}
             {k.roundsRemaining ? ` (${k.roundsRemaining} ${k.roundsRemaining === 1 ? 'round' : 'rounds'})` : ''}
-            {ch.canEdit && (
+            {k.why && ` (${k.why})`}
+            {ch.canEdit && !k.why && (
               <button type="button" className="chip-x" aria-label={`End ${k.name}`} disabled={busy}
                 onClick={() => act(`/conditions/${k.id}`, { method: 'DELETE' })}>×</button>
             )}
@@ -45,9 +49,9 @@ export default function Conditions({ ch, onCharacter }) {
         )) : <span className="muted small">none</span>}
       </p>
       {summary && <p className="small condition-sum">Counted above: {summary}.</p>}
-      {active.some((k) => CONDITIONS[k.name]) && (
+      {all.some((k) => CONDITIONS[k.name]) && (
         <ul className="condition-notes small">
-          {active.filter((k) => CONDITIONS[k.name]).map((k) => <li key={k.id}><strong>{title(k.name)}:</strong> {CONDITIONS[k.name].note}</li>)}
+          {all.filter((k) => CONDITIONS[k.name]).map((k) => <li key={k.id}><strong>{title(k.name)}:</strong> {CONDITIONS[k.name].note}</li>)}
         </ul>
       )}
       <ActionNote note={note} />

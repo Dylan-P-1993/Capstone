@@ -5,7 +5,7 @@ import { ruleProps } from '../rules/ruleRef.js';
 
 /**
  * Spells and potions working on the character right now, already added into the numbers above,
- * with an End button for each, and the Rest for the night button.
+ * with an End button for each, and the Rest for the night and An hour passes buttons.
  */
 export default function ActiveEffects({ ch, onCharacter }) {
   const { act, note, busy } = useSheetAction(ch.id, onCharacter);
@@ -53,6 +53,10 @@ export default function ActiveEffects({ ch, onCharacter }) {
         <div className="add-row">
           <button type="button" className="button ghost small" disabled={busy} onClick={rest}>
             Rest for the night
+          </button>
+          {/* An hour heals 1 nonlethal damage per level and runs out anything lasting an hour or less. */}
+          <button type="button" className="button ghost small" disabled={busy} onClick={() => act('/hour')}>
+            An hour passes
           </button>
         </div>
       )}
