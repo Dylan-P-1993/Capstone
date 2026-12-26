@@ -48,6 +48,22 @@ export function overflowOf(lv, burn, order = ['dex', 'con', 'str']) {
 export const specialization = (lv) => (lv >= 5 ? 1 + Math.floor((Math.min(lv, 20) - 5) / 3) : 0);
 
 /**
+ * Internal buffer (6th level): points she stores by accepting burn, 1 at most at 6th, 2 at 11th and 3 at 16th, that
+ * stay until spent (rest doesn't refill or empty them). Each one spent takes 1 burn off a wild talent, one per talent.
+ * An elemental purist (Limited Buffer) gets it at 11th, as if 5 levels lower. A leshykineticist (Photosynthetic Buffer)
+ * holds 1 point, fills it from an hour of sunlight once a day instead of burn, and loses it when her burn goes.
+ * names: the features of her archetypes; replaced: an archetype takes internal buffer away. { max, sun } or null.
+ */
+export function internalBuffer(lv, names = [], replaced = false) {
+  const limited = names.includes('Limited Buffer');
+  const sun = names.includes('Photosynthetic Buffer');
+  if (replaced && !limited && !sun) return null;
+  const at = limited ? lv - 5 : lv;
+  if (at < 6) return null;
+  return { max: sun ? 1 : at >= 16 ? 3 : at >= 11 ? 2 : 1, sun };
+}
+
+/**
  * Gather power's choices: how much burn it takes off the blast used. A move action this round takes off 1, a full round
  * last turn 2, and both 3; supercharge (11th level) takes off 1 more each way.
  */

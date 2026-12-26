@@ -124,7 +124,7 @@ export function usesByPower(name, text, x = {}) {
  * so uses spent are kept by it. used is how many are spent today (from usedToday, { key: n }).
  */
 export function dailyUses({ classes = [], replacedFor = () => [], covers = () => false, m, scores = {}, raceName = '', level = 1,
-  raceTraits = [], traitSpells = [], featIds = [], worked = [], spells = [], usedToday = {} }) {
+  raceTraits = [], traitSpells = [], featIds = [], worked = [], spells = [], usedToday = {}, buffer = null }) {
   const out = [];
   const push = (key, name, from, max, unit) => {
     if (!(max > 0)) return;
@@ -163,6 +163,12 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
       if (burn) burn.nonlethalEach = level;
     }
   }
+  // A kineticist's internal buffer: a filled box is a point stored, kept through rest unless it's sunlight's (see kineticist.js).
+  if (buffer) {
+    push(`${buffer.classId}:internal-buffer`, 'Internal Buffer', buffer.from, buffer.max, 'points');
+    Object.assign(out.at(-1), { stored: true, lasting: !buffer.sun });
+    if (buffer.sun && !out.some((a) => a.name === 'Photosynthetic Buffer')) push(`${buffer.classId}:photosynthetic-buffer`, 'Photosynthetic Buffer', buffer.from, 1, 'uses');
+  }
 
   // A shaman's spirit magic: one spell a day of each level she can cast, from 1st on up, from her spirits' lists.
   for (const sp of spells.filter((x) => /:classes\/shaman$/.test(x.classId))) {
@@ -199,7 +205,11 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
     if (sla) push(`race:${slug(sla)}`, sla.charAt(0).toUpperCase() + sla.slice(1), t.name, 1, 'uses');
   }
 
-  return out.map((a) => ({ ...a, used: Math.min(a.max, Math.max(0, Number(usedToday[a.key]) || 0)) }));
+  // A stored row keeps the points held, so what's "used" is the room left.
+  return out.map((a) => {
+    const n = Math.min(a.max, Math.max(0, Number(usedToday[a.key]) || 0));
+    return { ...a, used: a.stored ? a.max - n : n };
+  });
 }
 
 /** An item's daily uses from its rules text: "3/day", "once per day", "10 rounds per day", "3 charges per day". */

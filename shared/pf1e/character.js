@@ -11,7 +11,7 @@ import { bodySize } from './forms.js';
 import { featInfo } from './feats.js';
 import { classFeatures, PIERCING } from './classFeatures.js';
 import { deedsOf } from './deeds.js';
-import { blastsOf, blastDamage, overflowOf, infusionOptions, gatherOptions } from './kineticist.js';
+import { blastsOf, blastDamage, overflowOf, infusionOptions, gatherOptions, internalBuffer } from './kineticist.js';
 import { kiActions, kiOptionActions, kiPoolLevel, kiStrike } from './ki.js';
 import { inspirationAction } from './inspiration.js';
 import { blessingActions, aspectActions } from './optionActions.js';
@@ -315,6 +315,9 @@ export function computeCharacter(c) {
   const kinBurn = kin ? Math.max(0, Number(c.dailyUsed?.[`${kin.id}:burn`]) || 0) : 0;
   const overflowOrder = [...new Set([...(Array.isArray(choices.overflow) ? choices.overflow : []).filter((a) => ['str', 'dex', 'con'].includes(a)), 'dex', 'con', 'str'])];
   const overflow = kin && !replacedBy(pickedArchetypes(kin, choices)).some((r) => r.base === 'elemental overflow') ? overflowOf(kin.levels, kinBurn, overflowOrder) : null;
+  // Her internal buffer: how many points it holds at most (see kineticist.js).
+  const kinArchetypes = kin ? pickedArchetypes(kin, choices) : [];
+  const buffer = kin ? internalBuffer(kin.levels, kinArchetypes.flatMap((a) => a.features.map((f) => f.name)), replacedBy(kinArchetypes).some((r) => r.base === 'internal buffer')) : null;
   const overflowFx = overflow?.bonuses.length ? [{ name: 'Elemental overflow', bonuses: overflow.bonuses }] : [];
   const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx]);
   // Armor and shield worn, with any special material (see materials.js).
@@ -788,7 +791,7 @@ export function computeCharacter(c) {
     classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
     traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
     replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
-    featIds: feats.map((f) => f.id), spells,
+    featIds: feats.map((f) => f.id), spells, buffer: buffer && { classId: kin.id, from: kin.name, ...buffer },
     worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
   });
   // Panache and grit deeds: the ones that work with a point left go into the numbers; the rest spend points (see deeds.js).
@@ -823,6 +826,7 @@ export function computeCharacter(c) {
     const said = pool && pool.max - pool.used >= 1 ? `ki strike: counts as ${kinds.join(', ')} for damage reduction` : 'ki strike: needs at least 1 ki point';
     for (const at of attacks.filter((x) => x.name === 'Unarmed strike' || x.name === 'Flurry of blows')) at.note = [at.note, said].filter(Boolean).join('; ');
   }
+  const bufferRow = kin && daily.find((d) => d.key === `${kin.id}:internal-buffer`);
   const actions = [
     ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), {
       m, hd: level, alignment: c.alignment,
@@ -867,6 +871,13 @@ export function computeCharacter(c) {
       options: infusionOptions(pickedOptions(kin, choices).filter((o) => o.group.key === 'infusion')
         .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, kin.levels, m)?.text || '').join(' ') })), kin.levels),
       note: 'pick an infusion and how you gathered power, and the burn left is added for you; gathering needs both hands free, and damage before the blast means a concentration check (DC 10 + damage + the blast’s level) or that burn anyway',
+      ...(bufferRow && { buffer: { key: bufferRow.key, left: bufferRow.max - bufferRow.used } }),
+    }] : []),
+    // Filling the internal buffer: 1 burn for a point stored, or a leshykineticist's hour of sunlight.
+    ...(bufferRow ? [{
+      key: 'internal-buffer', name: 'Fill internal buffer', from: kin.name, classId: kin.id, instant: true, fills: bufferRow.key, full: bufferRow.used === 0,
+      ...(buffer.sun ? { daily: 'Photosynthetic Buffer', note: 'an hour motionless in plant form in sunlight, once a day: fills the buffer without burn' }
+        : { daily: 'Burn', cost: 1, note: 'a full-round action: accepts 1 burn to store 1 point, which can take 1 burn off a later wild talent' }),
     }] : []),
     ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
   ].map((a) => {
