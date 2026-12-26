@@ -9,12 +9,15 @@ import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { formGrants } from '../../../shared/pf1e/forms.js';
 
 const MAX_ALLIES = 12;
+// A note as a sentence: capital first letter, no trailing full stop (the message adds one).
+const upper = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1).replace(/\.$/, '')}`;
 
 /** Adds the actions route to the /api/characters router. */
 export function addActionRoutes(router, loadForUser) {
-  // POST /:id/actions { key, choice?, target?, allies?, creature? }  ->  { message, character }
+  // POST /:id/actions { key, choice?, target?, allies?, creature?, gather? }  ->  { message, character }
   // choice: one of the action's options (a judgment, a mutagen's score); target: who it's aimed at (smite, challenge);
-  // allies: party members who share it (inspire courage); creature: the rules id of the animal or plant a form becomes.
+  // allies: party members who share it (inspire courage); creature: the rules id of the animal or plant a form becomes;
+  // gather: how a kineticist gathered power before a blast, which takes burn off it.
   router.post('/:id/actions', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const a = (c.sheet.actions || []).find((x) => x.key === req.body.key);
@@ -35,12 +38,16 @@ export function addActionRoutes(router, loadForUser) {
       option = a.options.find((o) => o.value === req.body.choice);
       if (!option) throw new HttpError(400, `Pick which ${a.name.toLowerCase()}`);
     }
-    // Deeds can cost more than one point, or all of them; regaining one needs a point spent; an infusion costs its burn.
-    const cost = a.regain ? -1 : a.burnCost ? option?.burn || 0 : a.cost === 'all' ? Math.max(1, a.daily?.left || 0) : Number(a.cost) || 1;
+    const gathered = a.gather ? a.gather.find((g) => g.value === (req.body.gather || 'none')) : null;
+    if (a.gather && !gathered) throw new HttpError(400, 'Pick how power was gathered');
+    // Deeds can cost more than one point, or all of them; regaining one needs a point spent; an infusion costs its burn,
+    // less what gathering power took off; some picks have their own cost (inspiration on an attack roll costs 2).
+    const cost = a.regain ? -1 : option?.cost != null ? option.cost : a.burnCost ? Math.max(0, (option?.burn || 0) - (gathered?.less || 0))
+      : a.cost === 'all' ? Math.max(1, a.daily?.left || 0) : Number(a.cost) || 1;
     if (a.regain && a.daily && a.daily.left >= a.daily.max) throw new HttpError(400, `${c.name}’s ${a.daily.unit === 'points' ? 'points are' : 'uses are'} already full`);
     if (a.daily && !a.regain && a.daily.left < cost) {
       throw new HttpError(400, a.burnCost ? `${option.label.replace(/\s*\(.*$/, '')} would take ${c.name} past the most burn (${a.daily.left} left)`
-        : cost > 1 ? `${a.name} takes ${cost} ${a.daily.unit}; ${c.name} has ${a.daily.left}` : `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
+        : cost > 1 ? `${option?.label.replace(/\s*\(.*$/, '') || a.name} takes ${cost} ${a.daily.unit}; ${c.name} has ${a.daily.left}` : `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
     }
     const target = a.target ? requireText(req.body.target, 'What it’s aimed at', 60) : null;
     // A form brings the creature's natural attacks, speeds and senses (a wolf, or the elemental of that size).
@@ -92,6 +99,7 @@ export function addActionRoutes(router, loadForUser) {
 
     let healed = null;
     let rolled = null;
+    let tries = [];
     await transaction(async (client) => {
       const { rows: on } = await client.query(
         "SELECT id, name FROM character_effects WHERE character_id = $1 AND ability->>'key' = $2", [c.id, a.key]);
@@ -114,15 +122,21 @@ export function addActionRoutes(router, loadForUser) {
       if (a.oncePer && parent) {
         await client.query("UPDATE character_effects SET ability = jsonb_set(ability, '{spent}', COALESCE(ability->'spent', '[]'::jsonb) || to_jsonb($1::text)) WHERE id = $2", [a.key, parent.id]);
       }
-      // Derring-do: 1d6, and another each time it comes up 6, up to the Dex modifier.
-      if (a.roll) {
-        const rolls = [roll(parseDice(a.roll)).total];
-        while (rolls.at(-1) === 6 && rolls.length <= (a.explode || 0)) rolls.push(roll(parseDice(a.roll)).total);
+      // Derring-do: 1d6, and another each time it comes up 6, up to the Dex modifier. Inspiration: its die, rolled twice
+      // with the better kept for tenacious inspiration.
+      const die = option && 'roll' in option ? option.roll : a.roll;
+      if (die && a.explode) {
+        const rolls = [roll(parseDice(die)).total];
+        while (rolls.at(-1) === 6 && rolls.length <= a.explode) rolls.push(roll(parseDice(die)).total);
         rolled = rolls;
+      } else if (die) {
+        tries = Array.from({ length: option?.best || 1 }, () => roll(parseDice(die)).total);
+        rolled = [Math.max(...tries)];
       }
-      const dice = a.heal && parseDice(a.heal);
-      if (dice) {
-        healed = roll(dice).total;
+      // Healing: dice (renewed vigor), or a set amount (wholeness of body heals the monk level).
+      const dice = typeof a.heal === 'string' && parseDice(a.heal);
+      if (dice || Number.isInteger(a.heal)) {
+        healed = dice ? roll(dice).total : a.heal;
         await client.query('UPDATE characters SET hp_current = least($1, COALESCE(hp_current, $1) + $2) WHERE id = $3', [c.sheet.hp.max, healed, c.id]);
       }
       // A hunter's second aspect at the same time is paid for by the first.
@@ -149,9 +163,9 @@ export function addActionRoutes(router, loadForUser) {
     const spent = a.daily ? ` (${Math.min(a.daily.max ?? Infinity, a.daily.left - cost)} ${a.daily.unit} left${a.regain ? '' : ' today'})` : '';
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
     const result = healed != null ? ` Heals ${healed} hit points.`
-      : rolled ? ` Add ${rolled.reduce((n, x) => n + x, 0)} to the check${rolled.length > 1 ? ` (${rolled.join(' + ')})` : ''}.`
-        : a.burnCost ? ` ${cost ? `Accepts ${cost} burn.` : 'No burn.'}${option?.note ? ` ${option.note}` : ''}`
-        : a.instant && a.note ? ` ${a.note.charAt(0).toUpperCase()}${a.note.slice(1).replace(/\.$/, '')}.` : '';
+      : rolled ? ` Add ${rolled.reduce((n, x) => n + x, 0)} to the ${option?.rollOn || 'check'}${rolled.length > 1 ? ` (${rolled.join(' + ')})` : ''}${tries.length > 1 ? ` (rolled ${tries.join(' and ')}, keeps the better)` : ''}.`
+        : a.burnCost ? ` ${cost ? `Accepts ${cost} burn` : 'No burn'}${gathered?.less && option?.burn ? ` (gathering power took off ${Math.min(gathered.less, option.burn)})` : ''}.${option?.note ? ` ${option.note}` : ''}`
+        : a.instant && (option?.note || a.note) ? ` ${upper(option?.note || a.note)}.` : '';
     res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${result}${shared}`, character: await loadForUser(req) });
   }));
 }

@@ -32,6 +32,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState(a.options?.[0]?.value || '');
   const [target, setTarget] = useState('');
+  const [gather, setGather] = useState('none');
   const [allies, setAllies] = useState([]);
   const picked = a.options?.find((o) => o.value === choice);
   const creatures = useShapes(open ? picked?.creature : null);
@@ -42,11 +43,13 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const needsForm = a.options || a.target || (a.party && party.some((p) => p.id !== ch.id));
   const what = [describeBonuses(a.bonuses || []), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
   const go = () => {
-    onStart(a, { ...(a.options && { choice }), ...(a.target && { target }), ...(a.party && { allies }), ...(picked?.creature && { creature }) });
+    onStart(a, { ...(a.options && { choice }), ...(a.target && { target }), ...(a.party && { allies }), ...(picked?.creature && { creature }), ...(a.gather && { gather }) });
     setOpen(false);
     setTarget('');
+    setGather('none');
   };
-  const short = a.daily && !a.regain && a.daily.left < (a.cost === 'all' ? 1 : Number(a.cost) || 1);
+  // Out of uses, unless a pick costs nothing (a blast with no infusion, inspiration on a trained Knowledge check).
+  const short = a.daily && !a.regain && !a.burnCost && !a.options?.some((o) => o.cost === 0) && a.daily.left < (a.cost === 'all' ? 1 : Number(a.cost) || 1);
   const why = a.waiting ? (a.needs?.includes('bloodrage') ? 'Only while bloodraging' : 'Only while raging') : a.spent ? 'Already used this rage' : full ? 'Already on'
     : a.regain ? (a.daily && a.daily.left >= a.daily.max ? 'Already full' : null)
       : short ? (a.cost > 1 ? `Takes ${a.cost} ${a.daily.unit}` : `No ${a.daily.unit} left today`) : blocked ? `Not while ${blocked}` : null;
@@ -87,6 +90,13 @@ function ActionLine({ a, ch, party, busy, onStart }) {
               <select value={creature} required onChange={(e) => setCreature(e.target.value)}>
                 <option value="">{creatures ? 'Pick one' : 'Loading…'}</option>
                 {(creatures || []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+            </label>
+          )}
+          {a.gather && picked?.burn > 0 && (
+            <label className="inline-label">Gathered power{' '}
+              <select value={gather} onChange={(e) => setGather(e.target.value)}>
+                {a.gather.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
               </select>
             </label>
           )}
