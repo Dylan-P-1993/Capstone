@@ -6,6 +6,7 @@ import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 import { missingChoices, optionFeatures, pickedOptions } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
+import { nonlethalCondition } from './nonlethal.js';
 import { WEAPONS, armorWeight, slowedSpeed, damageForSize, weaponGroups } from './equipment.js';
 import { bodySize } from './forms.js';
 import { featInfo } from './feats.js';
@@ -259,6 +260,14 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
  * @param {Array}  [c.companionGifts] what companions give the character, like a cat familiar's Stealth: [{ name, bonuses, notes }]
  */
 export function computeCharacter(c) {
+  // Nonlethal damage equal to current HP staggers, and more knocks out (see nonlethal.js): worked out again with that condition on.
+  const sheet = computeOnce(c);
+  const auto = nonlethalCondition(sheet.hp.current, sheet.hp.nonlethal);
+  if (!auto || (c.conditions || []).includes(auto)) return { ...sheet, autoConditions: [] };
+  return { ...computeOnce({ ...c, conditions: [...(c.conditions || []), auto] }), autoConditions: [{ name: auto, why: 'nonlethal damage' }] };
+}
+
+function computeOnce(c) {
   const choices = c.choices || {};
   // The race with any heritage and alternate racial traits worked in (see racialTraits.js).
   const race = raceWithOptions(c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 }, c.raceId, choices);
@@ -902,6 +911,7 @@ export function computeCharacter(c) {
   const worked = workSituational(situational.filter((n) => !covered.some((name) => n.text.startsWith(`${name}:`))),
     { saves, ac, cmd, initiative, skills, attacks, abilities });
 
+  const burnNonlethal = daily.filter((d) => d.nonlethalEach).reduce((n, d) => n + d.used * d.nonlethalEach, 0);
   return {
     race: race.name,
     // Heritage and alternate racial traits taken: [{ id, name, replaces, description }]
@@ -919,7 +929,8 @@ export function computeCharacter(c) {
     level,
     abilities,
     // A kineticist's burn is nonlethal damage too, until a night's rest.
-    hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0, nonlethal: Math.max(0, Number(c.nonlethal) || 0) + daily.filter((d) => d.nonlethalEach).reduce((n, d) => n + d.used * d.nonlethalEach, 0) },
+    // fromBurn: the part healing can't take off until the burn goes.
+    hp: { max: hpMax, current: c.hpCurrent ?? hpMax, temp: c.hpTemp || 0, nonlethal: Math.max(0, Number(c.nonlethal) || 0) + burnNonlethal, fromBurn: burnNonlethal },
     // Ability damage and drain, negative levels: what's worn the character down until it heals or is restored
     wear: { negativeLevels, damage: Object.fromEntries(ABILITIES.filter((ab) => abilities[ab].damage).map((ab) => [ab, abilities[ab].damage])), drain: Object.fromEntries(ABILITIES.filter((ab) => abilities[ab].drain).map((ab) => [ab, abilities[ab].drain])) },
     ac,
