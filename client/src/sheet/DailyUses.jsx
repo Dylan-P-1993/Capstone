@@ -8,7 +8,8 @@ const amount = (n, unit) => `${n} ${n === 1 ? unit.replace(/^(\w+)s\b/, '$1') : 
 
 /**
  * Abilities used so many times a day, a box for each use. A filled box is a use still there: click one to spend it
- * (and any after it), or click an empty one to get it back. Rest refills them all.
+ * (and any after it), or click an empty one to get it back. Rest refills them all, but a kineticist's internal buffer
+ * shows points stored, which stay through Rest.
  */
 export default function DailyUses({ list, canEdit, onUsed }) {
   if (!list?.length) return null;
@@ -18,18 +19,19 @@ export default function DailyUses({ list, canEdit, onUsed }) {
       <ul className="daily-list">
         {list.map((a) => {
           const left = a.max - a.used;
+          const what = a.stored ? 'stored' : 'left';
           return (
             <li key={a.key}>
               <span className="daily-name"><strong>{a.name}</strong> <span className="muted small">{a.from}</span></span>
               {a.max <= MOST_BOXES ? (
-                <span className="daily-boxes" role="group" aria-label={`${a.name}: ${amount(left, a.unit)} left of ${a.max}`}>
+                <span className="daily-boxes" role="group" aria-label={`${a.name}: ${amount(left, a.unit)} ${what} of ${a.max}`}>
                   {Array.from({ length: a.max }, (_, i) => (
                     <button
                       type="button"
                       key={i}
                       className={i < left ? 'daily-box full' : 'daily-box'}
                       disabled={!canEdit}
-                      aria-label={i < left ? `Spend ${a.name} ${i + 1}` : `Get back ${a.name} ${i + 1}`}
+                      aria-label={i < left ? `Spend ${a.name} ${i + 1}` : `${a.stored ? 'Store' : 'Get back'} ${a.name} ${i + 1}`}
                       onClick={() => onUsed(a, i < left ? a.max - i : a.max - i - 1)}
                     />
                   ))}
@@ -42,7 +44,7 @@ export default function DailyUses({ list, canEdit, onUsed }) {
                   </span>
                 )
               )}
-              <span className="daily-left small">{left}/{amount(a.max, a.unit)}</span>
+              <span className="daily-left small">{left}/{amount(a.max, a.unit)}{a.stored && ` stored${a.lasting ? ', kept through Rest' : ''}`}</span>
             </li>
           );
         })}

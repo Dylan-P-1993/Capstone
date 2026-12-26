@@ -10,14 +10,20 @@ import { formGrants } from '../../../shared/pf1e/forms.js';
 
 const MAX_ALLIES = 12;
 // A note as a sentence: capital first letter, no trailing full stop (the message adds one).
+// What took burn off a blast: " (gathering power took off 2; the internal buffer took off 1)".
+const took = (gathered, buffer) => {
+  const parts = [gathered && `gathering power took off ${gathered}`, buffer && 'the internal buffer took off 1'].filter(Boolean);
+  return parts.length ? ` (${parts.join('; ')})` : '';
+};
 const upper = (s) => `${s.charAt(0).toUpperCase()}${s.slice(1).replace(/\.$/, '')}`;
 
 /** Adds the actions route to the /api/characters router. */
 export function addActionRoutes(router, loadForUser) {
-  // POST /:id/actions { key, choice?, target?, allies?, creature?, gather? }  ->  { message, character }
+  // POST /:id/actions { key, choice?, target?, allies?, creature?, gather?, buffer? }  ->  { message, character }
   // choice: one of the action's options (a judgment, a mutagen's score); target: who it's aimed at (smite, challenge);
   // allies: party members who share it (inspire courage); creature: the rules id of the animal or plant a form becomes;
-  // gather: how a kineticist gathered power before a blast, which takes burn off it.
+  // gather: how a kineticist gathered power before a blast, which takes burn off it; buffer: true to spend a point of
+  // her internal buffer in place of 1 burn.
   router.post('/:id/actions', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const a = (c.sheet.actions || []).find((x) => x.key === req.body.key);
@@ -40,13 +46,20 @@ export function addActionRoutes(router, loadForUser) {
     }
     const gathered = a.gather ? a.gather.find((g) => g.value === (req.body.gather || 'none')) : null;
     if (a.gather && !gathered) throw new HttpError(400, 'Pick how power was gathered');
+    const fromBuffer = Boolean(a.buffer && req.body.buffer === true);
+    if (fromBuffer && a.buffer.left < 1) throw new HttpError(400, `${c.name}’s internal buffer is empty`);
+    const store = a.fills && (c.sheet.daily || []).find((d) => d.key === a.fills);
+    if (a.fills && (!store || store.used === 0)) throw new HttpError(400, `${c.name}’s internal buffer is already full`);
     // Deeds can cost more than one point, or all of them; regaining one needs a point spent; an infusion costs its burn,
-    // less what gathering power took off; some picks have their own cost (inspiration on an attack roll costs 2).
-    const cost = a.regain ? -1 : option?.cost != null ? option.cost : a.burnCost ? Math.max(0, (option?.burn || 0) - (gathered?.less || 0))
+    // less what gathering power and a buffer point took off; some picks have their own cost (inspiration on an attack roll costs 2).
+    const burn = a.burnCost ? Math.max(0, (option?.burn || 0) - (gathered?.less || 0)) : 0;
+    if (fromBuffer && !burn) throw new HttpError(400, 'There’s no burn for the internal buffer to take off');
+    const cost = a.regain ? -1 : option?.cost != null ? option.cost : a.burnCost ? burn - (fromBuffer ? 1 : 0)
       : a.cost === 'all' ? Math.max(1, a.daily?.left || 0) : Number(a.cost) || 1;
     if (a.regain && a.daily && a.daily.left >= a.daily.max) throw new HttpError(400, `${c.name}’s ${a.daily.unit === 'points' ? 'points are' : 'uses are'} already full`);
     if (a.daily && !a.regain && a.daily.left < cost) {
       throw new HttpError(400, a.burnCost ? `${option.label.replace(/\s*\(.*$/, '')} would take ${c.name} past the most burn (${a.daily.left} left)`
+        : a.fills && a.cost ? `${c.name} can’t accept any more burn today`
         : cost > 1 ? `${option?.label.replace(/\s*\(.*$/, '') || a.name} takes ${cost} ${a.daily.unit}; ${c.name} has ${a.daily.left}` : `${c.name} has no ${a.daily.unit} of ${a.name.toLowerCase()} left today`);
     }
     const target = a.target ? requireText(req.body.target, 'What it’s aimed at', 60) : null;
@@ -145,6 +158,12 @@ export function addActionRoutes(router, loadForUser) {
           "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(greatest(0, COALESCE((daily_used->>$1)::int, 0) + $3))) WHERE id = $2",
           [a.daily.key, c.id, cost]);
       }
+      // The internal buffer holds its points under its own key: one stored, or one spent in place of burn.
+      if (a.fills || fromBuffer) {
+        await client.query(
+          "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(greatest(0, COALESCE((daily_used->>$1)::int, 0) + $3))) WHERE id = $2",
+          [a.fills || a.buffer.key, c.id, a.fills ? 1 : -1]);
+      }
       // Temporary hit points from different sources don't add up: the bigger amount counts.
       if (a.tempHp) await client.query('UPDATE characters SET hp_temp = greatest(hp_temp, $1) WHERE id = $2', [a.tempHp, c.id]);
       for (const ally of allies) {
@@ -164,7 +183,8 @@ export function addActionRoutes(router, loadForUser) {
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
     const result = healed != null ? ` Heals ${healed} hit points.`
       : rolled ? ` Add ${rolled.reduce((n, x) => n + x, 0)} to the ${option?.rollOn || 'check'}${rolled.length > 1 ? ` (${rolled.join(' + ')})` : ''}${tries.length > 1 ? ` (rolled ${tries.join(' and ')}, keeps the better)` : ''}.`
-        : a.burnCost ? ` ${cost ? `Accepts ${cost} burn` : 'No burn'}${gathered?.less && option?.burn ? ` (gathering power took off ${Math.min(gathered.less, option.burn)})` : ''}.${option?.note ? ` ${option.note}` : ''}`
+        : a.fills ? ` Stores 1 point in the internal buffer (${store.max - store.used + 1} of ${store.max}).`
+        : a.burnCost ? ` ${cost ? `Accepts ${cost} burn` : 'No burn'}${took(gathered?.less && option?.burn ? Math.min(gathered.less, option.burn) : 0, fromBuffer)}.${fromBuffer ? ` ${a.buffer.left - 1} left in the internal buffer.` : ''}${option?.note ? ` ${option.note}` : ''}`
         : a.instant && (option?.note || a.note) ? ` ${upper(option?.note || a.note)}.` : '';
     res.json({ message: `${c.name}: ${name}${what ? `, ${what}` : ''}${spent}.${result}${shared}`, character: await loadForUser(req) });
   }));

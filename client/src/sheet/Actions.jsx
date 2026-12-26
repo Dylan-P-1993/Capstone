@@ -33,8 +33,12 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const [choice, setChoice] = useState(a.options?.[0]?.value || '');
   const [target, setTarget] = useState('');
   const [gather, setGather] = useState('none');
+  const [fromBuffer, setFromBuffer] = useState(false);
   const [allies, setAllies] = useState([]);
   const picked = a.options?.find((o) => o.value === choice);
+  // Burn a blast still adds after gathering power, which a point from the internal buffer can take 1 off.
+  const burnLeft = Math.max(0, (picked?.burn || 0) - (a.gather?.find((g) => g.value === gather)?.less || 0));
+  const canBuffer = a.buffer?.left > 0 && burnLeft > 0;
   const creatures = useShapes(open ? picked?.creature : null);
   const [creature, setCreature] = useState('');
   const on = a.active.length > 0;
@@ -43,14 +47,15 @@ function ActionLine({ a, ch, party, busy, onStart }) {
   const needsForm = a.options || a.target || (a.party && party.some((p) => p.id !== ch.id));
   const what = [describeBonuses(a.bonuses || []), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
   const go = () => {
-    onStart(a, { ...(a.options && { choice }), ...(a.target && { target }), ...(a.party && { allies }), ...(picked?.creature && { creature }), ...(a.gather && { gather }) });
+    onStart(a, { ...(a.options && { choice }), ...(a.target && { target }), ...(a.party && { allies }), ...(picked?.creature && { creature }), ...(a.gather && { gather }), ...(canBuffer && fromBuffer && { buffer: true }) });
     setOpen(false);
     setTarget('');
     setGather('none');
+    setFromBuffer(false);
   };
   // Out of uses, unless a pick costs nothing (a blast with no infusion, inspiration on a trained Knowledge check).
   const short = a.daily && !a.regain && !a.burnCost && !a.options?.some((o) => o.cost === 0) && a.daily.left < (a.cost === 'all' ? 1 : Number(a.cost) || 1);
-  const why = a.waiting ? (a.needs?.includes('bloodrage') ? 'Only while bloodraging' : 'Only while raging') : a.spent ? 'Already used this rage' : full ? 'Already on'
+  const why = a.full ? 'The buffer is full' : a.waiting ? (a.needs?.includes('bloodrage') ? 'Only while bloodraging' : 'Only while raging') : a.spent ? 'Already used this rage' : full ? 'Already on'
     : a.regain ? (a.daily && a.daily.left >= a.daily.max ? 'Already full' : null)
       : short ? (a.cost > 1 ? `Takes ${a.cost} ${a.daily.unit}` : `No ${a.daily.unit} left today`) : blocked ? `Not while ${blocked}` : null;
   return (
@@ -62,7 +67,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
         {a.powers?.length > 0 && <div className="muted small">{a.powersLabel || 'Rage powers'}: {a.powers.join(', ')}</div>}
         <div className="muted small">
           {[a.needs && (a.needs.includes('bloodrage') ? 'while bloodraging' : 'while raging'), a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
-            a.cost && `costs ${a.cost === 'all' ? 'all' : a.cost} ${a.daily?.unit === 'points' && a.cost === 1 ? 'point' : a.daily?.unit || ''}`,
+            a.cost && `costs ${a.cost === 'all' ? 'all' : a.cost} ${a.cost === 1 ? (a.daily?.unit || '').replace(/^(\w+)s\b/, '$1') : a.daily?.unit || ''}`,
             a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
             a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} rounds`,
             a.afterEnd && `${a.afterEnd.condition} afterward`, on && 'on now'].filter(Boolean).join(' · ')}
@@ -98,6 +103,11 @@ function ActionLine({ a, ch, party, busy, onStart }) {
               <select value={gather} onChange={(e) => setGather(e.target.value)}>
                 {a.gather.map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
               </select>
+            </label>
+          )}
+          {canBuffer && (
+            <label className="inline-label small">
+              <input type="checkbox" checked={fromBuffer} onChange={(e) => setFromBuffer(e.target.checked)} /> Spend 1 point from the internal buffer for 1 burn ({a.buffer.left} stored)
             </label>
           )}
           {a.target && (

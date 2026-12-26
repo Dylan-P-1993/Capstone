@@ -207,14 +207,15 @@ characters.patch('/:id/wear', wrap(async (req, res) => {
 }));
 
 // PATCH /api/characters/:id/daily { key, used }  ->  { daily: [...] }
-// Uses spent today of one ability with daily uses (see dailyUses.js), from 0 up to the most it has.
+// Uses spent today of one ability with daily uses (see dailyUses.js), from 0 up to the most it has. A stored row (an
+// internal buffer) keeps the points held, so it saves the room left taken from the most.
 characters.patch('/:id/daily', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   const a = (c.sheet.daily || []).find((x) => x.key === req.body.key);
   if (!a) throw new HttpError(400, `${c.name} has no ability like that to count`);
   const used = Number(req.body.used);
   if (!Number.isInteger(used) || used < 0 || used > a.max) throw new HttpError(400, `Uses spent must be from 0 to ${a.max}`);
-  await query('UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb($2::int)), updated_at = now() WHERE id = $3', [a.key, used, c.id]);
+  await query('UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb($2::int)), updated_at = now() WHERE id = $3', [a.key, a.stored ? a.max - used : used, c.id]);
   res.json({ daily: c.sheet.daily.map((x) => (x.key === a.key ? { ...x, used } : x)) });
 }));
 
