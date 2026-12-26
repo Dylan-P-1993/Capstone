@@ -5,7 +5,8 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
-import { touchEncounter, tickEffects, addCondition, tickConditions, startTurn } from '../lib/combat.js';
+import { touchEncounter, tickEffects, addCondition, tickConditions, startTurn, syncCombat, healNonlethal, hurtNonlethal } from '../lib/combat.js';
+import { nonlethalCondition, takeNonlethal } from '../../../shared/pf1e/nonlethal.js';
 import { describeConditions, monsterAc } from '../../../shared/pf1e/conditions.js';
 import { SITUATIONS, checkBonus, concentrationDc, describeCheck, monsterCasting } from '../../../shared/pf1e/concentration.js';
 
@@ -15,6 +16,12 @@ const d20 = () => randomInt(1, 21);
 // Turn order: highest initiative first, and whoever was added first wins a tie. Anyone not rolled yet goes last.
 const ORDER = 'ORDER BY c.initiative DESC NULLS LAST, c.id';
 
+
+/** The condition a combatant's nonlethal damage gives, as a list of none or one, unless it already has it. */
+function autoCondition(c) {
+  const name = nonlethalCondition(c.hp_current, c.nonlethal || 0);
+  return name && !c.conditions.some((k) => k.name === name) ? [{ id: `auto-${name}`, name, why: 'nonlethal damage' }] : [];
+}
 
 /** Loads an encounter with its combatants in turn order, each with their conditions. */
 async function loadEncounter(db, id) {
@@ -66,15 +73,17 @@ async function loadEncounter(db, id) {
       hpMax: c.hp_max,
       armorClass: c.armor_class,
       hpHidden: c.hp_hidden,
-      conditions: c.conditions,
+      nonlethal: c.nonlethal || 0,
+      // Staggered or unconscious from nonlethal damage, which comes and goes with the damage.
+      conditions: [...c.conditions, ...autoCondition(c)],
       effects: c.effects,
       level: c.level,
       xp: c.monster_xp ? parseMonster({ stats: { xp: c.monster_xp } }).xp : null,
       caster: Boolean(c.caster),
       // What the conditions do, in words, and a monster's AC with them (a character's sheet already counts them).
-      conditionEffects: describeConditions(c.conditions.map((k) => k.name)),
+      conditionEffects: describeConditions([...c.conditions, ...autoCondition(c)].map((k) => k.name)),
       acWithConditions: c.monster_id && c.armor_class !== null
-        ? monsterAc(c.armor_class, c.conditions.map((k) => k.name), Math.floor(((Number(c.monster_dex) || 10) - 10) / 2)) : null,
+        ? monsterAc(c.armor_class, [...c.conditions, ...autoCondition(c)].map((k) => k.name), Math.floor(((Number(c.monster_dex) || 10) - 10) / 2)) : null,
     })),
   };
 }
@@ -86,7 +95,7 @@ function forPlayers(enc) {
     combatants: enc.combatants.map((c) => {
       if (c.characterId) return c;
       const hidden = c.hpHidden
-        ? { hpCurrent: null, hpMax: null, health: healthWord(c.hpCurrent, c.hpMax) }
+        ? { hpCurrent: null, hpMax: null, nonlethal: null, health: healthWord(c.hpCurrent, c.hpMax) }
         : {};
       return { ...c, ...hidden, armorClass: null, acWithConditions: null, xp: null, caster: false };
     }),
@@ -141,16 +150,16 @@ function wholeNumber(value, name, min, max) {
 /** A character's row in a fight, with their HP and AC from their sheet. */
 const characterRow = (ch, initiative) => ({
   monster_id: null, character_id: ch.id, name: ch.name.slice(0, 100), initiative,
-  hp_current: ch.sheet.hp.current, hp_max: ch.sheet.hp.max, armor_class: ch.sheet.ac.total, hp_hidden: false,
+  hp_current: ch.sheet.hp.current, hp_max: ch.sheet.hp.max, armor_class: ch.sheet.ac.total, hp_hidden: false, nonlethal: ch.sheet.hp.nonlethal,
 });
 
 /** Adds rows to a fight in one go. */
 const insertCombatants = (db, encounterId, rows) =>
   db.query(
-    `INSERT INTO combatants (encounter_id, character_id, monster_id, name, initiative, hp_current, hp_max, armor_class, hp_hidden)
-     SELECT $1, x.character_id, x.monster_id, x.name, x.initiative, x.hp_current, x.hp_max, x.armor_class, x.hp_hidden
+    `INSERT INTO combatants (encounter_id, character_id, monster_id, name, initiative, hp_current, hp_max, armor_class, hp_hidden, nonlethal)
+     SELECT $1, x.character_id, x.monster_id, x.name, x.initiative, x.hp_current, x.hp_max, x.armor_class, x.hp_hidden, coalesce(x.nonlethal, 0)
      FROM json_to_recordset($2::json) AS x(character_id INT, monster_id TEXT, name TEXT, initiative INT,
-       hp_current INT, hp_max INT, armor_class INT, hp_hidden BOOLEAN)`,
+       hp_current INT, hp_max INT, armor_class INT, hp_hidden BOOLEAN, nonlethal INT)`,
     [encounterId, JSON.stringify(rows)]);
 
 /** The campaign's characters who aren't in this fight yet, loaded with their sheets. */
@@ -432,16 +441,19 @@ encounters.post('/:id/next-turn', wrap(async (req, res) => {
 export const combatants = Router();
 combatants.use(requireUser);
 
-// PATCH { initiative?, name?, armorClass?, hpHidden?, hpCurrent?, hpMax?, damage?, heal? }  (GM only)
-// A character's HP change is saved to their sheet too, and damage comes off their temporary HP first.
+// PATCH { initiative?, name?, armorClass?, hpHidden?, hpCurrent?, hpMax?, damage?, heal?, nonlethal? }  (GM only)
+// A character's HP change is saved to their sheet too, and damage comes off their temporary HP first. nonlethal is
+// nonlethal damage taken (past max HP it's lethal), and healing takes as much off it (see nonlethal.js).
 combatants.patch('/:id', wrap(async (req, res) => {
   const { c, isGM } = await combatantFor(req);
   if (!isGM) throw new HttpError(403, 'Only the GM can do that');
   const b = req.body;
   const next = {
     initiative: c.initiative, name: c.name, armor_class: c.armor_class, hp_hidden: c.hp_hidden,
-    hp_current: c.hp_current, hp_max: c.hp_max, hp_temp: c.hp_temp ?? 0,
+    hp_current: c.hp_current, hp_max: c.hp_max, hp_temp: c.hp_temp ?? 0, nonlethal: c.nonlethal || 0,
   };
+  const heal = b.heal === undefined ? 0 : wholeNumber(b.heal, 'Healing', 0, 9999);
+  const hurt = b.nonlethal === undefined ? 0 : wholeNumber(b.nonlethal, 'Nonlethal damage', 0, 9999);
   if (b.initiative !== undefined) next.initiative = wholeNumber(b.initiative, 'Initiative', -50, 99);
   if (b.name !== undefined) next.name = requireText(b.name, 'Name', 100);
   if (b.armorClass !== undefined) next.armor_class = wholeNumber(b.armorClass, 'AC', 0, 99);
@@ -458,13 +470,20 @@ combatants.patch('/:id', wrap(async (req, res) => {
     }
     next.hp_current -= damage;
   }
-  if (b.heal !== undefined) next.hp_current = Math.min(next.hp_max, next.hp_current + wholeNumber(b.heal, 'Healing', 0, 9999));
+  if (b.heal !== undefined) next.hp_current = Math.min(next.hp_max, next.hp_current + heal);
+  // A monster keeps its nonlethal damage here; a character's is on their sheet (below).
+  if (!c.character_id) {
+    next.nonlethal = Math.max(0, next.nonlethal - heal);
+    const r = takeNonlethal(next.hp_max, next.nonlethal, hurt);
+    next.nonlethal += r.nonlethal;
+    next.hp_current -= r.lethal;
+  }
 
   await transaction(async (client) => {
     await client.query(
-      `UPDATE combatants SET initiative = $1, name = $2, armor_class = $3, hp_hidden = $4, hp_current = $5, hp_max = $6
+      `UPDATE combatants SET initiative = $1, name = $2, armor_class = $3, hp_hidden = $4, hp_current = $5, hp_max = $6, nonlethal = $8
        WHERE id = $7`,
-      [next.initiative, next.name, next.armor_class, next.hp_hidden, next.hp_current, next.hp_max, c.id]);
+      [next.initiative, next.name, next.armor_class, next.hp_hidden, next.hp_current, next.hp_max, c.id, next.nonlethal]);
     if (c.character_id) {
       await client.query(
         'UPDATE characters SET hp_current = $1, hp_temp = $2, updated_at = now() WHERE id = $3',
@@ -472,6 +491,9 @@ combatants.patch('/:id', wrap(async (req, res) => {
       // The same character might be waiting in another encounter, so keep that one in step too.
       await client.query(
         "UPDATE combatants SET hp_current = $1 WHERE character_id = $2 AND id <> $3", [next.hp_current, c.character_id, c.id]);
+      await healNonlethal(client, c.character_id, heal);
+      if (hurt) await hurtNonlethal(client, await loadCharacter(client, c.character_id), hurt);
+      if (heal || hurt) await syncCombat(client, c.character_id);
     }
     await touchEncounter(client, c.encounter_id);
   });

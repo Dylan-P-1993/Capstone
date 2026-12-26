@@ -8,7 +8,7 @@ import { usableOf } from '../../../shared/pf1e/homebrew.js';
 import { displaced, freeSpot, spotsFor } from '../../../shared/pf1e/slots.js';
 import { isMaterialFor } from '../../../shared/pf1e/materials.js';
 import { cleanSpecial } from '../../../shared/pf1e/specialAbilities.js';
-import { syncCombat, changingEffects, addCondition, finishEffects } from '../lib/combat.js';
+import { syncCombat, changingEffects, addCondition, finishEffects, healNonlethal } from '../lib/combat.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
@@ -29,9 +29,13 @@ async function applyEffect(client, target, effect, cl, name, source) {
   if (r.heal) {
     const healed = Math.max(0, Math.min(r.heal.amount, hp.max - hp.current));
     await client.query('UPDATE characters SET hp_current = $1 WHERE id = $2', [hp.current + healed, target.id]);
+    // The same amount comes off nonlethal damage (but not burn's).
+    const eased = Math.min(r.heal.amount, hp.nonlethal - (hp.fromBurn || 0));
+    await healNonlethal(client, target.id, r.heal.amount);
     parts.push(healed < r.heal.amount
       ? `rolled ${r.heal.amount} (${r.heal.text}) and healed ${healed} HP, up to full`
       : `healed ${healed} HP (${r.heal.text})`);
+    if (eased > 0) parts.push(`healed ${eased} nonlethal damage`);
   }
   if (r.temp) {
     // Temporary HP from different spells don't add up: the bigger amount counts.
@@ -439,6 +443,30 @@ export function addMagicRoutes(router, loadForUser) {
     });
     const after = effect.ability?.afterEnd;
     await reply(req, res, `${effect.name} ended.${after ? ` ${c.name} is ${after.condition} now.` : ''}`);
+  }));
+
+  // POST /:id/hour  ->  an hour passes: 1 nonlethal damage per level heals (burn's stays), and spells, abilities and
+  // conditions with an hour or less left run out.
+  router.post('/:id/hour', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const HOUR = 600;
+    const message = await transaction(async (client) => {
+      const eased = Math.min(c.sheet.level, c.sheet.hp.nonlethal - (c.sheet.hp.fromBurn || 0));
+      await healNonlethal(client, c.id, c.sheet.level);
+      const { rows: done } = await client.query(
+        'SELECT id, name, ability FROM character_effects WHERE character_id = $1 AND rounds_left <= $2', [c.id, HOUR]);
+      await changingEffects(client, c.id, () => finishEffects(client, c.id, done));
+      const { rows: gone } = await client.query(
+        'DELETE FROM character_conditions WHERE character_id = $1 AND rounds_remaining <= $2 RETURNING name', [c.id, HOUR]);
+      await syncCombat(client, c.id);
+      const parts = [
+        eased > 0 ? `heals ${eased} nonlethal damage` : null,
+        done.length ? `${listWords(done.map((e) => e.name))} ${done.length === 1 ? 'ends' : 'end'}` : null,
+        gone.length ? `${listWords(gone.map((k) => k.name))} ${gone.length === 1 ? 'wears' : 'wear'} off` : null,
+      ].filter(Boolean);
+      return parts.length ? `An hour passes for ${c.name}: ${listWords(parts)}.` : `An hour passes for ${c.name}.`;
+    });
+    await reply(req, res, message);
   }));
 
   // POST /:id/rest  ->  a night's rest: spells, mythic power and daily abilities come back, effects end, and 1 HP per level heals

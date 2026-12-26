@@ -5,6 +5,7 @@ import { requireUser, requireMember, requireAccount } from '../middleware/auth.j
 import { loadCharacter } from '../lib/characterSheet.js';
 import { buildProblems, validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 import { touchEncounter } from './encounters.js';
+import { syncCombat, healNonlethal, hurtNonlethal } from '../lib/combat.js';
 import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement.js';
 import { addMagicRoutes } from './characterMagic.js';
 import { addActionRoutes } from './characterActions.js';
@@ -125,8 +126,9 @@ characters.get('/:id', wrap(async (req, res) => {
   res.json({ character: await loadForUser(req) });
 }));
 
-// PATCH /api/characters/:id/hp { hpCurrent?, hpTemp? } or { damage } or { heal }
-// Damage comes off temporary HP first. HP can drop below 0, which means the character is dying.
+// PATCH /api/characters/:id/hp { hpCurrent?, hpTemp? } or { damage } or { heal } or { nonlethal }  ->  { hp, character }
+// Damage comes off temporary HP first. HP can drop below 0, which means the character is dying. Healing takes as much
+// off nonlethal damage too; nonlethal damage past max HP is lethal (see nonlethal.js).
 characters.patch('/:id/hp', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   const max = c.sheet.hp.max;
@@ -144,16 +146,18 @@ characters.patch('/:id/hp', wrap(async (req, res) => {
   if (req.body.heal !== undefined) current = Math.min(max, current + Math.max(0, int(req.body.heal, 'Healing')));
   if (req.body.hpCurrent !== undefined) current = Math.min(max, int(req.body.hpCurrent, 'Current HP'));
   if (req.body.hpTemp !== undefined) temp = Math.max(0, int(req.body.hpTemp, 'Temporary HP'));
+  const nonlethal = req.body.nonlethal === undefined ? 0 : Math.max(0, int(req.body.nonlethal, 'Nonlethal damage'));
   await transaction(async (client) => {
     await client.query(
       'UPDATE characters SET hp_current = $1, hp_temp = $2, updated_at = now() WHERE id = $3',
       [current, temp, c.id]);
+    if (req.body.heal !== undefined) await healNonlethal(client, c.id, Math.max(0, int(req.body.heal, 'Healing')));
+    if (nonlethal) await hurtNonlethal(client, await loadCharacter(client, c.id), nonlethal);
     // If the character is in a fight, the tracker shows the new HP too.
-    const { rows } = await client.query(
-      'UPDATE combatants SET hp_current = $1 WHERE character_id = $2 RETURNING encounter_id', [current, c.id]);
-    for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
+    await syncCombat(client, c.id);
   });
-  res.json({ hp: { max, current, temp } });
+  const character = await loadForUser(req);
+  res.json({ hp: character.sheet.hp, character });
 }));
 
 // PATCH /api/characters/:id/purse { purseCp }  ->  { purseCp }: the money the character carries, in copper pieces
@@ -199,14 +203,18 @@ characters.patch('/:id/wear', wrap(async (req, res) => {
   const nonlethal = b.nonlethal === undefined ? undefined : Number(b.nonlethal);
   if (levels !== undefined && (!Number.isInteger(levels) || levels < 0 || levels > 40)) throw new HttpError(400, 'Negative levels must be from 0 to 40');
   if (nonlethal !== undefined && (!Number.isInteger(nonlethal) || nonlethal < 0 || nonlethal > 10000)) throw new HttpError(400, 'Nonlethal damage must be 0 or more');
-  await query(
-    `UPDATE characters SET ability_damage = COALESCE($2, ability_damage), ability_drain = COALESCE($3, ability_drain),
-       negative_levels = COALESCE($4, negative_levels), nonlethal = COALESCE($5, nonlethal), updated_at = now() WHERE id = $1`,
-    [c.id, damage ?? null, drain ?? null, levels ?? null, nonlethal ?? null]);
+  // nonlethal sets the nonlethal damage kept by hand (burn's is counted from the burn), so 0 clears it.
+  await transaction(async (client) => {
+    await client.query(
+      `UPDATE characters SET ability_damage = COALESCE($2, ability_damage), ability_drain = COALESCE($3, ability_drain),
+         negative_levels = COALESCE($4, negative_levels), nonlethal = COALESCE($5, nonlethal), updated_at = now() WHERE id = $1`,
+      [c.id, damage ?? null, drain ?? null, levels ?? null, nonlethal ?? null]);
+    await syncCombat(client, c.id);
+  });
   res.json({ character: await loadForUser(req) });
 }));
 
-// PATCH /api/characters/:id/daily { key, used }  ->  { daily: [...] }
+// PATCH /api/characters/:id/daily { key, used }  ->  { daily: [...], character }
 // Uses spent today of one ability with daily uses (see dailyUses.js), from 0 up to the most it has. A stored row (an
 // internal buffer) keeps the points held, so it saves the room left taken from the most.
 characters.patch('/:id/daily', wrap(async (req, res) => {
@@ -215,8 +223,12 @@ characters.patch('/:id/daily', wrap(async (req, res) => {
   if (!a) throw new HttpError(400, `${c.name} has no ability like that to count`);
   const used = Number(req.body.used);
   if (!Number.isInteger(used) || used < 0 || used > a.max) throw new HttpError(400, `Uses spent must be from 0 to ${a.max}`);
-  await query('UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb($2::int)), updated_at = now() WHERE id = $3', [a.key, a.stored ? a.max - used : used, c.id]);
-  res.json({ daily: c.sheet.daily.map((x) => (x.key === a.key ? { ...x, used } : x)) });
+  await transaction(async (client) => {
+    await client.query('UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb($2::int)), updated_at = now() WHERE id = $3', [a.key, a.stored ? a.max - used : used, c.id]);
+    // Burn is nonlethal damage, which the tracker shows.
+    if (a.nonlethalEach) await syncCombat(client, c.id);
+  });
+  res.json({ daily: c.sheet.daily.map((x) => (x.key === a.key ? { ...x, used } : x)), character: await loadForUser(req) });
 }));
 
 // PATCH /api/characters/:id { name?, alignment?, str?, dex?, con?, int?, wis?, cha? }

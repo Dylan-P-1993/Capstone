@@ -1,18 +1,37 @@
 // Keeps fights and character sheets in step: HP, AC, and effects counting down each round.
 import { loadCharacter } from './characterSheet.js';
 import { addingCondition } from '../../../shared/pf1e/conditions.js';
+import { takeNonlethal } from '../../../shared/pf1e/nonlethal.js';
 
 /** Marks the fight as changed, so players polling for it know to load it again. */
 export const touchEncounter = (db, encounterId) =>
   db.query('UPDATE encounters SET updated_at = clock_timestamp() WHERE id = $1', [encounterId]);
 
-/** Shows a character's new HP and AC in any fight they're in. */
+/** Shows a character's new HP, nonlethal damage and AC in any fight they're in. */
 export async function syncCombat(client, id) {
   const c = await loadCharacter(client, id);
   const { rows } = await client.query(
-    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3 WHERE character_id = $4 RETURNING encounter_id',
-    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id]);
+    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3, nonlethal = $5 WHERE character_id = $4 RETURNING encounter_id',
+    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id, c.sheet.hp.nonlethal]);
   for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
+}
+
+/** Healing takes the same amount off a character's nonlethal damage (burn's stays until the burn goes). */
+export async function healNonlethal(client, id, amount) {
+  if (amount > 0) await client.query('UPDATE characters SET nonlethal = greatest(0, nonlethal - $2) WHERE id = $1', [id, amount]);
+}
+
+/**
+ * n nonlethal damage to a character (loaded with their sheet): what would pass max HP is lethal, and comes off
+ * temporary HP first. Returns { nonlethal, lethal }.
+ */
+export async function hurtNonlethal(client, c, n) {
+  const { max, current, temp, nonlethal } = c.sheet.hp;
+  const r = takeNonlethal(max, nonlethal, n);
+  const fromTemp = Math.min(temp, r.lethal);
+  await client.query('UPDATE characters SET nonlethal = nonlethal + $2, hp_temp = $3, hp_current = $4, updated_at = now() WHERE id = $1',
+    [c.id, r.nonlethal, temp - fromTemp, current - (r.lethal - fromTemp)]);
+  return r;
 }
 
 /**

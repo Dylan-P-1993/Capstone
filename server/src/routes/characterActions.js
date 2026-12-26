@@ -3,7 +3,7 @@
 import { HttpError, wrap, requireText } from '../lib/http.js';
 import { query, transaction } from '../db/index.js';
 import { loadCharacter } from '../lib/characterSheet.js';
-import { syncCombat, changingEffects, finishEffects } from '../lib/combat.js';
+import { syncCombat, changingEffects, finishEffects, healNonlethal } from '../lib/combat.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { formGrants } from '../../../shared/pf1e/forms.js';
@@ -151,6 +151,7 @@ export function addActionRoutes(router, loadForUser) {
       if (dice || Number.isInteger(a.heal)) {
         healed = dice ? roll(dice).total : a.heal;
         await client.query('UPDATE characters SET hp_current = least($1, COALESCE(hp_current, $1) + $2) WHERE id = $3', [c.sheet.hp.max, healed, c.id]);
+        await healNonlethal(client, c.id, healed);
       }
       // A hunter's second aspect at the same time is paid for by the first.
       if (a.daily && cost !== 0 && !(a.sharedUse && on.length)) {
