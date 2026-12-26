@@ -76,6 +76,8 @@ export function readPlainBonuses(text, from, lv = 1) {
       else out.bonuses.push(b('speed', 'enhancement', Number(m[1])));
       continue;
     }
+    // "increases the monk's base land speed by 30 feet".
+    if ((m = /\bincreases? (?:his|her|its|their|your|the [\w’']+) (?:base )?(?:land )?speed by (\d+) feet/i.exec(s))) { out.bonuses.push(b('speed', 'untyped', Number(m[1]))); continue; }
     if (/\bevasion\b/i.test(s) && /\bgain\b/i.test(s)) note('saves', /improved evasion/i.test(t) ? 'Improved evasion: no damage on a successful Reflex save, half on a failed one' : 'Evasion: no damage on a successful Reflex save for half');
   }
   // The same sense twice (darkvision 60 feet, then 90 at 8th level): the farthest.

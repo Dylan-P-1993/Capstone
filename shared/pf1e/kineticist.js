@@ -48,6 +48,20 @@ export function overflowOf(lv, burn, order = ['dex', 'con', 'str']) {
 export const specialization = (lv) => (lv >= 5 ? 1 + Math.floor((Math.min(lv, 20) - 5) / 3) : 0);
 
 /**
+ * Gather power's choices: how much burn it takes off the blast used. A move action this round takes off 1, a full round
+ * last turn 2, and both 3; supercharge (11th level) takes off 1 more each way.
+ */
+export function gatherOptions(lv) {
+  const up = lv >= 11 ? 1 : 0;
+  return [
+    { value: 'none', label: 'Didn’t gather power', less: 0 },
+    { value: 'move', label: `A move action this round (−${1 + up} burn)`, less: 1 + up },
+    { value: 'full', label: `A full round last turn (−${2 + up} burn)`, less: 2 + up },
+    { value: 'both', label: `A full round last turn and a move action now (−${3 + up} burn)`, less: 3 + up },
+  ];
+}
+
+/**
  * The kinetic blast action's choices: no infusion, or one of the infusions picked, each with the burn it costs after
  * infusion specialization. infusions: [{ name, text }].
  */

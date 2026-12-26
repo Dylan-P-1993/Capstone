@@ -11,7 +11,9 @@ import { bodySize } from './forms.js';
 import { featInfo } from './feats.js';
 import { classFeatures, PIERCING } from './classFeatures.js';
 import { deedsOf } from './deeds.js';
-import { blastsOf, blastDamage, overflowOf, infusionOptions } from './kineticist.js';
+import { blastsOf, blastDamage, overflowOf, infusionOptions, gatherOptions } from './kineticist.js';
+import { kiActions, kiOptionActions, kiPoolLevel, kiStrike } from './ki.js';
+import { inspirationAction } from './inspiration.js';
 import { blessingActions, aspectActions } from './optionActions.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
@@ -618,6 +620,9 @@ export function computeCharacter(c) {
     }
   }
 
+  // The lines a full attack can add attacks to (haste, a ninja's ki).
+  const fullAttack = new Set(attacks);
+
   // Natural attacks: a form's (wild shape), or the race's and class's (a tengu's bite), and any an ability gives while
   // it's on (a rage power's claws). Bestiary rules: secondary ones (and all of them next to weapons) are at −5 (−2 with
   // Multiattack) with half Strength; a lone natural attack adds 1½ × Strength. Weapon Finesse lets Dex hit.
@@ -663,6 +668,14 @@ export function computeCharacter(c) {
       });
     }
     if (overflow?.ignore) note('ac', `Elemental overflow: ${overflow.ignore}% chance to ignore a critical hit or sneak attack`, kin.name);
+  }
+
+  // Extra attacks at the best bonus on a full attack (haste, a ninja's ki), and a monk's ki attack on a flurry.
+  for (const at of attacks) {
+    const more = (fullAttack.has(at) ? fx('extra-attack') : 0) + (at.name === 'Flurry of blows' ? fx('flurry-attack') : 0);
+    if (!more || !at.attacks) continue;
+    at.attacks = [...Array(more).fill(signed(at.bonus)), at.attacks].join('/');
+    at.note = [at.note, `${more} more at the best bonus this round`].filter(Boolean).join('; ');
   }
 
   // Skills.
@@ -801,6 +814,15 @@ export function computeCharacter(c) {
       }
     }
   }
+  // Ki strike: unarmed strikes count as magic (and more as the monk levels) while at least 1 ki point is left.
+  for (const k of classes) {
+    const first = kiPoolLevel(k);
+    const kinds = first != null && !/ninja$/.test(k.id) && kiStrike(k.levels, first);
+    if (!kinds || replacedBy(pickedArchetypes(k, choices)).some((r) => r.base.startsWith('ki pool'))) continue;
+    const pool = daily.find((x) => x.name.toLowerCase() === 'ki pool' && x.key.startsWith(k.id));
+    const said = pool && pool.max - pool.used >= 1 ? `ki strike: counts as ${kinds.join(', ')} for damage reduction` : 'ki strike: needs at least 1 ki point';
+    for (const at of attacks.filter((x) => x.name === 'Unarmed strike' || x.name === 'Flurry of blows')) at.note = [at.note, said].filter(Boolean).join('; ');
+  }
   const actions = [
     ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), {
       m, hd: level, alignment: c.alignment,
@@ -823,14 +845,28 @@ export function computeCharacter(c) {
         return blessingActions(k, picked('blessing').flatMap(({ option }) => option.features.filter((f) => (f.level || 1) <= k.levels).map((f) => ({ name: f.name, text: worked(f) }))));
       }
       if (/classes\/shifter$/.test(k.id)) return aspectActions(k, picked('aspect').map(({ option }) => ({ name: option.name, text: option.features.map(worked).join(' ') })));
+      const gone = replacedBy(pickedArchetypes(k, choices)).map((r) => r.base);
+      // An investigator's inspiration, with the talents that change it (see inspiration.js).
+      if (/classes\/investigator$/.test(k.id)) {
+        if (gone.includes('inspiration')) return [];
+        return [inspirationAction(k, picked('talent').map(({ option }) => ({ name: option.name, text: option.features.map(worked).join(' ') })),
+          k.levels >= 20 && !gone.includes('true inspiration'))];
+      }
+      // What a monk or ninja spends ki on, and the ki powers and ninja tricks picked that spend it (see ki.js).
+      if (kiPoolLevel(k) != null) {
+        const base = kiActions(k, gone);
+        if (!base.length) return [];
+        const picks = [...picked('kiPower'), ...picked('trick')].map(({ option }) => ({ name: option.name, text: option.features.map(worked).join(' ') }));
+        return [...base, ...kiOptionActions(k, picks, base.map((a) => a.key))];
+      }
       return [];
     }),
     // A kinetic blast with an infusion picked: it adds the infusion's burn (less infusion specialization).
     ...(kin ? [{
-      key: 'kinetic-blast', name: 'Kinetic blast', from: kin.name, classId: kin.id, daily: 'Burn', instant: true, burnCost: true,
+      key: 'kinetic-blast', name: 'Kinetic blast', from: kin.name, classId: kin.id, daily: 'Burn', instant: true, burnCost: true, gather: gatherOptions(kin.levels),
       options: infusionOptions(pickedOptions(kin, choices).filter((o) => o.group.key === 'infusion')
         .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, kin.levels, m)?.text || '').join(' ') })), kin.levels),
-      note: 'pick an infusion and its burn is added for you; if you gathered power first, untick that much burn afterward',
+      note: 'pick an infusion and how you gathered power, and the burn left is added for you; gathering needs both hands free, and damage before the blast means a concentration check (DC 10 + damage + the blast’s level) or that burn anyway',
     }] : []),
     ...generalActions({ bab, featIds: feats.map((f) => f.id), acrobaticsRanks: c.skills?.Acrobatics || 0, casterLevel: Math.max(0, ...spells.map((s) => s.casterLevel)) }),
   ].map((a) => {
