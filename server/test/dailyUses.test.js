@@ -14,6 +14,14 @@ test('rage rounds count Con and level, and Extra Rage adds 6 each time', () => {
   assert.deepEqual([rage.max, rage.unit, rage.used], [4 + 2 + 8 + 12, 'rounds', 0]);
 });
 
+test('rage’s own Con and a spell’s don’t add rounds of rage', () => {
+  const rounds = (effects, items = []) => sheet({ classes: [cls('barbarian', 1)], effects, items }).daily.find((a) => a.name === 'Rage').max;
+  const rage = { name: 'Rage', bonuses: [{ stat: 'con', type: 'morale', value: 4 }] };
+  const bears = { name: 'Bear’s endurance', bonuses: [{ stat: 'con', type: 'enhancement', value: 4 }] };
+  assert.equal(rounds([]), 6);
+  assert.equal(rounds([rage, bears]), 6);
+});
+
 test('a paladin smites and lays on hands, and a monk gets ki at 4th level', () => {
   const p = sheet({ classes: [cls('paladin', 7)] }).daily;
   assert.equal(p.find((a) => a.name === 'Smite Evil').max, 3);

@@ -372,6 +372,9 @@ function computeOnce(c) {
     }
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
+  // Rage and spells raising Con don't add rounds of rage, so daily uses count Con without them.
+  const fxCon = fxBase('con') - sumEffects([...wornGear, ...gifts, ...mfx.effects, ...overflowFx])('con');
+  const mDaily = fxCon ? { ...m, con: mod(abilities.con.score - fxCon) - Math.floor((abilities.con.damage || 0) / 2) } : m;
   const scores = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].score]));
   if ((race.traitSpells || []).some((t) => t.minCha && scores.cha < t.minCha)) warnings.push('Fey Magic’s spells need Charisma 11 or more, so they don’t work yet.');
 
@@ -796,12 +799,13 @@ function computeOnce(c) {
     classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
   }));
 
+  const dailyTexts = mDaily === m ? abilityTexts : classAbilities(classes, choices, mDaily);
   const daily = dailyUses({
-    classes, m, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
+    classes, m: mDaily, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
     traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
     replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
     featIds: feats.map((f) => f.id), spells, buffer: buffer && { classId: kin.id, from: kin.name, ...buffer },
-    worked: [...abilityTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
+    worked: [...dailyTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
   });
   // Panache and grit deeds: the ones that work with a point left go into the numbers; the rest spend points (see deeds.js).
   const deeds = deedsOf(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), m);
