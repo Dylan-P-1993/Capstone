@@ -54,7 +54,7 @@ export default function ActiveEffects({ ch, onCharacter }) {
           <button type="button" className="button ghost small" disabled={busy} onClick={rest}>
             Rest for the night
           </button>
-          {/* An hour heals 1 nonlethal damage per level and runs out anything lasting an hour or less. */}
+          {/* An hour heals 1 nonlethal damage per level and runs out anything lasting an hour or less, rage included. */}
           <button type="button" className="button ghost small" disabled={busy} onClick={() => act('/hour')}>
             An hour passes
           </button>

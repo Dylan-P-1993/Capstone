@@ -9,6 +9,7 @@ import { displaced, freeSpot, spotsFor } from '../../../shared/pf1e/slots.js';
 import { isMaterialFor } from '../../../shared/pf1e/materials.js';
 import { cleanSpecial } from '../../../shared/pf1e/specialAbilities.js';
 import { syncCombat, changingEffects, addCondition, finishEffects, healNonlethal } from '../lib/combat.js';
+import { runOut } from '../../../shared/pf1e/time.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
@@ -445,23 +446,27 @@ export function addMagicRoutes(router, loadForUser) {
     await reply(req, res, `${effect.name} ended.${after ? ` ${c.name} is ${after.condition} now.` : ''}`);
   }));
 
-  // POST /:id/hour  ->  an hour passes: 1 nonlethal damage per level heals (burn's stays), and spells, abilities and
-  // conditions with an hour or less left run out.
+  // POST /:id/hour  ->  an hour passes: 1 nonlethal damage per level heals (burn's stays), spells, abilities and
+  // conditions with an hour or less left run out, and rage or a song kept up spends its rounds until it runs out.
   router.post('/:id/hour', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const HOUR = 600;
     const message = await transaction(async (client) => {
       const eased = Math.min(c.sheet.level, c.sheet.hp.nonlethal - (c.sheet.hp.fromBurn || 0));
       await healNonlethal(client, c.id, c.sheet.level);
-      const { rows: done } = await client.query(
-        'SELECT id, name, ability FROM character_effects WHERE character_id = $1 AND rounds_left <= $2', [c.id, HOUR]);
+      const { ending: done, spent, ran } = runOut(c.sheet.effects, c.sheet.daily || [], HOUR);
+      for (const [key, n] of Object.entries(spent)) {
+        await client.query(
+          "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + $2)) WHERE id = $3", [key, n, c.id]);
+      }
       await changingEffects(client, c.id, () => finishEffects(client, c.id, done));
       const { rows: gone } = await client.query(
         'DELETE FROM character_conditions WHERE character_id = $1 AND rounds_remaining <= $2 RETURNING name', [c.id, HOUR]);
       await syncCombat(client, c.id);
       const parts = [
         eased > 0 ? `heals ${eased} nonlethal damage` : null,
-        done.length ? `${listWords(done.map((e) => e.name))} ${done.length === 1 ? 'ends' : 'end'}` : null,
+        ...done.filter((e) => e.id in ran).map((e) => `${e.name} runs out${ran[e.id] ? ` after ${ran[e.id]} more round${ran[e.id] === 1 ? '' : 's'}` : ''}`),
+        ...[done.filter((e) => !(e.id in ran))].filter((d) => d.length).map((d) => `${listWords(d.map((e) => e.name))} ${d.length === 1 ? 'ends' : 'end'}`),
         gone.length ? `${listWords(gone.map((k) => k.name))} ${gone.length === 1 ? 'wears' : 'wear'} off` : null,
       ].filter(Boolean);
       return parts.length ? `An hour passes for ${c.name}: ${listWords(parts)}.` : `An hour passes for ${c.name}.`;
