@@ -55,6 +55,8 @@ export default function Skills({ ch, onCharacter }) {
         <span className={`small ${spent > s.skillRanks.available ? 'error-note' : 'muted'}`}>
           ({spent} of {s.skillRanks.available} ranks)
         </span>
+        {/* Ranks not spent yet are easy to forget, so they're called out. */}
+        {spent < s.skillRanks.available && <span className="small ranks-left">{s.skillRanks.available - spent} to spend</span>}
         {ch.canEdit && !editing && (
           <button type="button" className="link-button small" onClick={start}>Edit ranks</button>
         )}

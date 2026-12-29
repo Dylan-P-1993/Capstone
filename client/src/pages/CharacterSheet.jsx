@@ -359,7 +359,12 @@ export default function CharacterSheet() {
       <Inventory ch={ch} party={party} onCharacter={replace} />
       <Companions ch={ch} />
       <section>
-        <h2>Feats</h2>
+        <h2>
+          Feats
+          {s.featSlots.chosen < s.featSlots.available && (
+            <span className="small ranks-left">{s.featSlots.available - s.featSlots.chosen} to pick{ch.canEdit ? ' (change the build)' : ''}</span>
+          )}
+        </h2>
         <ul className="feat-list">
           {feats.map((f) => (
             <li key={`${f.id}|${f.choice}`}>

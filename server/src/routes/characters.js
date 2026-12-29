@@ -67,11 +67,11 @@ characters.use(requireUser);
 // GET  ->  all my characters, in a campaign or not
 characters.get('/', wrap(async (req, res) => {
   const { rows } = await query(
-    `SELECT ch.id, c.name AS campaign_name FROM characters ch
+    `SELECT ch.id, ch.levels_ready, c.name AS campaign_name FROM characters ch
      LEFT JOIN campaigns c ON c.id = ch.campaign_id
      WHERE ch.user_id = $1 AND ch.npc_of IS NULL ORDER BY ch.id`, [req.user.id]);
   const mine = await Promise.all(rows.map(async (r) => ({
-    ...summary(await loadCharacter({ query }, r.id)), campaignName: r.campaign_name,
+    ...summary(await loadCharacter({ query }, r.id)), campaignName: r.campaign_name, levelsReady: r.levels_ready,
   })));
   res.json({ characters: mine });
 }));

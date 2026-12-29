@@ -181,6 +181,7 @@ input:focus, select:focus, textarea:focus {
 .rule-list.compact li { padding: 0.35rem 0; }
 .rule-name { font-family: var(--display); font-size: 1.2rem; }
 .rule-book { margin-left: 0.6rem; font-size: 0.9rem; }
+.ranks-left { margin-left: 0.4rem; font-family: var(--caps); color: var(--rubric); }
 .rule-cr { margin-left: 0.6rem; font-family: var(--caps); font-size: 0.85rem; color: var(--rubric); }
 .rule-summary { margin: 0.2rem 0 0; color: var(--ink-soft); }
 /* In lists, long summaries stop after three lines. The whole text is on the rule's own page. */
@@ -272,6 +273,7 @@ input:focus, select:focus, textarea:focus {
 .leveling-box .note { margin: 0; }
 .char-xp { font-size: 0.95rem; }
 .ready-badge { font-family: var(--caps); font-size: 0.8rem; padding: 0 0.45em; border-radius: 999px; color: var(--parchment-light); background: var(--green); }
+.campaign-card .ready-badge { justify-self: start; }
 .award-row { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.25rem; }
 .award-row input { width: 6.5rem; padding: 0.2rem 0.4rem; }
 .sheet-name { font-size: 2.2rem; margin: 0; }

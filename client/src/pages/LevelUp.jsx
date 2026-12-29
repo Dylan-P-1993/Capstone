@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
@@ -26,6 +26,11 @@ export default function LevelUp() {
   const { characterId } = useParams();
   const character = useApi(`/characters/${characterId}`);
   const options = useApi('/rules/character-options');
+  // The browser tab names who's leveling up.
+  const name = character.data?.character.name;
+  useEffect(() => {
+    if (name) document.title = `Level up ${name} · Grimoire`;
+  }, [name]);
 
   if (character.loading || options.loading) return <Loading />;
   const error = character.error || options.error;

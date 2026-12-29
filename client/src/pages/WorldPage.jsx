@@ -26,6 +26,12 @@ export default function WorldPage({ library = false }) {
   const tabId = library ? 'items' : chosenTab ?? openPage?.tabId ?? tabs[0]?.id ?? null;
   const tab = tabs.find((t) => t.id === tabId);
 
+  // The browser tab names the open page, like "Saltmarsh Landing · The Sunken Crown".
+  const openTitle = openPage?.title;
+  useEffect(() => {
+    if (openTitle) document.title = `${openTitle} · ${campaign.name} · Grimoire`;
+  }, [openTitle, campaign.name]);
+
   // On a phone the page opens below the long list, so it's scrolled into view.
   const openId = openPage?.id;
   useEffect(() => {

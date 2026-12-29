@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Spread } from '../components/Book.jsx';
 import { characterPath } from '../paths.js';
@@ -114,6 +114,11 @@ export default function CharacterCreator({ npc = false }) {
   const { id: campaignId, characterId: id } = useParams();
   const options = useApi('/rules/character-options');
   const existing = useApi(id ? `/characters/${id}` : null);
+  // The browser tab names whose build is changing.
+  const name = existing.data?.character.name;
+  useEffect(() => {
+    if (name) document.title = `Change ${name}’s build · Grimoire`;
+  }, [name]);
 
   if (options.loading || existing.loading) return <Loading />;
   const error = options.error || existing.error;

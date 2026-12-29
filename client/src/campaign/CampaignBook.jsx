@@ -62,9 +62,10 @@ export default function CampaignBook() {
   const campaignName = fresh.data?.campaign.name;
   useEffect(() => {
     if (!campaignName) return;
-    const label = tabs.find(([path]) => path === section)?.[1] || (section === 'characters' ? 'Character' : 'Campaign');
+    const label = pathname.endsWith('/world/npc/new') ? 'Make an NPC'
+      : tabs.find(([path]) => path === section)?.[1] || (section === 'characters' ? 'Character' : 'Campaign');
     document.title = `${label} · ${campaignName} · Grimoire`;
-  }, [campaignName, section, tabs]);
+  }, [campaignName, section, tabs, pathname]);
 
   // Save my characters in this campaign, so their sheets open even without a connection.
   const myCharacterIds = fresh.data?.members.find((m) => m.id === user.id)?.characters.map((c) => c.id).join(',') ?? '';

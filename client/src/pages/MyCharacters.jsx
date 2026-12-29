@@ -34,6 +34,7 @@ export default function MyCharacters() {
                   <Link to={characterPath(c)} className="campaign-card">
                     <span className="campaign-name">{c.name}</span>
                     <span className="role-badge">Level {c.level}</span>
+                    {c.levelsReady > 0 && <span className="ready-badge">level waiting</span>}
                     <span className="muted campaign-meta">
                       {c.race} {c.classes.map((k) => `${k.name} ${k.levels}`).join(' / ')} · HP {c.hp.current}/{c.hp.max} · AC{' '}
                       {c.ac}
