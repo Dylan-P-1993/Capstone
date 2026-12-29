@@ -43,7 +43,9 @@ export default function CreatureBuilder({ editing, onSaved, onCancel }) {
   const setAbility = (k, v) => set({ abilities: { ...f.abilities, [k]: v } });
   const setAttack = (i, changes) => set({ attacks: f.attacks.map((a, n) => (n === i ? { ...a, ...changes } : a)) });
   const checked = useMemo(() => cleanCreature(fromForm(f)), [f]);
-  const built = useMemo(() => (checked.creature ? buildCreature(checked.creature) : null), [checked]);
+  // The numbers show from the start, before it has a name.
+  const preview = useMemo(() => (f.name.trim() ? checked : cleanCreature(fromForm({ ...f, name: 'Unnamed' }))), [f, checked]);
+  const built = useMemo(() => (preview.creature ? buildCreature(preview.creature) : null), [preview]);
   const type = TYPES[f.type];
 
   // Starts again from the Bestiary's tables for the CR, type and size picked, keeping the name and words.
@@ -79,7 +81,7 @@ export default function CreatureBuilder({ editing, onSaved, onCancel }) {
       <h2 id="builder-heading">{editing ? `Change ${editing.name}` : 'Make a creature'}</h2>
       <p className="muted small">
         Built with the Bestiary’s monster creation rules: pick its CR, type and size, start from the tables, then change anything.
-        The numbers on the right show how close it comes to its CR.
+        The numbers under the form show how close it comes to its CR.
       </p>
       <div className="item-form-row">
         <label className="grow">Name<input {...field('name')} maxLength={100} placeholder="Like Cinder Hound" required /></label>

@@ -96,11 +96,11 @@ const forViewer = (c, role) => (role === 'gm' ? c : { ...c, unidentified: c.unid
  */
 async function loadForUser(req, { write = false } = {}) {
   const c = await loadCharacter({ query }, idParam(req.params.id));
-  if (!c) throw new HttpError(404, 'Character not found');
+  if (!c) throw new HttpError(404, 'This character doesn’t exist any more, or it isn’t yours to open');
   const progressFor = (campaign, isGM) =>
     levelUpStatus({ level: c.sheet.level, xp: c.xp, levelsReady: c.levelsReady, campaign, isGM });
   if (c.campaignId === null) {
-    if (c.userId !== req.user.id) throw new HttpError(404, 'Character not found');
+    if (c.userId !== req.user.id) throw new HttpError(404, 'This character doesn’t exist any more, or it isn’t yours to open');
     // An NPC is only ever seen by the GM who made it.
     return { ...forViewer(c, c.npcOf ? 'gm' : null), canEdit: true, viewerRole: c.npcOf ? 'gm' : null, progress: progressFor(null, Boolean(c.npcOf)) };
   }
@@ -108,7 +108,7 @@ async function loadForUser(req, { write = false } = {}) {
     `SELECT m.role, c.advancement, c.xp_speed, c.players_level_up FROM campaign_members m
      JOIN campaigns c ON c.id = m.campaign_id WHERE m.campaign_id = $1 AND m.user_id = $2`, [c.campaignId, req.user.id]);
   const role = rows[0]?.role;
-  if (!role) throw new HttpError(404, 'Character not found');
+  if (!role) throw new HttpError(404, 'This character doesn’t exist any more, or it isn’t yours to open');
   const canEdit = c.userId === req.user.id || role === 'gm';
   if (write && !canEdit) throw new HttpError(403, 'You can only change your own characters');
   return { ...forViewer(c, role), canEdit, viewerRole: role, progress: progressFor(levelingOf(rows[0]), role === 'gm') };
@@ -285,7 +285,7 @@ characters.get('/:id/progress', wrap(async (req, res) => {
      WHERE ch.id = $1`, [idParam(req.params.id), req.user.id]);
   const r = rows[0];
   // Same rule as loadForUser: no campaign means only the owner; otherwise any member.
-  if (!r || (r.campaign_id === null ? r.user_id !== req.user.id : !r.role)) throw new HttpError(404, 'Character not found');
+  if (!r || (r.campaign_id === null ? r.user_id !== req.user.id : !r.role)) throw new HttpError(404, 'This character doesn’t exist any more, or it isn’t yours to open');
   const progress = levelUpStatus({
     level: r.level, xp: r.xp, levelsReady: r.levels_ready, campaign: r.campaign_id === null ? null : levelingOf(r), isGM: r.role === 'gm',
   });

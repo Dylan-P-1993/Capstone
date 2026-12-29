@@ -8,6 +8,7 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { prepareBody, statRows } from '../rules/ruleText.js';
 import { parseMonster } from '../../../shared/pf1e/monster.js';
 import CreatureBuilder from '../homebrew/CreatureBuilder.jsx';
+import { minusSigns } from '../../../shared/pf1e/words.js';
 
 const PAGE_SIZE = 25;
 
@@ -77,7 +78,7 @@ export default function BestiaryPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="e.g. goblin, dragon, undead"
+            placeholder="Like goblin, dragon, undead"
           />
           {results.loading && <Loading label="Searching…" />}
           <ErrorNote error={results.error} onRetry={results.reload} />
@@ -94,6 +95,7 @@ export default function BestiaryPage() {
                   onClick={() => change('entry', r.id)}
                 >
                   <span className="rule-name">{r.name}</span>
+                  {r.cr && <span className="rule-cr">CR {r.cr}</span>}
                   <span className="rule-book">{r.source_book}</span>
                 </button>
               </li>
@@ -254,7 +256,7 @@ function Monster({ entryId, campaignId, onClose, onEdit, onDeleted }) {
           {rows.map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd>{typeof value === 'string' ? minusSigns(value) : value}</dd>
             </div>
           ))}
         </dl>

@@ -7,6 +7,7 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import { featuresByLevel, humanize, prepareBody, statRows } from '../rules/ruleText.js';
+import { minusSigns } from '../../../shared/pf1e/words.js';
 
 /** One rule: its stats, its text, where it sits in the book, and a bookmark button. */
 export default function RuleEntry() {
@@ -96,7 +97,7 @@ function EntryView({ entry, onBookmarked }) {
       {rows.map(([label, value]) => (
         <div key={label}>
           <dt>{label}</dt>
-          <dd>{value}</dd>
+          <dd>{typeof value === 'string' ? minusSigns(value) : value}</dd>
         </div>
       ))}
     </dl>

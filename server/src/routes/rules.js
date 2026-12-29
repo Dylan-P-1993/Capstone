@@ -45,7 +45,7 @@ router.get('/search', wrap(async (req, res) => {
   const offset = numberFilter(req.query.offset, 0, 0, 100000);
 
   const { rows } = await query(
-    `SELECT id, kind, subtype, name, source_book, summary, data->>'prerequisites' AS prerequisites,
+    `SELECT id, kind, subtype, name, source_book, summary, data->>'prerequisites' AS prerequisites, data->>'cr' AS cr,
             count(*) OVER ()::int AS total
      FROM rule_entries, websearch_to_tsquery('english', $1) AS words
      WHERE ($1 = '' OR search @@ words OR lower(name) LIKE $2)
