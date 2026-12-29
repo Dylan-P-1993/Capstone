@@ -16,3 +16,6 @@ export function rollAbility() {
   const dice = Array.from({ length: 4 }, () => 1 + Math.floor(Math.random() * 6)).sort((a, b) => b - a);
   return dice[0] + dice[1] + dice[2];
 }
+
+/** What the creator still needs before it can work out the numbers: "a race and a class", "a class" or "a race". */
+export const stillNeeded = (build) => [!build.raceId && 'a race', !build.classes.length && 'a class'].filter(Boolean).join(' and ') || 'a race and a class';

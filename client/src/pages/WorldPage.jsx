@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useApi } from '../hooks/useApi.js';
@@ -25,6 +25,14 @@ export default function WorldPage({ library = false }) {
   const openPage = page.data?.page;
   const tabId = library ? 'items' : chosenTab ?? openPage?.tabId ?? tabs[0]?.id ?? null;
   const tab = tabs.find((t) => t.id === tabId);
+
+  // On a phone the page opens below the long list, so it's scrolled into view.
+  const openId = openPage?.id;
+  useEffect(() => {
+    if (openId && window.matchMedia('(max-width: 800px)').matches) {
+      document.querySelector('.world .leaf-right')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [openId]);
 
   // A change to a page can change the list too: its name, whether players see it, or which tab it's in.
   const pageChanged = (next) => {

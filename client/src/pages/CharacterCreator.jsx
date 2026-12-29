@@ -10,7 +10,7 @@ import { checkBuild } from '../../../shared/pf1e/build.js';
 import { pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { ConceptStep, AbilitiesStep, ClassesStep, SkillsStep, FeatsStep, GearStep } from '../creator/steps.jsx';
 import { MythicStep, buildLevel } from '../creator/mythic.jsx';
-import { signed } from '../creator/format.js';
+import { signed, stillNeeded } from '../creator/format.js';
 
 const STEPS = [
   ['Concept', ConceptStep],
@@ -86,6 +86,28 @@ export const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
   alignment: b.alignment || null,
 });
 
+/** Unlocks a locked sheet from the Change build page, so there's no trip back to the sheet. */
+function UnlockButton({ id, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const unlock = async () => {
+    setBusy(true);
+    try {
+      await api(`/characters/${id}/lock`, { method: 'PATCH', body: { locked: false } });
+      onDone();
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <ErrorNote error={error} />
+      <button type="button" className="button" disabled={busy} onClick={unlock}>{busy ? 'Unlocking…' : 'Unlock and change the build'}</button>
+    </>
+  );
+}
+
 /** The character creator, for a new character or for changing an existing one's build. npc makes an NPC for the world book. */
 export default function CharacterCreator({ npc = false }) {
   // In a campaign's book the campaign is :id; in a player's own book there is none.
@@ -113,10 +135,11 @@ export default function CharacterCreator({ npc = false }) {
             <h1 className="title small">Change {character.name}’s build</h1>
             <p className="lede">
               {character.canEdit
-                ? 'Unlock the sheet before changing this character’s build.'
+                ? 'The sheet is locked, so its build can’t be changed by accident.'
                 : 'You can only change your own characters.'}
             </p>
-            <Link to={characterPath(character)}>Back to {character.name}</Link>
+            {character.canEdit && <UnlockButton id={character.id} onDone={existing.reload} />}
+            <p><Link to={characterPath(character)}>Back to {character.name}</Link></p>
           </>
         }
         right={null}
@@ -311,7 +334,7 @@ function Preview({ build, sheet, problems, onSave, saving, saveError, isNew, npc
           ))}
         </>
       ) : (
-        <p className="muted">Choose a race and a class to see your numbers.</p>
+        <p className="muted">Choose {stillNeeded(build)} to see your numbers.</p>
       )}
 
       {problems.length > 0 ? (

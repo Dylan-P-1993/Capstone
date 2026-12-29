@@ -15,7 +15,7 @@ import MaterialSelect from '../items/MaterialSelect.jsx';
 import { MAGIC_GROUPS, MAGIC_ITEMS, magicItem } from '../../../shared/pf1e/magicItems.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { NPC_ROLES, npcScores } from '../../../shared/pf1e/npc.js';
-import { ABILITY_NAMES, rollAbility, signed } from './format.js';
+import { ABILITY_NAMES, rollAbility, signed, stillNeeded } from './format.js';
 import { FavoredClasses, FeatChoiceInput, RaceChoices, RaceOptions, WeaponTraining } from './choices.jsx';
 import { MythicLevels } from './mythic.jsx';
 import ArchetypePicker from './archetypes.jsx';
@@ -410,7 +410,7 @@ const SKILLS_WITH_KINDS = ['Craft', 'Perform', 'Profession'];
 export function SkillsStep({ build, update, sheet }) {
   const [kindSkill, setKindSkill] = useState('Craft');
   const [kind, setKind] = useState('');
-  if (!sheet) return <p className="muted">Choose a race and a class first, so the creator knows your skill ranks.</p>;
+  if (!sheet) return <p className="muted">Choose {stillNeeded(build)} first, so the creator knows your skill ranks.</p>;
 
   const setRanks = (name, ranks) => {
     const skills = { ...build.skills };
