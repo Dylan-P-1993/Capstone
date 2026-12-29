@@ -25,6 +25,7 @@ import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
 import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
 import { aOrAn, featLabel } from './words.js';
+import { identityOf, identityEffects } from './identity.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -286,7 +287,9 @@ function computeOnce(c) {
 
   // Classes (one track, or two for gestalt), with their archetypes' class skills and skill ranks.
   const archParts = archetypeFeatures(c.classes || [], choices).filter((p) => p.feature.fx);
-  const classes = (c.classes || []).map((k) => shapeClass(k, archParts));
+  const classes = (c.classes || []).map((k) => shapeClass(k, archParts))
+    // An avenger vigilante's base attack bonus equals his vigilante level.
+    .map((k) => (/classes\/vigilante$/.test(k.id) && pickedOptions(k, choices).some((o) => /\/avenger$/.test(o.option.id)) ? { ...k, bab: 'full' } : k));
   for (const p of archParts) p.cls = classes.find((k) => k.id === p.cls.id);
   const tracks = c.gestalt
     ? [1, 2].map((n) => trackTotals(classes.filter((k) => (k.track ?? 1) === n)))
@@ -296,6 +299,11 @@ function computeOnce(c) {
   const bab = best('bab');
   const perLevel = (key) => Array.from({ length: level }, (_, i) => Math.max(...tracks.map((t) => t[key][i] ?? 0)));
   const features = allClassFeatures(classes, choices);
+  // A vigilante's identity: the one they're in changes their alignment, talents and some skills (see identity.js).
+  const identity = identityOf(c);
+  const idfx = identityEffects(identity, { race: race.name });
+  warnings.push(...idfx.warnings);
+  for (const [target, text, source] of idfx.notes) note(target, text, source);
 
   // Conditions. Uncanny dodge keeps Dex to AC when flat-footed.
   const conditions = c.conditions || [];
@@ -738,7 +746,8 @@ function computeOnce(c) {
       + featBonus
       + (def.armorCheck ? armorCheck : 0)
       + cond.skillsAll + (cond.skillsByAbility[def.ability] || 0) + (cond.skillsNamed[name] || 0) + fx('skills')
-      + fx(`skill:${name}`) + (name !== baseSkill(name) ? fx(`skill:${baseSkill(name)}`) : 0);
+      + fx(`skill:${name}`) + (name !== baseSkill(name) ? fx(`skill:${baseSkill(name)}`) : 0)
+      + (idfx.skills[name] || 0);
     const untrained = features.allUntrained || (def.name === 'Knowledge' && features.knowledgeUntrained);
     return { name, ability: def.ability, ranks, classSkill, total, usable: !(def.trainedOnly && ranks === 0 && !untrained) };
   });
@@ -794,6 +803,9 @@ function computeOnce(c) {
   for (const k of mfx.beyondMorality ? [] : classes) {
     const allowed = CLASS_ALIGNMENT[k.id];
     if (allowed && c.alignment && !allowed.includes(c.alignment)) warnings.push(`${k.name} needs to be ${allowed.join(', ')}; this character is ${c.alignment}.`);
+    // A vigilante qualifies only if both identities' alignments do.
+    const other = identity?.vigilante.alignment;
+    if (allowed && other && other !== c.alignment && !allowed.includes(other)) warnings.push(`${k.name} needs to be ${allowed.join(', ')}; the vigilante identity is ${other}.`);
   }
   const abilityTexts = classAbilities(classes, choices, m);
   const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
@@ -843,7 +855,7 @@ function computeOnce(c) {
   const bufferRow = kin && daily.find((d) => d.key === `${kin.id}:internal-buffer`);
   const actions = [
     ...classActions(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), {
-      m, hd: level, alignment: c.alignment,
+      m, hd: level, alignment: identity ? identity.alignment : c.alignment,
       archText: (cls, feature) => archDone.find((p) => p.cls.id === cls.id && p.feature.name.toLowerCase().replace(/\s*\(.*\)$/, '') === feature)?.r.text ?? null,
       // The rage powers picked, with their numbers worked out for the class level.
       ragePowers: (cls) => pickedOptions(cls, choices).filter((o) => o.group.key === 'ragePower')
@@ -855,6 +867,11 @@ function computeOnce(c) {
       land: raceSpeed + (features.fastMovement || 0),
     }),
     ...deeds.flatMap((d) => d.actions),
+    // A stalker vigilante's hidden strike: 1d8 precision damage, 1d8 more at 3rd level and every 2 levels after.
+    ...classes.filter((k) => /classes\/vigilante$/.test(k.id) && pickedOptions(k, choices).some((o) => /\/stalker$/.test(o.option.id))).map((k) => ({
+      key: 'hidden-strike', name: 'Hidden strike', dice: `${1 + Math.floor((k.levels - 1) / 2)}d8`, from: k.name, classId: k.id,
+      note: 'precision damage against a foe unaware of you, one who thinks you’re an ally, or one startling appearance left flat-footed; d4s instead of d8s against a foe you flank or that’s denied its Dex to AC',
+    })),
     // A warpriest's blessings and a shifter's minor forms, from the options picked.
     ...classes.flatMap((k) => {
       const picked = (key) => pickedOptions(k, choices).filter((o) => o.group.key === key);
@@ -974,6 +991,8 @@ function computeOnce(c) {
     situational: worked.notes,
     conditions,
     warnings,
+    // A vigilante's identities and the one they're in, or null (see identity.js).
+    identity,
   };
 }
 
