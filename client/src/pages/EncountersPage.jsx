@@ -226,7 +226,7 @@ export function EncounterList({ list, encounters, selectedId, onSelect, createPa
             id="new-encounter-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Goblin ambush"
+            placeholder="Like Goblin ambush"
             maxLength={100}
             required
           />

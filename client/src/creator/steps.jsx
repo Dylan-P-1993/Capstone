@@ -478,7 +478,7 @@ export function SkillsStep({ build, update, sheet }) {
         </label>
         <label className="inline-label">
           skill for
-          <input value={kind} onChange={(e) => setKind(e.target.value)} placeholder="e.g. alchemy" maxLength={30} />
+          <input value={kind} onChange={(e) => setKind(e.target.value)} placeholder="Like alchemy" maxLength={30} />
         </label>
         <button className="button small" disabled={!kind.trim()}>
           Add
@@ -608,7 +608,7 @@ export function FeatsStep({ build, update, sheet }) {
       <div className="feat-filters">
         <label className="form-label feat-search">
           Search feats
-          <input type="search" value={text} onChange={changeTo(setText)} placeholder="e.g. power attack" />
+          <input type="search" value={text} onChange={changeTo(setText)} placeholder="Like power attack" />
         </label>
         <label className="form-label">
           Book
@@ -860,7 +860,7 @@ export function GearStep({ build, update, options }) {
         <form className="add-row" onSubmit={addGear}>
           <label className="inline-label">
             Add gear
-            <input value={gearName} onChange={(e) => setGearName(e.target.value)} placeholder="e.g. rope, 50 ft." maxLength={100} />
+            <input value={gearName} onChange={(e) => setGearName(e.target.value)} placeholder="Like rope, 50 ft." maxLength={100} />
           </label>
           <button className="button small" disabled={!gearName.trim()}>
             Add

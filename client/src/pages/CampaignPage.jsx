@@ -227,7 +227,7 @@ function Leveling({ campaign, members, onSettings, onParty }) {
       </div>
       {xpGame && (
         <form className="add-row" onSubmit={award}>
-          <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 1200"
+          <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Like 1200"
             aria-label="Experience points to award" required />
           <select value={split} onChange={(e) => setSplit(e.target.value)} aria-label="How to share the XP">
             <option value="split">split between the party</option>

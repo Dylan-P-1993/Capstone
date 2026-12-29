@@ -167,7 +167,7 @@ function JoinForm() {
         <input
           value={code}
           onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="e.g. OWL-4F9T"
+          placeholder="Like OWL-4F9T"
           autoCapitalize="characters"
           autoComplete="off"
           spellCheck={false}

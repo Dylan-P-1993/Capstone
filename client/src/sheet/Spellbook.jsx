@@ -107,7 +107,7 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
         </ul>
       ) : (
         <p className="small muted">
-          {canEdit ? `No ${cantrips ? 'cantrips' : `${ORDINALS[lvl.level]} spells`} yet. Use Add spells below.` : 'None yet.'}
+          {canEdit ? `No ${cantrips ? 'cantrips' : `${ORDINALS[lvl.level]} spells`} yet. Add some with the button below.` : 'None yet.'}
         </p>
       )}
     </div>

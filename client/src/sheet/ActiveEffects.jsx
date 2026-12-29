@@ -15,6 +15,8 @@ export default function ActiveEffects({ ch, onCharacter }) {
       'HP heals by 1 per level',
       ch.sheet.spells.length && 'spells come back',
       ch.sheet.mythic && 'mythic power comes back',
+      ch.sheet.daily?.some((d) => d.used > 0 && !d.stored) && 'daily abilities come back',
+      ch.sheet.hp.nonlethal > 0 && 'nonlethal damage goes',
       effects.length && 'every spell, potion and ability on them ends',
     ].filter(Boolean).join(', ');
     if (window.confirm(`Rest ${ch.name} for the night? ${what[0].toUpperCase()}${what.slice(1)}.`)) act('/rest');

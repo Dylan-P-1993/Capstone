@@ -9,9 +9,9 @@ import { useApi } from '../hooks/useApi.js';
 import { homeFor } from '../paths.js';
 
 const PLAYER_TABS = [
-  ['sheet', 'Character'],
+  ['sheet', 'Character', 'Sheet'],
   ['party', 'Party'],
-  ['combat', 'Initiative'],
+  ['combat', 'Initiative', 'Fight'],
   ['map', 'Map'],
   ['world', 'World'],
   ['rules', 'Rules'],
@@ -19,7 +19,7 @@ const PLAYER_TABS = [
 ];
 const GM_TABS = [
   ['party', 'Party'],
-  ['combat', 'Encounters'],
+  ['combat', 'Encounters', 'Fights'],
   ['map', 'Map'],
   ['world', 'World'],
   ['bestiary', 'Bestiary'],
@@ -93,8 +93,8 @@ export default function CampaignBook() {
   const viewing = section === 'characters' ? Number(pathname.split('/')[4]) : null;
   const mine = myCharacters.some((c) => c.id === viewing) || pathname.endsWith('/characters/new');
   const activeTab = section === 'characters' ? (!isGM && mine ? 'sheet' : 'party') : section;
-  const ribbonTabs = (isGM ? GM_TABS : PLAYER_TABS).map(([path, label]) => ({
-    to: `/campaigns/${id}/${path}`, label, active: activeTab === path,
+  const ribbonTabs = (isGM ? GM_TABS : PLAYER_TABS).map(([path, label, short]) => ({
+    to: `/campaigns/${id}/${path}`, label, short, active: activeTab === path,
   }));
   const gmName = members.find((m) => m.role === 'gm')?.username;
 

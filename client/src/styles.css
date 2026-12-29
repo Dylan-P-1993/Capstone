@@ -181,6 +181,7 @@ input:focus, select:focus, textarea:focus {
 .rule-list.compact li { padding: 0.35rem 0; }
 .rule-name { font-family: var(--display); font-size: 1.2rem; }
 .rule-book { margin-left: 0.6rem; font-size: 0.9rem; }
+.rule-cr { margin-left: 0.6rem; font-family: var(--caps); font-size: 0.85rem; color: var(--rubric); }
 .rule-summary { margin: 0.2rem 0 0; color: var(--ink-soft); }
 /* In lists, long summaries stop after three lines. The whole text is on the rule's own page. */
 .rule-list .rule-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
@@ -419,6 +420,9 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .class-list li > div { flex: 1 1 220px; }
 .form .inline-label, .inline-label { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--caps); color: var(--ink-soft); font-size: 0.95rem; }
 .inline-label input, .inline-label select { width: auto; }
+/* Long lists (every creature for a companion) shrink to fit the page. */
+.inline-label { max-width: 100%; }
+.inline-label select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
 .inline-label input[type="number"] { width: 4.5rem; }
 /* A long list (every magic item) shrinks to fit the row instead of running past the page; its label stays on one line. */
 .add-row .inline-label { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; }
@@ -703,6 +707,11 @@ body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; us
 .ribbon:hover { opacity: 1; width: 110px; }
 .ribbon.active { opacity: 1; width: 118px; outline: 2px solid var(--gold-light); outline-offset: -4px; }
 .ribbon:focus-visible { outline: 3px solid var(--gold-light); outline-offset: 1px; }
+.ribbon-short { display: none; }
+@media (max-width: 600px) {
+  .ribbon-full { display: none; }
+  .ribbon-short { display: inline; }
+}
 
 /* Turning to a new ribbon turns the page: the right page swings in, the left one fades in. Off for people who turn off motion. */
 .page-turn .leaf-right { animation: turn-right 0.5s ease-out both; transform-origin: left center; }

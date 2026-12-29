@@ -72,6 +72,7 @@ function CatalogSearch({ act, busy, gm }) {
         </select>
       </div>
       {error && <p className="error-note" role="alert">{error.message}</p>}
+      {!q.trim() && !group && <p className="muted small">Type a name, or pick a kind to see all of it: weapons, armor, potions, rings, wondrous items and more.</p>}
       {(q.trim() || group) && !loading && !found.items.length && <p className="muted small">No items match.</p>}
       <ul className="catalog-results" aria-busy={loading}>
         {found.items.map((i) => <CatalogResult key={i.ref} item={i} act={act} busy={busy} gm={gm} />)}

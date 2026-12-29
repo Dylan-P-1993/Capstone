@@ -36,7 +36,7 @@ export function KindSkillInput({ kinds = KINDED, value, onChange, label }) {
       </label>
       <label className="inline-label">
         for
-        <input value={kind} maxLength={30} placeholder="e.g. alchemy" onChange={(e) => { setKind(e.target.value); send(base, e.target.value); }} />
+        <input value={kind} maxLength={30} placeholder="Like alchemy" onChange={(e) => { setKind(e.target.value); send(base, e.target.value); }} />
       </label>
     </div>
   );

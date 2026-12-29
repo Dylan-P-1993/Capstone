@@ -160,7 +160,7 @@ function NoteForm({ apiBase, note, onSaved, onDeleted, onUnsaved }) {
           maxLength={120}
           required
           autoFocus={!note}
-          placeholder="e.g. Session 2 recap"
+          placeholder="Like Session 2 recap"
         />
       </label>
       <label>

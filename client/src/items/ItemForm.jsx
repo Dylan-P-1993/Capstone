@@ -5,7 +5,7 @@ import MaterialSelect from './MaterialSelect.jsx';
 import PriceByRules from './PriceByRules.jsx';
 import { SLOT_KINDS } from '../../../shared/pf1e/slots.js';
 
-const KINDS = [['weapon', 'Weapon'], ['armor', 'Armor'], ['shield', 'Shield'], ['gear', 'Gear, worn item or usable item']];
+const KINDS = [['weapon', 'Weapon'], ['armor', 'Armor'], ['shield', 'Shield'], ['gear', 'Gear or magic item']];
 
 /** The form's own copy of an item, with numbers as text so half-typed values don't jump around. */
 function toForm(item) {

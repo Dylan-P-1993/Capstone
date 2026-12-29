@@ -178,7 +178,7 @@ export default function MonsterShelf({ onAdd, onDragChange, onOverChange, bestia
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search, e.g. goblin"
+          placeholder="Search, like goblin"
           aria-label="Search monsters"
         />
         <select value={filters.type} onChange={change('type')} aria-label="Creature type">

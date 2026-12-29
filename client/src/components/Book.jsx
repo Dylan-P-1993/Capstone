@@ -10,6 +10,17 @@ const SECTION_COLORS = {
 // For any tab without its own color, in tab order.
 const RIBBON_COLORS = ['#8e2b1e', '#2f4a6b', '#3d5a3a', '#6b4a1f', '#4a2f5a', '#3f4a52'];
 
+/** A ribbon's name, with a shorter one for phones where seven ribbons share the width (Character becomes Sheet). */
+function RibbonLabel({ tab }) {
+  if (!tab.short) return tab.label;
+  return (
+    <>
+      <span className="ribbon-full">{tab.label}</span>
+      <span className="ribbon-short">{tab.short}</span>
+    </>
+  );
+}
+
 /**
  * An open book: its title above, the pages inside a leather binding, and colored ribbon tabs down the right edge.
  * tabs is a list of { to, label, active?, end? }. A new turnKey plays the page-turn animation. banner sits under the title.
@@ -48,15 +59,15 @@ export default function Book({ title, subtitle, back, tabs, turnKey, banner, chi
               if (tab.active !== undefined) {
                 return (
                   <Link key={tab.to} to={tab.to} style={style} className={`ribbon ${tab.active ? 'active' : ''}`}
-                    aria-current={tab.active ? 'page' : undefined}>
-                    {tab.label}
+                    aria-current={tab.active ? 'page' : undefined} aria-label={tab.short ? tab.label : undefined}>
+                    <RibbonLabel tab={tab} />
                   </Link>
                 );
               }
               return (
                 <NavLink key={tab.to} to={tab.to} end={tab.end} style={style}
-                  className={({ isActive }) => `ribbon ${isActive ? 'active' : ''}`}>
-                  {tab.label}
+                  className={({ isActive }) => `ribbon ${isActive ? 'active' : ''}`} aria-label={tab.short ? tab.label : undefined}>
+                  <RibbonLabel tab={tab} />
                 </NavLink>
               );
             })}
