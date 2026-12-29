@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import ProtectedRoute from './auth/ProtectedRoute.jsx';
 import TopBar from './components/TopBar.jsx';
 import OfflineBanner from './components/OfflineBanner.jsx';
+import PageError from './components/PageError.jsx';
 import AdBar from './components/AdBar.jsx';
 import { GmBook, LibraryBook, PlayerBook, ToHome } from './books/HomeBooks.jsx';
 import CampaignBook, { CampaignHome, MySheet } from './campaign/CampaignBook.jsx';
@@ -43,12 +44,15 @@ const rulesRoutes = (
 
 export default function App() {
   const main = useMainFocus();
+  // A page that breaks shows a way out; moving to another page starts fresh.
+  const { pathname } = useLocation();
   return (
     <>
       <a href="#main" className="skip-link">Skip to the page</a>
       <TopBar />
       <OfflineBanner />
       <main className="desk" id="main" tabIndex={-1} ref={main}>
+        <PageError at={pathname}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
@@ -125,6 +129,7 @@ export default function App() {
 
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </PageError>
       </main>
       <Footer />
       <AdBar />

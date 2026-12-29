@@ -276,6 +276,7 @@ input:focus, select:focus, textarea:focus {
 .campaign-card .ready-badge { justify-self: start; }
 a.ready-badge { text-decoration: none; }
 .note-search { margin: 0.5rem 0; }
+.page-error { max-width: 36rem; margin: 2rem auto; }
 a.ready-badge:hover, a.ready-badge:focus-visible { background: var(--rubric); }
 .award-row { display: flex; gap: 0.4rem; align-items: center; margin-top: 0.25rem; }
 .award-row input { width: 6.5rem; padding: 0.2rem 0.4rem; }

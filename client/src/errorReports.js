@@ -1,7 +1,7 @@
 // Sends crashes in the browser to the server, so they show up in its log instead of going unseen.
 let sent = 0;
 
-function report(message, stack) {
+export function report(message, stack) {
   // A few per page is enough to find the problem.
   if (++sent > 5 || !message) return;
   const body = JSON.stringify({ message: String(message), stack: String(stack ?? ''), page: location.pathname });
