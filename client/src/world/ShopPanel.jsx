@@ -32,7 +32,7 @@ function ShopStock({ page, campaignId, run }) {
   const add = async (source) => {
     const priceCp = price.trim() ? goldToCopper(price) : null;
     if (price.trim() && priceCp === null) {
-      setProblem('Price should be in gold, like 15 or 0.5.');
+      setProblem('Type the price in gold pieces, like 12 or 0.5.');
       return false;
     }
     setProblem(null);

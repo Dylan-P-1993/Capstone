@@ -260,7 +260,7 @@ export default function CharacterSheet() {
                 onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
               />
             ) : (
-              <span className="score">{a.score}</span>
+              <span className="score" title={a.score !== a.base ? `${a.base} before race, items, spells and the rest` : undefined}>{a.score}</span>
             )}
             <span className="mod">{signed(a.mod)}</span>
             {(a.damage || a.drain) && <span className="wear-mark small">{[a.damage && `${a.damage} dmg`, a.drain && `${a.drain} drain`].filter(Boolean).join(', ')}</span>}
@@ -271,7 +271,7 @@ export default function CharacterSheet() {
       <section className="vitals" aria-label="Health and defenses">
         <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} onClearNonlethal={() => setWear({ nonlethal: 0 })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
         <Wear wear={s.wear} canEdit={ch.canEdit} onSave={setWear} />
-        {s.load && <p className="small load-line">Carrying {s.load.carried} lb.: <strong>{s.load.load === 'overloaded' ? 'overloaded' : `${s.load.load} load`}</strong> <span className="muted">(light up to {s.load.light} lb., medium up to {s.load.medium}, heavy up to {s.load.heavy})</span></p>}
+        {s.load && <p className="small load-line">{s.load.carried > 0 ? `Carrying ${s.load.carried} lb.` : 'Carrying nothing'}: <strong>{s.load.load === 'overloaded' ? 'overloaded' : `${s.load.load} load`}</strong> <span className="muted">(light up to {s.load.light} lb., medium up to {s.load.medium}, heavy up to {s.load.heavy})</span></p>}
         <dl className="stat-row">
           <Stat label="AC" value={s.ac.total} sub={`touch ${s.ac.touch} · flat ${s.ac.flatFooted}`} />
           <Stat label="Init" value={signed(s.initiative)} />

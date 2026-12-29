@@ -58,7 +58,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
     e.preventDefault();
     const { item: checked, problem: wrong } = cleanItem(fromForm(f));
     if (wrong) {
-      setProblem(f.price && goldToCopper(f.price) === null ? 'Price should be in gold, like 12 or 0.5.' : wrong);
+      setProblem(f.price && goldToCopper(f.price) === null ? 'Type the price in gold pieces, like 12 or 0.5.' : wrong);
       return;
     }
     setProblem(null);

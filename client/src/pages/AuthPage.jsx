@@ -27,6 +27,8 @@ export default function AuthPage({ mode }) {
 
   // Afterwards, go back to the page that asked for a login, or to the account's own book.
   const goTo = (account) => location.state?.from || homeFor(account);
+  // Someone who opened a GM's invite link is told it's waiting for them.
+  const invite = new URLSearchParams(String(location.state?.from || '').split('?')[1] || '').get('code');
   if (user) return <Navigate to={goTo(user)} replace />;
 
   const update = (name) => (e) => setFields((f) => ({ ...f, [name]: e.target.value }));
@@ -68,6 +70,11 @@ export default function AuthPage({ mode }) {
         <h1 className="title small">
           {isLogin ? 'Welcome back' : sideName ? `Create a ${sideName} account` : 'Create an account'}
         </h1>
+        {invite && (
+          <p className="invite-note">
+            {isLogin ? 'Log in' : 'Make a player account'} to join your GM’s campaign with invite code <strong>{invite}</strong>.
+          </p>
+        )}
 
         {!isLogin && (
           <fieldset className="side-choice">
@@ -77,7 +84,7 @@ export default function AuthPage({ mode }) {
                 <input type="radio" name="side" value={side} checked={as === side} onChange={() => choose(side)} required />
                 <span className="choice-name">{name}</span>
                 <small>
-                  {side === 'gm' ? 'Run campaigns and encounters.' : 'Play characters in your GM’s campaigns. Free.'}
+                  {side === 'gm' ? 'Run campaigns and encounters. 7-day free trial.' : 'Play characters in your GM’s campaigns. Free.'}
                   {side === 'gm' && plan && ` ${plan.trialDays}-day free trial, then ${plan.price}.`}
                 </small>
               </label>

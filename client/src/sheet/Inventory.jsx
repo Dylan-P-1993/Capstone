@@ -64,7 +64,7 @@ function Purse({ ch, onCharacter }) {
     e.preventDefault();
     const cp = goldToCopper(value);
     if (cp === null) {
-      setError('Type gold pieces, like 12 or 12.5.');
+      setError('Type gold pieces, like 12 or 0.5.');
       return;
     }
     try {

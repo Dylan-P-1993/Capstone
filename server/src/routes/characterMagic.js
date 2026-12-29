@@ -233,7 +233,7 @@ export function addMagicRoutes(router, loadForUser) {
   const gearOf = (c, itemId) => {
     const item = c.items.find((i) => i.id === itemId);
     if (!item) throw new HttpError(404, 'That item isn’t on this sheet');
-    if (item.category !== 'gear') throw new HttpError(400, 'Change weapons and armor with Change build');
+    if (item.category !== 'gear') throw new HttpError(400, 'Weapons, armor and shields are counted one at a time');
     return item;
   };
 
