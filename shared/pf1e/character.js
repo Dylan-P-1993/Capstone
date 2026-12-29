@@ -24,7 +24,7 @@ import { classActions, generalActions } from './actions.js';
 import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
 import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
-import { aOrAn } from './words.js';
+import { aOrAn, featLabel } from './words.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -399,7 +399,7 @@ function computeOnce(c) {
   const feats = [...chosenFeats, ...grantedFeats];
   const hasFeat = (slug) => feats.some((f) => f.id.endsWith(`feats/${slug}`));
   for (const f of feats) {
-    if (f.info?.choice && !f.choice) warnings.push(`${f.id.split('/').pop().replace(/-/g, ' ')}: choose ${aOrAn(f.info.choice)} ${f.info.choice}.`);
+    if (f.info?.choice && !f.choice) warnings.push(`${featLabel(f.id)}: choose ${aOrAn(f.info.choice)} ${f.info.choice}.`);
   }
 
   // Favored classes: +1 HP or +1 skill rank for each level in that class.

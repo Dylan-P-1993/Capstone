@@ -326,7 +326,7 @@ export function addMagicRoutes(router, loadForUser) {
       if (item.category === 'gear') throw new HttpError(400, 'Only weapons, armor and shields have an enhancement and material');
       const enhancement = req.body.enhancement === undefined ? item.enhancement : wholeIn(req.body.enhancement, -5, 10, 'Enhancement must be from −5 to +10');
       const material = req.body.material === undefined ? item.material : req.body.material || null;
-      if (!isMaterialFor(material, item.category)) throw new HttpError(400, `A ${item.category} can’t be made of that`);
+      if (!isMaterialFor(material, item.category)) throw new HttpError(400, `This ${item.category} can’t be made of that`);
       // Special abilities (flaming, fortification) need the enhancement bonus they ride on.
       const { special, problem } = cleanSpecial(req.body.special === undefined ? item.special : req.body.special, item.category, enhancement);
       if (problem) throw new HttpError(400, problem);

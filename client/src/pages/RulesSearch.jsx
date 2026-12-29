@@ -105,7 +105,7 @@ export default function RulesSearch() {
               <option value="">Any book</option>
               {choices.books.map((b) => (
                 <option key={b.book} value={b.book}>
-                  {b.book}
+                  {b.book} ({b.count.toLocaleString()})
                 </option>
               ))}
             </select>

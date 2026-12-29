@@ -14,7 +14,7 @@ import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
 import { cleanBonuses, cleanUse } from './homebrew.js';
-import { aOrAn } from './words.js';
+import { aOrAn, featLabel } from './words.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -163,7 +163,7 @@ export function checkBuild(build, classesById, racesById = RACES) {
   // Choices: favored classes, race skill picks and fighter weapon training groups.
   const choices = b.choices && typeof b.choices === 'object' && !Array.isArray(b.choices) ? b.choices : {};
   const favored = Array.isArray(choices.favored) ? choices.favored : [];
-  if (race && favored.length > (race.favoredClasses || 1)) problems.push(`A ${race.name} has ${race.favoredClasses || 1} favored class${race.favoredClasses > 1 ? 'es' : ''}.`);
+  if (race && favored.length > (race.favoredClasses || 1)) problems.push(`${aOrAn(race.name) === 'an' ? 'An' : 'A'} ${race.name} has ${race.favoredClasses || 1} favored class${race.favoredClasses > 1 ? 'es' : ''}.`);
   for (const f of favored) {
     if (!classes.some((c) => c?.id === f?.classId)) problems.push('A favored class must be one of your classes.');
     if (!['hp', 'skill'].includes(f?.bonus)) problems.push('A favored class gives +1 HP or +1 skill rank each level.');
@@ -252,9 +252,4 @@ export function checkBuild(build, classesById, racesById = RACES) {
   return { problems, sheet, input };
 }
 
-/** "pf1e:crb:feats/skill-focus" -> "Skill focus" */
-const featLabel = (id) => {
-  const words = String(id).split('/').pop().replace(/-/g, ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
-};
 

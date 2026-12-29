@@ -429,9 +429,9 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   if (unchained) {
     if (!st) warnings.push('Pick the eidolon’s subtype (angel, demon, protean…).');
     else {
-      if (!st.forms.includes(base.key)) warnings.push(`A ${st.name.toLowerCase()} eidolon can only be ${st.forms.join(' or ')}.`);
+      if (!st.forms.includes(base.key)) warnings.push(`${aOrAn(st.name) === 'an' ? 'An' : 'A'} ${st.name.toLowerCase()} eidolon can only be ${st.forms.join(' or ')}.`);
       if (master.alignment && !st.alignment.some((a) => withinOneStep(a, master.alignment))) {
-        warnings.push(`A ${st.name.toLowerCase()} eidolon is ${st.alignment.join(' or ')}, more than one step from its summoner’s ${master.alignment}: it won’t come when called.`);
+        warnings.push(`${aOrAn(st.name) === 'an' ? 'An' : 'A'} ${st.name.toLowerCase()} eidolon is ${st.alignment.join(' or ')}, more than one step from its summoner’s ${master.alignment}: it won’t come when called.`);
       }
       if (st.element && !ELEMENTS.includes(picks.element)) warnings.push('Elemental eidolon: pick its element.');
     }
