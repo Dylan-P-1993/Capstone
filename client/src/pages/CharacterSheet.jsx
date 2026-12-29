@@ -20,6 +20,7 @@ import Actions from '../sheet/Actions.jsx';
 import DailyUses from '../sheet/DailyUses.jsx';
 import Skills from '../sheet/Skills.jsx';
 import Companions from '../sheet/Companions.jsx';
+import Identity from '../sheet/Identity.jsx';
 import { npcSummary } from '../../../shared/pf1e/npc.js';
 
 const ABILITY_NAMES = {
@@ -196,13 +197,16 @@ export default function CharacterSheet() {
       </p>
       <header className="sheet-header">
         <div>
-          <h1 className="sheet-name" id="sheet-name">{ch.name}</h1>
+          <h1 className="sheet-name" id="sheet-name">{ch.shownName || ch.name}</h1>
+          {s.identity && s.identity.now !== 'social' && (
+            <p className="identity-of small">{s.identity.now === 'vigilante' ? 'Vigilante identity of' : 'In a mundane guise:'} {ch.name}</p>
+          )}
           <p className="muted">
             <span {...ruleProps({ id: ch.raceId })}>{s.race}</span>{' '}
             {ch.classes.map((c, i) => (
               <span key={c.id}>{i > 0 && ' / '}<span {...ruleProps({ id: c.id })}>{c.name} {c.levels}</span></span>
             ))}
-            {ch.alignment && ` · ${ch.alignment}`}
+            {(s.identity?.alignment || ch.alignment) && ` · ${s.identity?.alignment || ch.alignment}`}
             {s.mythic && ` · ${s.mythic.pathName} tier ${s.mythic.tier}`} · played by {ch.userId === user.id ? 'you' : ch.owner}
           </p>
           {ch.npcOf && <NpcRules classes={ch.classes} />}
@@ -233,6 +237,7 @@ export default function CharacterSheet() {
           </button>
         </div>
       )}
+      <Identity ch={ch} onCharacter={replace} />
       <ErrorNote error={actionError} />
       {/* On a phone the dice come after the long skill list, so this jumps straight to them. */}
       <a href="#quick-rolls" className="jump-link small">Jump to quick rolls ↓</a>
@@ -536,6 +541,15 @@ function ClassFeatures({ ch }) {
     return { ...c, list: [...byBase.values()] };
   }).filter((c) => c.list.length);
   if (!groups.length) return null;
+  // A vigilante's talents that don't work in the identity they're in now.
+  const now = ch.sheet?.identity?.now;
+  const idle = (classId, label) => {
+    if (!now || !/classes\/vigilante$/.test(classId)) return null;
+    if (label === 'Social talents' && now !== 'social') return 'only in the social identity';
+    if (label === 'Vigilante talents' && now === 'mundane') return 'not while in a mundane guise';
+    if (label === 'Vigilante talents' && now === 'social') return 'using one now risks giving you away';
+    return null;
+  };
   // Class abilities first, then archetype ones and picked options (a bloodline, rage powers), each labelled with where it comes from.
   const worked = [...(ch.sheet?.classAbilities || []).map((f) => ({ ...f, from: f.className })),
     ...(ch.sheet?.archetypeFeatures || []).map((f) => ({ ...f, from: f.archetype }))];
@@ -555,11 +569,12 @@ function ClassFeatures({ ch }) {
             </span>
           ))}
           {c.choices?.map((g) => (
-            <span key={g.label} className="feature-choice">
+            <span key={g.label} className={`feature-choice${/^(only|not)/.test(idle(c.classId, g.label) || '') ? ' idle' : ''}`}>
               <br /><span className="muted">{g.label}:</span>{' '}
               {g.options.map((o, i) => (
                 <span key={`${o.id}-${i}`}>{i > 0 && ', '}<span className="feature-name" {...ruleProps({ id: o.id.split('#')[0] })}>{o.name}</span></span>
               ))}
+              {idle(c.classId, g.label) && <span className="muted small"> ({idle(c.classId, g.label)})</span>}
             </span>
           ))}
         </p>

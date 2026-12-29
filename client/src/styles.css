@@ -1312,3 +1312,30 @@ body.has-ad-bar { padding-bottom: 104px; }
 .companion-setup .inline-form { width: 100%; }
 .companion-setup .inline-label select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
 .companion-setup select[multiple] { min-height: 7rem; }
+
+/* A vigilante's identities: a switch like two bookmarks, and each identity's card. */
+.identity { margin: 0.4rem 0 0.8rem; }
+.identity-switch { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.identity-pick {
+  display: flex; flex-direction: column; align-items: flex-start; flex: 1 1 8rem; min-width: 0; text-align: left;
+  padding: 0.3rem 0.6rem; border: 1px solid var(--rule-dark); border-radius: var(--radius); background: var(--parchment-light);
+  color: var(--ink); font: inherit; cursor: pointer;
+}
+.identity-pick:disabled { cursor: default; }
+.identity-pick.on { border-color: var(--rubric); background: rgba(142, 43, 30, 0.08); box-shadow: inset 3px 0 0 var(--rubric); }
+.identity-pick:not(.on):disabled { opacity: 0.6; }
+.identity-kind { font-family: var(--caps); font-size: 0.8rem; color: var(--ink-faint); }
+.identity-pick.on .identity-kind { color: var(--rubric); }
+.identity-name { font-weight: 600; overflow-wrap: anywhere; }
+.identity-time { margin: 0.25rem 0 0; }
+.identity-both summary { cursor: pointer; font-family: var(--caps); color: var(--ink-soft); }
+.identity-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.6rem; margin: 0.4rem 0; }
+.identity-card { border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.4rem 0.6rem; min-width: 0; }
+.identity-card h3 { margin: 0 0 0.2rem; font-size: 1rem; }
+.identity-card p { margin: 0.2rem 0; }
+.identity-card .inline-label { display: flex; gap: 0.4rem; align-items: center; margin: 0.25rem 0; }
+.identity-card .inline-label input { flex: 1 1 auto; min-width: 0; }
+textarea.identity-look { width: 100%; margin-top: 0.3rem; font: inherit; font-size: 0.9rem; resize: vertical; }
+.identity-grace select { margin: 0.2rem 0.3rem 0.2rem 0; max-width: 100%; }
+.identity-of { margin: -0.2rem 0 0.2rem; font-family: var(--caps); color: var(--rubric); }
+.feature-choice.idle .feature-name { opacity: 0.55; }

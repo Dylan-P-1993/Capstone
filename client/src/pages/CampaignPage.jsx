@@ -263,6 +263,7 @@ function MyPlace({ campaign, members }) {
           {mine.map((ch) => (
             <li key={ch.id}>
               <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
+              {ch.as && <span className="muted"> · now as {ch.as}</span>}
               <span className="muted"> · level {ch.level}</span>
               {ch.levelsReady > 0 && (
                 <> <Link to={`/campaigns/${campaign.id}/characters/${ch.id}/level-up`} className="ready-badge">level waiting: take it</Link></>
@@ -417,6 +418,7 @@ function CharacterLine({ campaign, ch, onParty }) {
   return (
     <div className="char-line">
       <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
+      {ch.as && <span> · now as {ch.as}</span>}
       <span className="char-xp"> · level {ch.level}{xpGame && ` · ${ch.xp.toLocaleString('en-US')} XP`}</span>
       {ch.levelsReady > 0 && <> <span className="ready-badge">level waiting</span></>}
       {campaign.role === 'gm' && xpGame && (
