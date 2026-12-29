@@ -27,15 +27,15 @@ export default function Companions({ ch }) {
   return (
     <section className="companions">
       <h2>Companions</h2>
-      <ul className="feat-list">
+      {!list.length && <p className="muted">No animal companion, familiar or eidolon yet.</p>}
+      {list.length > 0 && <ul className="feat-list">
         {list.map((c) => (
           <li key={c.id}>
             <Link to={`${characterPath(ch)}/companions/${c.id}`}>{c.name}</Link>
             <span className="muted small"> · {COMPANION_KINDS[c.kind]}</span>
           </li>
         ))}
-        {!list.length && <li className="muted">No animal companion, familiar or eidolon yet.</li>}
-      </ul>
+      </ul>}
       {ch.canEdit && !adding && <button type="button" className="button small ghost" onClick={() => setAdding(true)}>Add a companion</button>}
       {adding && (
         <form className="stack-form" onSubmit={add}>

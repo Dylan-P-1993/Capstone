@@ -10,6 +10,7 @@ export default function DicePage() {
     <Spread
       left={
         <>
+          <p className="eyebrow">Any roll at the table</p>
           <h1 className="title small">Dice</h1>
           <DiceTray title="Roll dice" />
         </>

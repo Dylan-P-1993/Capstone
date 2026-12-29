@@ -233,7 +233,7 @@ function WorldWelcome({ gm, empty }) {
           Relate pages to each other, like who lives where or who owns which shop.
         </p>
       ) : (
-        <p className="muted">Pick a page on the left to read what your party knows about it.</p>
+        <p className="muted">{empty ? 'Nothing to read yet. When your GM shows the party a town, a person or some lore, it opens here.' : 'Pick a page on the left to read what your party knows about it.'}</p>
       )}
     </div>
   );

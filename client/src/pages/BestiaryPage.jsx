@@ -67,10 +67,10 @@ export default function BestiaryPage() {
             <Link to={id ? `/campaigns/${id}/combat` : '/gm/encounters'}>Encounters</Link>
           </p>
           <h1 className="title small">Bestiary</h1>
-          <p>
+          <div className="make-creature">
             <button type="button" className="button small ghost" onClick={() => change('make', 'new', { entry: null })}>Make a creature</button>
-            <span className="muted small"> Your own creatures are listed as Homebrew, and only you see them.</span>
-          </p>
+            <p className="muted small">Your own creatures are listed as Homebrew, and only you see them.</p>
+          </div>
           <label className="form-label" htmlFor="bestiary-search">Search monsters</label>
           <input
             id="bestiary-search"

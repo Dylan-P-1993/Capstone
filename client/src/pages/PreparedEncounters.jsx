@@ -33,6 +33,8 @@ export default function PreparedEncounters() {
             <Link to="/gm/bestiary">Bestiary</Link>
           </p>
           <h1 className="title small">Prepared fights</h1>
+          {/* On a phone the fight comes after the monster list, so this jumps straight to it. */}
+          {selectedId && <a href="#the-fight" className="jump-link small">Jump to the fight ↓</a>}
           <EncounterList
             list={list}
             encounters={prepared}
@@ -60,6 +62,7 @@ export default function PreparedEncounters() {
       }
       right={
         selectedId && prepared.some((e) => e.id === selectedId) ? (
+          <div id="the-fight">
           <EncounterDetail
             key={selectedId}
             id={selectedId}
@@ -72,6 +75,7 @@ export default function PreparedEncounters() {
               list.reload();
             }}
           />
+          </div>
         ) : (
           list.data && <p className="muted">Create a prepared fight to begin.</p>
         )

@@ -15,12 +15,17 @@ export default function RuleFinder() {
   const query = params.toString();
   useEffect(() => {
     let live = true;
+    // With nothing to find, just open the library.
+    if (!params.get('name')) {
+      setFound(base);
+      return undefined;
+    }
     api(`/rules/find?${query}`)
       .then((r) => live && setFound(`${base}/entry/${r.id}${r.anchor ? `#${r.anchor}` : ''}`))
       .catch(() => live && setFound(`${base}?q=${encodeURIComponent(new URLSearchParams(query).get('name') || '')}`));
     return () => {
       live = false;
     };
-  }, [query, base]);
+  }, [query, base, params]);
   return found ? <Navigate to={found} replace /> : <Loading label="Finding that in the rules…" />;
 }

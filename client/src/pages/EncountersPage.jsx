@@ -132,6 +132,8 @@ function EncounterManager({ campaignId }) {
             <Link to={`/campaigns/${campaignId}/bestiary`}>Bestiary</Link> · <Link to="/gm/encounters">Prepared fights</Link>
           </p>
           <h1 className="title small">Encounters</h1>
+          {/* On a phone the fight comes after the monster list, so this jumps straight to it. */}
+          {selectedId && <a href="#the-fight" className="jump-link small">Jump to the fight ↓</a>}
           <EncounterList
             list={list}
             encounters={encounters}
@@ -145,6 +147,7 @@ function EncounterManager({ campaignId }) {
       }
       right={
         selectedId ? (
+          <div id="the-fight">
           <EncounterDetail
             key={selectedId}
             id={selectedId}
@@ -161,6 +164,7 @@ function EncounterManager({ campaignId }) {
               live.refresh();
             }}
           />
+          </div>
         ) : (
           list.data && <p className="muted">Create an encounter to begin.</p>
         )

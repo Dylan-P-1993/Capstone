@@ -242,6 +242,11 @@ input:focus, select:focus, textarea:focus {
 /* Level, XP and the Level up button sit in the sheet's top corner, above the lock. */
 .sheet-corner { display: grid; justify-items: end; gap: 0.5rem; max-width: 15rem; }
 .level-corner { display: grid; justify-items: end; gap: 0.35rem; text-align: right; }
+/* On a phone the corner drops under the name, so its buttons sit in a row on the left. */
+@media (max-width: 600px) {
+  .sheet-corner { grid-auto-flow: column; justify-content: start; justify-items: start; align-items: center; max-width: none; }
+  .level-corner { justify-items: start; text-align: left; }
+}
 .xp-total { font-family: var(--display); font-size: 1.1rem; }
 .xp-bar { display: block; width: 12rem; height: 6px; margin-top: 0.2rem; border-radius: 3px; background: rgba(43, 29, 20, 0.15); overflow: hidden; }
 .xp-bar span { display: block; height: 100%; background: var(--gold); }
@@ -252,7 +257,7 @@ input:focus, select:focus, textarea:focus {
 .level-up .new-class { margin-top: 0.6rem; display: flex; }
 .level-up .new-class select { flex: 1; }
 .level-choice { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-.tier-now { margin-top: 1rem; }
+.tier-now { display: flex; gap: 0.6rem; align-items: flex-start; margin: 1rem 0 0.5rem; }
 .level-gains h3 { margin: 1rem 0 0.25rem; font-size: 1.15rem; }
 .gain-classes { list-style: none; margin: 0; padding: 0; }
 .feature-list { margin: 0.25rem 0; padding-left: 1.2rem; }
@@ -530,6 +535,11 @@ body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; us
 .change-button { flex: none; width: 3rem; text-align: right; }
 .init-head { padding: 0 0.6rem 0.15rem calc(0.6rem + 4px); border-bottom: 1px solid var(--rule); }
 .init-head .init { display: inline-block; font-family: var(--caps); font-size: 0.8rem; color: var(--ink-faint); }
+/* The bestiary's Make a creature button, with its note under it. */
+.make-creature { margin: 0.4rem 0 1rem; }
+.make-creature p { margin: 0.3rem 0 0; }
+/* Who plays a character, on its own line under the name. */
+.combatant-owner { display: block; }
 .remove-combatant {
   flex: none; width: 1.6rem; height: 1.6rem; padding: 0; border: none; background: none; cursor: pointer;
   color: var(--ink-faint); font-size: 1.2rem; line-height: 1; border-radius: var(--radius);
@@ -906,6 +916,10 @@ body.has-ad-bar { padding-bottom: 104px; }
 .tool-row label { display: grid; gap: 0.2rem; font-family: var(--caps); color: var(--ink-soft); font-size: 0.95rem; }
 .tool-row input[type="number"] { width: 5.5rem; }
 .tool-xp { padding-bottom: 0.5rem; min-width: 6rem; }
+/* Each monster row stays on one line, with the remove button at its end. */
+.monster-row { flex-wrap: nowrap; }
+.monster-row .tool-xp { min-width: 0; flex: 1; }
+.monster-row .remove-combatant { margin-bottom: 0.4rem; }
 .tool-result { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.25rem; margin: 0.5rem 0 1rem; }
 .tool-result div { border-bottom: 1px solid var(--rule); padding-bottom: 0.3rem; }
 .tool-result dt { font-family: var(--caps); color: var(--ink-soft); font-size: 0.9rem; }
@@ -918,6 +932,12 @@ body.has-ad-bar { padding-bottom: 104px; }
 .tool-table tfoot td { border-bottom: 0; padding-top: 1rem; }
 .point-buy td, .point-buy th { text-align: center; }
 .point-buy th[scope="row"] { text-align: left; font-weight: normal; }
+/* The stepper cell stays a table cell, so each row's line runs unbroken. */
+.point-buy td.stepper { display: table-cell; }
+.point-buy td.stepper span { margin: 0 0.4rem; }
+.tool-h { font-size: 1.15rem; margin: 1.4rem 0 0.3rem; }
+.cost-table th, .cost-table td { padding: 0.3rem 0.25rem; text-align: center; font-size: 0.95rem; }
+.cost-table th[scope="row"] { text-align: left; font-family: var(--caps); font-weight: normal; color: var(--ink-soft); }
 .stepper { white-space: nowrap; }
 .stepper span { display: inline-block; min-width: 2ch; }
 .stepper button {

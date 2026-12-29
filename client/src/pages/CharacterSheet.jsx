@@ -344,7 +344,7 @@ export default function CharacterSheet() {
               <tr>
                 <td colSpan="4" className="muted">
                   No weapons equipped.
-                  {ch.canEdit && ' To add some, unlock the sheet and choose Change build.'}
+                  {ch.canEdit && ' Put a weapon in a hand under Gear, or find one with Search all items.'}
                 </td>
               </tr>
             )}
@@ -504,7 +504,7 @@ function RacialTraits({ race, raceId, traits }) {
   if (!traits.length) return null;
   return (
     <section className="class-features">
-      <h2>Racial traits <span className="muted small">(right-click one to read it)</span></h2>
+      <h2>Racial traits <span className="muted small">(right-click or press and hold one to read it)</span></h2>
       <p className="feature-line">
         <strong {...ruleProps({ id: raceId })}>{race}:</strong>{' '}
         {traits.map((t, i) => (
@@ -536,7 +536,7 @@ function ClassFeatures({ ch }) {
     ...(ch.sheet?.archetypeFeatures || []).map((f) => ({ ...f, from: f.archetype }))];
   return (
     <section className="class-features">
-      <h2>Class features <span className="muted small">(right-click one to read it)</span></h2>
+      <h2>Class features <span className="muted small">(right-click or press and hold one to read it)</span></h2>
       {groups.map((c) => (
         <p key={c.classId} className="feature-line">
           <strong {...ruleProps({ id: c.classId })}>{c.className}</strong>

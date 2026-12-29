@@ -74,6 +74,7 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
   let count;
   if (sp.spontaneous) count = cantrips ? 'at will' : `${lvl.left} of ${lvl.slots} left today`;
   else if (cantrips) count = `${lvl.prepared} of ${lvl.slots} prepared · at will`;
+  else if (!lvl.prepared) count = `none prepared yet · ${lvl.slots} slot${lvl.slots === 1 ? '' : 's'}`;
   else count = `${lvl.left} of ${lvl.prepared} left · ${lvl.prepared} of ${lvl.slots} prepared`;
   return (
     <div className={`spell-level${lvl.castable ? '' : ' unusable'}`}>

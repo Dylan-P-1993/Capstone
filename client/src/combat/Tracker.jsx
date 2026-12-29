@@ -146,7 +146,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
         <span className="combatant-name">
           {acting && <span className="turn-marker" aria-hidden="true">▶ </span>}
           {c.characterId ? <Link to={`/campaigns/${campaignId}/characters/${c.characterId}`}>{c.name}</Link> : <span {...ruleProps({ id: c.monsterId })}>{c.name}</span>}
-          {c.owner && <span className="muted small"> · {c.owner}</span>}
+          {c.owner && <span className="muted small combatant-owner">played by {c.owner}</span>}
           {c.caster && canEdit && (
             <button type="button" className="conc-button" onClick={() => setConcentrating(!concentrating)} aria-expanded={concentrating}
               title="Roll a concentration check" aria-label={`Roll a concentration check for ${c.name}`}>

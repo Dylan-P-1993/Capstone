@@ -130,13 +130,13 @@ export function EncounterCalculator() {
           <fieldset className="tool-fieldset">
             <legend>Monsters</legend>
             {rows.map((r, i) => (
-              <div className="tool-row" key={r.key}>
+              <div className="tool-row monster-row" key={r.key}>
                 <label>
-                  How many
+                  <span className={i ? 'sr-only' : undefined}>How many</span>
                   <input type="number" min="1" max="50" value={r.count} onChange={change(r.key, 'count')} />
                 </label>
                 <label>
-                  CR
+                  <span className={i ? 'sr-only' : undefined}>CR</span>
                   <select value={r.cr} onChange={change(r.key, 'cr')}>
                     {CR_CHOICES.map((cr) => <option key={cr} value={cr}>{cr}</option>)}
                   </select>
@@ -226,9 +226,17 @@ export function PointBuyCalculator() {
             )}
           </div>
           <p className={`tool-points ${left < 0 ? 'over' : ''}`} aria-live="polite">
-            {left >= 0 ? `${left} of ${budget} points left` : `${-left} points over budget`}
+            {left >= 0 ? `${left} of ${budget} points left` : `${-left} point${left === -1 ? '' : 's'} over budget`}
           </p>
           <button type="button" className="link-button" onClick={() => setBase(START)}>Start again</button>
+          {/* The Core Rulebook's cost for each score, so it's there while you plan. */}
+          <h2 className="tool-h">What each score costs</h2>
+          <table className="tool-table cost-table">
+            <tbody>
+              <tr><th scope="row">Score</th>{Object.keys(POINT_COST).map((s) => <td key={s}>{s}</td>)}</tr>
+              <tr><th scope="row">Cost</th>{Object.values(POINT_COST).map((c, i) => <td key={i}>{c < 0 ? `−${-c}` : c}</td>)}</tr>
+            </tbody>
+          </table>
         </>
       }
       right={
@@ -245,7 +253,7 @@ export function PointBuyCalculator() {
                   <span>{base[ab]}</span>
                   <button type="button" aria-label={`Raise ${ABILITY_NAMES[ab]}`} disabled={base[ab] >= 18} onClick={() => step(ab, 1)}>+</button>
                 </td>
-                <td>{POINT_COST[base[ab]]}</td>
+                <td>{POINT_COST[base[ab]] < 0 ? `−${-POINT_COST[base[ab]]}` : POINT_COST[base[ab]]}</td>
                 <td>{final[ab] - base[ab] ? signed(final[ab] - base[ab]) : '—'}</td>
                 <td><strong>{final[ab]}</strong></td>
                 <td>{signed(mod(final[ab]))}</td>
