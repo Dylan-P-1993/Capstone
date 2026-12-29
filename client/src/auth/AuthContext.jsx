@@ -19,7 +19,11 @@ export function AuthProvider({ children }) {
 
   // When the page opens, use the saved login if there is one.
   useEffect(() => {
-    setUnauthorizedHandler(logout);
+    // A login that ran out says so on the log in page, instead of just landing there.
+    setUnauthorizedHandler(() => {
+      sessionStorage.setItem('grimoire.loggedOut', '1');
+      logout();
+    });
     if (!getToken()) return;
     api('/auth/me')
       .then((data) => setUser(data.user))

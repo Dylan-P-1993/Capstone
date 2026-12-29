@@ -92,7 +92,7 @@ if (existsSync(clientDist)) {
 const UNIQUE_MESSAGES = {
   users_username_key: 'That username is taken',
   users_username_lower_key: 'That username is taken',
-  users_email_key: 'An account with that email already exists',
+  users_email_key: 'An account with that email already exists. Log in, or reset the password if you’ve forgotten it',
 };
 // Express only treats this as an error handler if it takes all four arguments, so `next` stays.
 // eslint-disable-next-line no-unused-vars
