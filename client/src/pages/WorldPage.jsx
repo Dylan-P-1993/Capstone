@@ -219,7 +219,7 @@ function TabPages({ tab, tabs, gm, base, openId, campaignId, onChange }) {
       {gm && (
         <>
           <form className="add-row new-page" onSubmit={addPage}>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="New page, like Sandpoint" aria-label="New page title" />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="New page, like Millbrook" aria-label="New page title" />
             <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind of page">
               {Object.entries(PAGE_KINDS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>

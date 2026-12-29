@@ -19,15 +19,15 @@ test('money reads and writes Pathfinder coins', () => {
 
 test('players see only shown blocks and links to pages they can see', () => {
   const page = {
-    id: 1, tabId: 2, title: 'Sandpoint', kind: 'town', visible: true, characterId: 9,
+    id: 1, tabId: 2, title: 'Millbrook', kind: 'town', visible: true, characterId: 9,
     blocks: [{ id: 1, heading: 'Overview', body: 'A town.', visible: true }, { id: 2, heading: 'Secrets', body: 'A cult.', visible: false }],
-    links: [{ id: 5, label: 'lives in', outgoing: false, page: { id: 3, title: 'Ameiko', kind: 'npc', visible: true } },
+    links: [{ id: 5, label: 'lives in', outgoing: false, page: { id: 3, title: 'Venn', kind: 'npc', visible: true } },
       { id: 6, label: 'hides in', outgoing: false, page: { id: 4, title: 'Cultist', kind: 'npc', visible: false } }],
     shop: { items: [], sales: [{ id: 1 }] },
   };
   const seen = pageForPlayers(page, new Set([1, 3]));
   assert.deepEqual(seen.blocks.map((b) => b.heading), ['Overview']);
-  assert.deepEqual(seen.links.map((l) => l.page.title), ['Ameiko']);
+  assert.deepEqual(seen.links.map((l) => l.page.title), ['Venn']);
   assert.equal(seen.characterId, undefined);
   assert.equal(seen.shop.sales, undefined);
   assert.ok(!JSON.stringify(seen).includes('cult'));

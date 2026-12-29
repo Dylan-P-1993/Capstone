@@ -146,7 +146,7 @@ function BlockEditor({ block, first, last, run }) {
   );
 }
 
-/** A relation in words, read from this page's side: "owns The Rusty Dragon", or "Ameiko owns this". */
+/** A relation in words, read from this page's side: "owns The Barnacle Outfitters", or "Venn owns this". */
 function Relation({ link, base }) {
   const other = <Link to={`${base}/${link.page.id}`}>{link.page.title}</Link>;
   if (!link.label) return <>Related to {other}</>;
