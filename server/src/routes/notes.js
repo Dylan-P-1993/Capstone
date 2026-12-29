@@ -10,7 +10,7 @@ const COLUMNS = 'id, title, body, created_at AS "createdAt", updated_at AS "upda
 function bodyText(value) {
   if (value === undefined || value === null) return '';
   if (typeof value !== 'string') throw new HttpError(400, 'Body must be text');
-  if (value.length > BODY_MAX) throw new HttpError(400, `Body must be ${BODY_MAX} characters or fewer`);
+  if (value.length > BODY_MAX) throw new HttpError(400, `A note can be up to ${BODY_MAX.toLocaleString('en-US')} characters long`);
   return value;
 }
 
@@ -59,7 +59,7 @@ function notesRouter({ personal }) {
       [campaign(req), req.user.id, idParam(req.params.noteId), changes.title ?? null, changes.body ?? null],
     );
     // Someone else's note looks the same as a missing one.
-    if (!rows[0]) throw new HttpError(404, 'Note not found');
+    if (!rows[0]) throw new HttpError(404, 'That note isn’t here any more. It may have been deleted on another device');
     res.json({ note: rows[0] });
   }));
 
@@ -69,7 +69,7 @@ function notesRouter({ personal }) {
       `DELETE FROM notes WHERE ${mine} AND id = $3`,
       [campaign(req), req.user.id, idParam(req.params.noteId)],
     );
-    if (!rowCount) throw new HttpError(404, 'Note not found');
+    if (!rowCount) throw new HttpError(404, 'That note isn’t here any more. It may have been deleted on another device');
     res.status(204).end();
   }));
 

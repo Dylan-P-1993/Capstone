@@ -14,7 +14,7 @@ const forGM = (row) => ({ id: row.id, name: row.name, shown: row.shown, version:
 async function mapFor(req) {
   const { rows } = await query(
     `SELECT ${COLUMNS} FROM dungeon_maps WHERE id = $1 AND campaign_id = $2`, [idParam(req.params.mapId), req.campaignId]);
-  if (!rows[0]) throw new HttpError(404, 'Map not found');
+  if (!rows[0]) throw new HttpError(404, 'That map isn’t here any more. It may have been deleted');
   return rows[0];
 }
 

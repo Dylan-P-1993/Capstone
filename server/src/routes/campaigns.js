@@ -60,7 +60,7 @@ router.post('/', requireAccount('gm'), wrap(async (req, res) => {
 router.post('/join', requireAccount('player'), wrap(async (req, res) => {
   const code = typeof req.body.inviteCode === 'string' ? req.body.inviteCode.trim().toUpperCase() : '';
   const { rows } = await query('SELECT id, name, game_system FROM campaigns WHERE invite_code = $1', [code]);
-  if (!rows[0]) throw new HttpError(404, 'No campaign has that invite code');
+  if (!rows[0]) throw new HttpError(404, 'No campaign has that invite code. Check it with your GM, since a code stops working when they make a new one');
 
   const characterId = req.body.characterId === undefined || req.body.characterId === null ? null : idParam(req.body.characterId);
   const role = await transaction(async (client) => {

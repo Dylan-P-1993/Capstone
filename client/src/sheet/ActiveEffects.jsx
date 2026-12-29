@@ -59,11 +59,13 @@ export default function ActiveEffects({ ch, onCharacter }) {
       {effects.length === 0 && <h2 id="effects-heading" className="visually-hidden">Rest</h2>}
       {ch.canEdit && (
         <div className="add-row">
-          <button type="button" className="button ghost small" disabled={busy} onClick={rest}>
+          <button type="button" className="button ghost small" disabled={busy} onClick={rest}
+            title="8 hours of sleep: heals 1 HP per level, spells and daily abilities come back, and everything running ends">
             Rest for the night
           </button>
           {/* An hour heals 1 nonlethal damage per level and runs out anything lasting an hour or less, rage included. */}
-          <button type="button" className="button ghost small" disabled={busy} onClick={() => act('/hour')}>
+          <button type="button" className="button ghost small" disabled={busy} onClick={() => act('/hour')}
+            title="Heals 1 nonlethal damage per level, and ends rage, songs and anything with an hour or less left">
             An hour passes
           </button>
         </div>

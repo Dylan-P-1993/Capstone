@@ -6,6 +6,7 @@ import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { Spread } from '../components/Book.jsx';
 import { GmFirstSteps } from '../components/FirstSteps.jsx';
+import { useSiteConfig } from '../siteConfig.js';
 
 /** Your campaigns on the left page. On the right, GMs start a new one and players join one. */
 export default function Campaigns() {
@@ -97,7 +98,7 @@ function CreateForm() {
       <h2>Start a campaign</h2>
       <label>
         Campaign name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required placeholder="Like The Sunken Crown" />
         <small>You’ll get an invite code to share with your players.</small>
       </label>
       <ErrorNote error={error} />
@@ -115,6 +116,7 @@ function CreateForm() {
 /** For players who want to run a game themselves: GM accounts are separate, so this starts a new one. */
 function RunYourOwn() {
   const { logout } = useAuth();
+  const plan = useSiteConfig()?.plan;
   const navigate = useNavigate();
   const startGm = () => {
     logout();
@@ -125,7 +127,7 @@ function RunYourOwn() {
       <h2>Want to run a game yourself?</h2>
       <p className="muted">
         GM accounts are separate from player accounts. Make one with a different email to build campaigns and fights;
-        this account keeps your characters. GMs get a 7-day free trial.
+        this account keeps your characters.{plan && ` GMs get a ${plan.trialDays}-day free trial.`}
       </p>
       <button type="button" className="button small ghost" onClick={startGm}>Log out and make a GM account</button>
     </section>

@@ -42,13 +42,13 @@ campaignItems.put('/:itemId', wrap(async (req, res) => {
   const { rows } = await query(
     'UPDATE campaign_items SET item = $3 WHERE id = $1 AND campaign_id = $2 RETURNING id, item',
     [idParam(req.params.itemId), req.campaignId, JSON.stringify(item)]);
-  if (!rows[0]) throw new HttpError(404, 'Item not found');
+  if (!rows[0]) throw new HttpError(404, 'That item isn’t in the library any more');
   res.json({ item: fromRow(rows[0]) });
 }));
 
 // DELETE /:itemId
 campaignItems.delete('/:itemId', wrap(async (req, res) => {
   const { rowCount } = await query('DELETE FROM campaign_items WHERE id = $1 AND campaign_id = $2', [idParam(req.params.itemId), req.campaignId]);
-  if (!rowCount) throw new HttpError(404, 'Item not found');
+  if (!rowCount) throw new HttpError(404, 'That item isn’t in the library any more');
   res.status(204).end();
 }));

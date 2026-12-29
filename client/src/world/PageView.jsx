@@ -185,7 +185,7 @@ function Related({ page, gm, tabs, base, run }) {
       {gm && (
         <form className="add-row" onSubmit={add}>
           <span className="muted small">{page.title}</span>
-          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="like lives in, owns" aria-label="How they’re related" className="relation-label" />
+          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="Like lives in, owns" aria-label="How they’re related" className="relation-label" />
           <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="Related page">
             <option value="">Pick a page…</option>
             {tabs.map((t) => (

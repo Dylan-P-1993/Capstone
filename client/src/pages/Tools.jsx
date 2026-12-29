@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Book, { Spread } from '../components/Book.jsx';
 import { homeFor } from '../paths.js';
+import { useSiteConfig } from '../siteConfig.js';
 import { CR_CHOICES } from '../../../shared/pf1e/monster.js';
 import { difficultyTable, encounterDifficulty, xpForCr } from '../../../shared/pf1e/encounter.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
@@ -48,6 +49,7 @@ function Pitch({ children }) {
 }
 
 export function ToolsHome() {
+  const plan = useSiteConfig()?.plan;
   return (
     <Spread
       left={
@@ -84,7 +86,7 @@ export function ToolsHome() {
             and spell slots as you build. The GM drags monsters into a fight, rolls initiative for everyone, and the players
             follow along on their own phones.
           </p>
-          <Pitch>Player accounts are free. GMs get a 7-day free trial.</Pitch>
+          <Pitch>Player accounts are free.{plan && ` GMs get a ${plan.trialDays}-day free trial, then ${plan.price}.`}</Pitch>
         </>
       }
     />

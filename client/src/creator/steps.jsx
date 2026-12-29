@@ -44,7 +44,7 @@ export function ConceptStep({ build, update, options }) {
     <div className="form">
       <label>
         Name
-        <input value={build.name} onChange={(e) => update({ name: e.target.value })} maxLength={80} required />
+        <input value={build.name} onChange={(e) => update({ name: e.target.value })} maxLength={80} required placeholder="Like Mira Thornwood" />
       </label>
       <label>
         Alignment

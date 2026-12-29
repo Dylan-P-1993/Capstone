@@ -21,11 +21,24 @@ export default function EncountersPage() {
   return campaign.role === 'gm' ? <EncounterManager campaignId={campaign.id} /> : <PlayerCombat campaignId={campaign.id} />;
 }
 
+/** While a fight runs, the browser tab shows the round and whose turn it is, so it can be seen from another tab. */
+function useFightTitle(fight, mine) {
+  const { campaign } = useCampaign() || {};
+  const running = fight?.status === 'active';
+  const acting = running ? fight.combatants.find((c) => c.id === fight.currentCombatantId) : null;
+  const whose = acting ? (mine && acting.ownerId === mine ? 'Your turn' : `${acting.name}’s turn`) : null;
+  const round = running ? fight.round : null;
+  useEffect(() => {
+    if (whose && campaign?.name) document.title = `Round ${round} · ${whose} · ${campaign.name} · Grimoire`;
+  }, [whose, round, campaign?.name]);
+}
+
 /** What players see: their own characters on the left page, the whole initiative order on the right. Checked every 3 seconds. */
 function PlayerCombat({ campaignId }) {
   const { user } = useAuth();
   const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
   const fight = live.data?.encounter;
+  useFightTitle(fight, user.id);
 
   if (!live.data) {
     return <Spread left={live.error ? <ErrorNote error={live.error} onRetry={live.refresh} /> : <Loading />} right={null} />;
@@ -110,6 +123,7 @@ function EncounterManager({ campaignId }) {
   const list = useApi(`/campaigns/${campaignId}/encounters`);
   // The running fight is checked every 3 seconds, so turns players end show up here.
   const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
+  useFightTitle(live.data?.encounter, null);
   const [selectedId, setSelectedId] = useState(null);
   // A fight marker on the map links here with ?fight= to open that fight.
   const [params] = useSearchParams();
@@ -312,8 +326,14 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
   const prepared = encounter.campaignId === null;
   const unrolled = encounter.combatants.filter((c) => c.initiative === null).length;
   const rollInitiative = async () => {
-    const rolled = await run(() => api(`/encounters/${id}/roll-initiative`, { method: 'POST' }));
-    if (rolled) setNote('Rolled initiative for everyone.');
+    let first = null;
+    const rolled = await run(async () => {
+      const res = await api(`/encounters/${id}/roll-initiative`, { method: 'POST' });
+      first = res?.encounter?.combatants?.[0];
+      return res;
+    });
+    // Says who goes first, so the GM can call it out.
+    if (rolled) setNote(first ? `Rolled initiative for everyone. ${first.name} goes first, on ${first.initiative}.` : 'Rolled initiative for everyone.');
   };
   const canDrop = encounter.status !== 'ended';
   const dragging = Boolean(carrying) && canDrop;

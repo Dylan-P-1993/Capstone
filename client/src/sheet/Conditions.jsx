@@ -66,7 +66,7 @@ export default function Conditions({ ch, onCharacter }) {
           {pick === 'other' && (
             <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={40} placeholder="Like Cursed" aria-label="Condition name" />
           )}
-          <input type="number" min="1" max="1000" value={rounds} onChange={(e) => setRounds(e.target.value)} placeholder="rounds"
+          <input type="number" min="1" max="1000" value={rounds} onChange={(e) => setRounds(e.target.value)} placeholder="Rounds"
             aria-label="Rounds (blank for until removed)" className="count wide" />
           <button type="submit" className="button small" disabled={busy || !pick || (pick === 'other' && !custom.trim())}>Add</button>
         </form>

@@ -97,7 +97,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
         <div className="item-form-row">
           <label className="short">{f.category === 'armor' ? 'Armor' : 'Shield'} bonus<input type="number" min="0" max="20" {...field('armorBonus')} /></label>
           <label className="short">Enhancement<input type="number" min="-5" max="10" {...field('enhancement')} /></label>
-          <label className="short">Max Dex<input type="number" min="0" max="20" {...field('maxDex')} placeholder="none" /></label>
+          <label className="short">Max Dex<input type="number" min="0" max="20" {...field('maxDex')} placeholder="None" /></label>
           <label className="short">Check penalty<input type="number" min="-20" max="0" {...field('armorCheck')} /></label>
           <MaterialSelect category={f.category} value={f.material} onChange={(material) => set({ material: material || '' })} />
         </div>
@@ -148,7 +148,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
             {f.useKind && f.useKind !== 'thrown' && (
               <label className="short">Button says<select {...field('verb')}>{USE_VERBS.filter((v) => v !== 'Throw').map((v) => <option key={v}>{v}</option>)}</select></label>
             )}
-            {f.useKind && <label className="short">Charges<input type="number" min="1" max="50" {...field('charges')} placeholder="one use" /></label>}
+            {f.useKind && <label className="short">Charges<input type="number" min="1" max="50" {...field('charges')} placeholder="One use" /></label>}
           </div>
           {f.useKind === 'spell' && (
             <div className="item-form-row">

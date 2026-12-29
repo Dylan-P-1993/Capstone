@@ -50,7 +50,7 @@ export default function Companions({ ch }) {
               {bases.map((b) => <option key={b.key} value={b.key}>{b.name}{b.book && b.book !== 'Core Rulebook' ? ` (${b.book})` : ''}</option>)}
             </select>
           </label>
-          <label className="inline-label">Name <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} required /></label>
+          <label className="inline-label">Name <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} maxLength={60} required placeholder="Like Grey" /></label>
           <ErrorNote error={error} />
           <div>
             <button type="submit" className="button small">Add companion</button>{' '}

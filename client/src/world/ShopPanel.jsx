@@ -73,7 +73,7 @@ function ShopStock({ page, campaignId, run }) {
                 </td>
                 <td><DiscountSelect value={i.discount} label={`Sale on ${i.name}`} onChange={(n) => run(`/stock/${i.id}`, 'PATCH', { discount: n })} /></td>
                 <td>
-                  <input className="count" defaultValue={i.stock ?? ''} placeholder="plenty" inputMode="numeric" aria-label={`How many ${i.name} are left`}
+                  <input className="count" defaultValue={i.stock ?? ''} placeholder="Plenty" inputMode="numeric" aria-label={`How many ${i.name} are left`}
                     onBlur={(e) => {
                       const v = e.target.value.trim();
                       const next = v === '' ? null : Number(v);
@@ -90,8 +90,8 @@ function ShopStock({ page, campaignId, run }) {
       )}
       <h3 className="small-heading">Stock the shelves</h3>
       <ItemPicker campaignId={campaignId} library={library.data?.items || []} onLibraryChange={library.reload} onSubmit={add} submitLabel="Put up for sale">
-        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="price (gp)" inputMode="decimal" aria-label="Price in gold" className="count wide" />
-        <input value={stock} onChange={(e) => setStock(e.target.value)} placeholder="how many" inputMode="numeric" aria-label="How many in stock (blank for plenty)" className="count wide" />
+        <input value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price (gp)" inputMode="decimal" aria-label="Price in gold" className="count wide" />
+        <input value={stock} onChange={(e) => setStock(e.target.value)} placeholder="How many" inputMode="numeric" aria-label="How many in stock (blank for plenty)" className="count wide" />
       </ItemPicker>
       <p className="muted small">Leave the price blank to use the item’s own price, and how many blank for plenty. Players can only buy once the page is shown.</p>
       {problem && <p className="error-note" role="alert">{problem}</p>}
@@ -278,7 +278,7 @@ function ShopItem({ item, deal, haggleSkill, canBuy, purse, busy, onBuy, onHaggl
           )}
           <input type="number" min="1" max={item.stock ?? 99} value={quantity} className="count" aria-label={`How many ${item.name}`}
             onChange={(e) => setQuantity(Math.max(1, Number.parseInt(e.target.value, 10) || 1))} />
-          <button type="button" className="button small" disabled={busy || tooDear} title={tooDear ? 'Not enough money' : undefined} onClick={() => onBuy(quantity)}>
+          <button type="button" className="button small" disabled={busy || tooDear} title={tooDear ? `Not enough money: it costs ${formatCoins(price * quantity)}, and there’s ${formatCoins(purse)} in the purse` : undefined} onClick={() => onBuy(quantity)}>
             Buy
           </button>
         </div>

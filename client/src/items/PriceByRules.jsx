@@ -41,7 +41,7 @@ export default function PriceByRules({ item, onUse }) {
     <fieldset className="price-by-rules">
       <legend>Price by the rules</legend>
       <div className="item-form-row">
-        {armsOrArmor && <label className="short">The plain item (gp)<input inputMode="decimal" value={extra.basePrice} onChange={(e) => set({ basePrice: e.target.value })} placeholder="like 15" /></label>}
+        {armsOrArmor && <label className="short">The plain item (gp)<input inputMode="decimal" value={extra.basePrice} onChange={(e) => set({ basePrice: e.target.value })} placeholder="Like 15" /></label>}
         {armsOrArmor && <label className="short">Special abilities (+N)<input type="number" min="0" max="9" value={extra.specialBonus} onChange={(e) => set({ specialBonus: e.target.value })} /></label>}
         {use?.spell && (
           <label>Priced as
@@ -51,7 +51,7 @@ export default function PriceByRules({ item, onUse }) {
           </label>
         )}
         {use?.spell && (activation === 'command' || activation === 'use') && (
-          <label className="short">Uses a day<input type="number" min="1" max="10" value={extra.perDay} onChange={(e) => set({ perDay: e.target.value })} placeholder="unlimited" /></label>
+          <label className="short">Uses a day<input type="number" min="1" max="10" value={extra.perDay} onChange={(e) => set({ perDay: e.target.value })} placeholder="Unlimited" /></label>
         )}
         {use?.spell && activation === 'use' && (
           <label>Continuous, lasting<select value={extra.duration} onChange={(e) => set({ duration: e.target.value })}>{Object.entries(DURATIONS).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</select></label>

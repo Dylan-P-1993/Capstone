@@ -174,6 +174,8 @@ function NoteForm({ apiBase, note, onSaved, onDeleted, onUnsaved }) {
       <label>
         Note
         <textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={20000} rows={16} />
+        {/* Near the limit, it says how much room is left. */}
+        {body.length > 18000 && <small>{body.length.toLocaleString('en-US')} of 20,000 characters</small>}
       </label>
       <ErrorNote error={error} />
       <div className="button-row">
