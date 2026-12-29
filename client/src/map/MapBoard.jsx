@@ -7,6 +7,20 @@ export const S = 24;
 const PAD = 8;
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
+/** A view framing the squares with 2 spare all round, at least 16 by 10, so a few rooms fill the page. */
+function fitBox(floor) {
+  const cells = [...floor].map(parseKey);
+  const xs = cells.map(([x]) => x);
+  const ys = cells.map(([, y]) => y);
+  const frame = (lo, hi, least) => {
+    const size = Math.max(hi - lo + 5, least);
+    return [Math.floor((lo + hi + 1) / 2 - size / 2), size];
+  };
+  const [x, w] = frame(Math.min(...xs), Math.max(...xs), 16);
+  const [y, h] = frame(Math.min(...ys), Math.max(...ys), 10);
+  return `${x * S - PAD} ${y * S - PAD} ${w * S + PAD * 2} ${h * S + PAD * 2}`;
+}
+
 /** One path made of many squares, so a big room is one shape instead of hundreds. */
 const squaresPath = (keys) => {
   let d = '';
@@ -55,7 +69,7 @@ function stoneAround(floor, openings) {
  */
 export default function MapBoard({
   floor, features, openings = new Set(), hidden = null, grid = false, preview = null, numbers = new Map(), titles = new Map(),
-  editable = false, onStart, onMove, onEnd, onCancel, onHover, label,
+  editable = false, onStart, onMove, onEnd, onCancel, onHover, label, fit = false,
 }) {
   const id = useId().replace(/:/g, '');
   const svg = useRef(null);
@@ -148,7 +162,7 @@ export default function MapBoard({
     <svg
       ref={svg}
       className={`map-board ${editable ? 'editable' : ''}`}
-      viewBox={`${-PAD} ${-PAD} ${MAP_W * S + PAD * 2} ${MAP_H * S + PAD * 2}`}
+      viewBox={fit && floor.size ? fitBox(floor) : `${-PAD} ${-PAD} ${MAP_W * S + PAD * 2} ${MAP_H * S + PAD * 2}`}
       role="img"
       aria-label={label}
       {...handlers}

@@ -5,6 +5,7 @@ import { SKILLS } from './skillNames.js';
 import { FEATS } from './feats.js';
 import { sumConditions, describeConditions, CONDITION_NAMES } from './conditions.js';
 import { eidolonTable, EIDOLON_FORMS, FORM_BY_KEY, EVOLUTION_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules, subtypeGrants, withinOneStep } from './eidolons.js';
+import { aOrAn } from './words.js';
 
 // The eidolon rules the companion pages use too.
 export { EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_FORMS, FORM_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules } from './eidolons.js';
@@ -167,7 +168,7 @@ export function companionSheet(comp, master = {}) {
   const warnings = [];
   const notes = [];
   const { level, from, unchained } = masterLevelFor(kind, master.classes, comp.levelBonus);
-  if (!level) warnings.push(`${master.name || 'The master'} has no levels in a class that gives ${kind === 'eidolon' ? 'an eidolon' : `a ${COMPANION_KINDS[kind]?.toLowerCase() || 'companion'}`}, so it’s worked out at level 1.`);
+  if (!level) warnings.push(`${master.name || 'The master'} has no levels in a class that gives ${kind === 'eidolon' ? 'an eidolon' : `${aOrAn(COMPANION_KINDS[kind] || 'companion')} ${COMPANION_KINDS[kind]?.toLowerCase() || 'companion'}`}, so it’s worked out at level 1.`);
   const lv = Math.max(1, level);
   const ownFeats = (comp.feats || []).filter((f) => typeof f === 'string' && f.trim()).map((f) => f.trim());
   // A familiar keeps its own feats too, like Weapon Finesse.

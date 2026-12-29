@@ -37,6 +37,9 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
   const running = encounter.status === 'active';
   const current = encounter.combatants.find((c) => c.id === encounter.currentCombatantId);
   const myTurn = running && current?.ownerId === me.id;
+  // Who goes after the current turn, in the same order Next turn uses.
+  const order = encounter.combatants;
+  const upNext = current && order.length > 1 ? order[(order.indexOf(current) + 1) % order.length] : null;
   const endTurn = () =>
     run(() => api(`/encounters/${encounter.id}/next-turn`, {
       method: 'POST',
@@ -48,7 +51,10 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
       {running && (
         <div className={`round-banner ${myTurn ? 'my-turn' : ''}`} aria-live="polite">
           <span className="round">Round {encounter.round}</span>
-          <span className="whose">{myTurn ? 'Your turn!' : current ? `${current.name}’s turn` : 'Waiting…'}</span>
+          <span className="whose">
+            {myTurn ? 'Your turn!' : current ? `${current.name}’s turn` : 'Waiting…'}
+            {upNext && <span className="up-next">Up next: {upNext.ownerId === me.id && !isGM ? `you (${upNext.name})` : upNext.name}</span>}
+          </span>
           {(isGM || myTurn) && (
             <button type="button" className="button" onClick={endTurn} disabled={busy}>
               {myTurn ? 'End my turn' : 'Next turn'}

@@ -420,6 +420,9 @@ legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .form .inline-label, .inline-label { display: inline-flex; align-items: center; gap: 0.4rem; font-family: var(--caps); color: var(--ink-soft); font-size: 0.95rem; }
 .inline-label input, .inline-label select { width: auto; }
 .inline-label input[type="number"] { width: 4.5rem; }
+/* A long list (every magic item) shrinks to fit the row instead of running past the page; its label stays on one line. */
+.add-row .inline-label { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; }
+.add-row .inline-label select { min-width: 0; flex: 1 1 auto; }
 .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 0.75rem; }
 .form-label { display: grid; gap: 0.3rem; margin: 1rem 0 0.5rem; font-family: var(--caps); color: var(--ink-soft); }
 .search-pick { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
@@ -520,8 +523,9 @@ body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; us
 .round-banner .round { font-family: var(--caps); color: var(--gold-light); }
 .round-banner .whose { flex: 1 1 auto; font-family: var(--display); font-size: 1.2rem; }
 .round-banner.my-turn { background: var(--rubric); }
+.up-next { display: block; font-family: var(--body); font-size: 0.85rem; color: var(--gold-light); }
 .init-list { list-style: none; margin: 0; padding: 0; }
-.combatant { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); border-left: 4px solid transparent; }
+.combatant { position: relative; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--rule); border-left: 4px solid transparent; }
 .combatant.pc { border-left-color: var(--blue); }
 .combatant.monster { border-left-color: var(--rule-dark); }
 .combatant.acting { background: rgba(201, 163, 90, 0.22); border-left-color: var(--gold); }
@@ -530,7 +534,8 @@ body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; us
 .init, .init-input { width: 3.5rem; flex: none; text-align: center; font-family: var(--display); font-size: 1.2rem; }
 .init-input { padding: 0.15rem 0.25rem; }
 .combatant-name { flex: 1 1 120px; font-family: var(--display); font-size: 1.15rem; }
-.turn-marker { color: var(--rubric); }
+/* The turn arrow sits in the row's margin, so it never pushes the name onto two lines. */
+.turn-marker { position: absolute; left: 0.05rem; top: 1.15rem; font-size: 0.7rem; color: var(--rubric); }
 .combatant-hp { display: grid; min-width: 150px; }
 .change-button { flex: none; width: 3rem; text-align: right; }
 .init-head { padding: 0 0.6rem 0.15rem calc(0.6rem + 4px); border-bottom: 1px solid var(--rule); }
@@ -630,6 +635,13 @@ body.dragging-monster, body.dragging-monster * { cursor: grabbing !important; us
 .strip-round { font-family: var(--caps); color: var(--gold-light); }
 .strip-whose { font-family: var(--display); font-size: 1.2rem; }
 .strip-link { color: var(--gold-light); }
+/* On a phone the strip stays one short line, so it covers less of the page. */
+@media (max-width: 600px) {
+  .combat-strip { flex-wrap: nowrap; gap: 0.75rem; padding: 0.45rem 0.9rem calc(0.45rem + env(safe-area-inset-bottom)); }
+  .strip-whose { font-size: 1rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .strip-link { flex: none; font-size: 0.95rem; }
+  .strip-spacer { height: 3rem; }
+}
 
 /* ---------- The open book ---------- */
 /* Every page after the cover sits in an open book: a leather binding holding two facing pages, with ribbons down the right edge. */
@@ -1085,6 +1097,10 @@ body.has-ad-bar { padding-bottom: 104px; }
 .purse-label { font-family: var(--caps); color: var(--ink-soft); }
 .purse-total { font-family: var(--caps); color: var(--hp-mid); }
 .count.wide { width: 6rem; }
+/* Giving loot: the item, how many and Unidentified fit on one line. */
+.item-picker .add-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.item-picker .add-row select { flex: 1 1 14rem; width: auto; }
+.item-picker input.count { flex: 0 0 4.5rem; width: 4.5rem; }
 .small-heading { font-family: var(--caps); font-size: 1rem; color: var(--ink-soft); margin: 1rem 0 0.3rem; font-weight: normal; }
 .item-line.mystery .item-name { font-style: italic; }
 .item-description { margin: 0.2rem 0 0; font-size: 0.95rem; white-space: pre-wrap; color: var(--ink-soft); }
@@ -1268,7 +1284,14 @@ body.has-ad-bar { padding-bottom: 104px; }
 .stack-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .hp-line { margin: 0 0 0.4rem; font-size: 1.1rem; }
 .trick-list { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 0.15rem 0.75rem; }
+/* Each trick's box sits beside its name. */
+.trick-list label { display: flex; align-items: baseline; gap: 0.4rem; }
+.trick-list input { width: auto; }
 .companion-special { padding-left: 1.1rem; }
 .companion-notes { width: 100%; }
-.companion-setup { display: grid; gap: 0.5rem; justify-items: start; }
+.companion-setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; justify-items: start; }
+/* Nothing in Setup runs past the page: the armor row wraps and long creature lists shrink. */
+.companion-setup > * { max-width: 100%; }
+.companion-setup .inline-form { width: 100%; }
+.companion-setup .inline-label select { min-width: 0; max-width: 100%; flex: 1 1 auto; }
 .companion-setup select[multiple] { min-height: 7rem; }

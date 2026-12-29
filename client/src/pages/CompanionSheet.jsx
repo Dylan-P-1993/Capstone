@@ -113,7 +113,7 @@ export default function CompanionSheet() {
         <div>
           <h1 className="sheet-name" id="companion-name">{c.name}</h1>
           <p className="muted">
-            {c.kindName}{c.unchained ? ' (unchained)' : ''}{c.subtype ? ` · ${c.subtype.name}` : ''} · <span {...ruleProps({ id: c.base.entryId })}>{c.base.name}</span> · {c.size} {c.type} · {master.name}’s, as level {c.level}
+            {c.kindName}{c.unchained ? ' (unchained)' : ''}{c.subtype ? ` · ${c.subtype.name}` : ''} · <span {...ruleProps({ id: c.base.entryId })}>{c.base.name}</span> · {c.size} {c.type} · {master.name}’s, at level {c.level}
             {c.from.length > 0 && ` (${c.from.join(', ')}${c.levelBonus ? `, ${signed(c.levelBonus)}` : ''})`}
           </p>
         </div>
@@ -217,7 +217,7 @@ function CompanionHp({ hp, canEdit, onChange }) {
       <p className="hp-line"><strong>HP</strong> <span aria-label="Current hit points">{hp.current}</span> / {hp.max}{hp.status && <span className="warn-text"> {hp.status}</span>}</p>
       {canEdit && (
         <div className="hp-controls">
-          <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount of damage or healing" />
+          <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount of damage or healing" placeholder="Amount" />
           <button type="button" className="button small" onClick={() => go('damage')}>Damage</button>
           <button type="button" className="button small ghost" onClick={() => go('heal')}>Heal</button>
           {hp.current < hp.max && <button type="button" className="link-button small" onClick={() => onChange({ hpCurrent: hp.max })}>Full</button>}
@@ -285,8 +285,8 @@ function Feats({ c, canEdit, onSave }) {
   return (
     <section>
       <h2>Feats</h2>
-      {c.featSlots !== null && <p className="small muted">{own.length} of {c.featSlots}</p>}
-      <ul className="feat-list">
+      {c.featSlots !== null && <p className="small muted">{own.length} of {c.featSlots} picked</p>}
+      {c.feats.length > 0 && <ul className="feat-list">
         {fromBase.map((f) => <li key={`base-${f}`}>{f} <span className="muted small">· its own</span></li>)}
         {own.map((f, i) => (
           <li key={`${f}-${i}`}>
@@ -294,8 +294,8 @@ function Feats({ c, canEdit, onSave }) {
             {canEdit && <> <button type="button" className="link-button small" aria-label={`Remove ${f}`} onClick={() => onSave(own.filter((_, j) => j !== i))}>Remove</button></>}
           </li>
         ))}
-        {!c.feats.length && <li className="muted">No feats yet.</li>}
-      </ul>
+      </ul>}
+      {!c.feats.length && <p className="muted">No feats yet.</p>}
       {canEdit && (
         <form className="inline-form" onSubmit={(e) => { e.preventDefault(); if (adding.trim()) { onSave([...own, adding.trim()]); setAdding(''); } }}>
           <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="Feat name, like Power Attack" aria-label="Feat to add" maxLength={60} list="companion-feats" />
@@ -347,7 +347,7 @@ function Tricks({ c, canEdit, onSave }) {
             <label>
               <input type="checkbox" checked={picked.includes(t)} disabled={!canEdit}
                 onChange={() => onSave(picked.includes(t) ? picked.filter((x) => x !== t) : [...picked, t])} />
-              {' '}{t}{t === 'Attack (any creature)' && <span className="muted small"> (counts as 2)</span>}
+              <span>{t}{t === 'Attack (any creature)' && <span className="muted small"> (counts as 2)</span>}</span>
             </label>
           </li>
         ))}

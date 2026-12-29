@@ -37,7 +37,7 @@ function PlayerMap({ campaignId }) {
       <h1 className="title small">{map.name}</h1>
       <ErrorNote error={live.error} />
       <div className="map-frame">
-        <MapBoard floor={new Set(map.floor)} features={map.features} openings={new Set(map.openings)}
+        <MapBoard floor={new Set(map.floor)} features={map.features} openings={new Set(map.openings)} fit
           label={`Map of ${map.name}: ${map.floor.length} squares explored so far`} />
       </div>
       {!map.floor.length && <p className="muted">Nothing explored yet. Your GM reveals each room as you enter it.</p>}
