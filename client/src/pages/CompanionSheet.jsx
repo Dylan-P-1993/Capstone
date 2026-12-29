@@ -365,13 +365,14 @@ function Defenses({ d }) {
 
 /** Conditions on the companion, with what they add up to. Shaken twice becomes frightened, fatigued twice exhausted. */
 function CompanionConditions({ c, canEdit, onSave }) {
-  const [pick, setPick] = useState('shaken');
+  const [pick, setPick] = useState('');
   const title = (n) => n[0].toUpperCase() + n.slice(1);
   if (!c.conditions.length && !canEdit) return null;
   const add = () => {
     const { add: name, remove = [] } = addingCondition(c.conditions, pick);
     if (!name || c.conditions.includes(name)) return;
     onSave([...c.conditions.filter((n) => !remove.includes(n)), name]);
+    setPick('');
   };
   return (
     <div className="sheet-conditions" aria-label="Conditions">
@@ -388,9 +389,10 @@ function CompanionConditions({ c, canEdit, onSave }) {
       {canEdit && (
         <div className="inline-form">
           <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Condition to add">
+            <option value="">Add a condition…</option>
             {CONDITION_NAMES.map((n) => <option key={n} value={n}>{title(n)}</option>)}
           </select>
-          <button type="button" className="button small ghost" onClick={add}>Add condition</button>
+          <button type="button" className="button small ghost" onClick={add} disabled={!pick}>Add condition</button>
         </div>
       )}
     </div>

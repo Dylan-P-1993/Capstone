@@ -125,7 +125,8 @@ function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
     setChoosing(false);
     act(`/spells/${s.id}/cast`, { body: targetId ? { targetId } : {} });
   };
-  const why = !lvl.castable ? 'Your score is too low' : sp.spontaneous ? 'No slots of this level left today' : s.prepared === 0 ? 'Prepare it first' : 'Every prepared copy is used up';
+  const ab = String(sp.ability || '');
+  const why = !lvl.castable ? `Needs ${ab.charAt(0).toUpperCase()}${ab.slice(1)} ${10 + lvl.level} or more to cast` : sp.spontaneous ? 'No slots of this level left today' : s.prepared === 0 ? 'Prepare it first' : 'Every prepared copy is used up';
   return (
     <li className="spell-line">
       <div className="spell-main">

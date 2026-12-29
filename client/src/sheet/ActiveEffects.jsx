@@ -38,6 +38,12 @@ export default function ActiveEffects({ ch, onCharacter }) {
                 <span className="muted small">
                   {e.duration && ` · ${e.duration}`}
                   {e.roundsLeft && ` · ${e.roundsLeft} ${e.roundsLeft === 1 ? 'round' : 'rounds'} left`}
+                  {e.ability?.perRound && e.ability.daily && (() => {
+                    // Rage and songs spend a round at the start of each turn, from what's left today.
+                    const d = (ch.sheet.daily || []).find((x) => x.key === e.ability.daily);
+                    const left = d ? d.max - d.used : 0;
+                    return d ? ` · ${left} ${d.unit === 'rounds' ? `round${left === 1 ? '' : 's'}` : d.unit} left today` : '';
+                  })()}
                   {e.source && e.source !== e.name && ` · from ${e.source}`}
                 </span>
                 {ch.canEdit && (

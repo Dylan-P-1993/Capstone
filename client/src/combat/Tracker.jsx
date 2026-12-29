@@ -90,7 +90,7 @@ export default function Tracker({ encounter, isGM, me, onChange, onRefresh }) {
 
 function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
   const [amount, setAmount] = useState('');
-  const [condition, setCondition] = useState({ name: 'shaken', rounds: '' });
+  const [condition, setCondition] = useState({ name: '', other: false, rounds: '' });
   const [open, setOpen] = useState(false);
   const [concentrating, setConcentrating] = useState(false);
   const canEdit = isGM || mine;
@@ -117,7 +117,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
       method: 'POST',
       body: { name: condition.name, rounds: condition.rounds || null },
     }));
-    setCondition({ ...condition, rounds: '' });
+    setCondition({ name: '', other: false, rounds: '' });
   };
 
   const remove = () =>
@@ -250,13 +250,14 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
           <form className="edit-row" onSubmit={addCondition}>
             <label className="inline-label">
               Condition
-              <select value={CONDITION_NAMES.includes(condition.name) ? condition.name : 'other'}
-                onChange={(e) => setCondition({ ...condition, name: e.target.value === 'other' ? '' : e.target.value })}>
+              <select value={condition.other ? 'other' : condition.name}
+                onChange={(e) => setCondition({ ...condition, other: e.target.value === 'other', name: e.target.value === 'other' ? '' : e.target.value })}>
+                <option value="">Choose…</option>
                 {CONDITION_NAMES.map((n) => <option key={n} value={n}>{n[0].toUpperCase() + n.slice(1)}</option>)}
                 <option value="other">Something else…</option>
               </select>
             </label>
-            {!CONDITION_NAMES.includes(condition.name) && (
+            {condition.other && (
               <input value={condition.name} onChange={(e) => setCondition({ ...condition, name: e.target.value })} maxLength={40}
                 placeholder="Like Cursed" aria-label="Condition name" className="custom-condition" />
             )}
@@ -272,8 +273,8 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
                 onChange={(e) => setCondition({ ...condition, rounds: e.target.value })}
               />
             </label>
-            <button className="button small ghost">Add</button>
-            <span className="muted small">Leave rounds blank for until removed.</span>
+            <button className="button small ghost" disabled={!condition.name.trim()}>Add</button>
+            <span className="muted small">Leave rounds blank to keep it on until it’s taken off.</span>
           </form>
           {isGM && (
             <div className="edit-row">

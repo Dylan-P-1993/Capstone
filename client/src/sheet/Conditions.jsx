@@ -13,7 +13,7 @@ const title = (name) => name[0].toUpperCase() + name.slice(1);
  */
 export default function Conditions({ ch, onCharacter }) {
   const { act, note, busy } = useSheetAction(ch.id, onCharacter);
-  const [pick, setPick] = useState('shaken');
+  const [pick, setPick] = useState('');
   const [custom, setCustom] = useState('');
   const [rounds, setRounds] = useState('');
   const active = ch.activeConditions || [];
@@ -29,6 +29,7 @@ export default function Conditions({ ch, onCharacter }) {
     if (await act('/conditions', { body: { name, rounds: rounds || null } })) {
       setRounds('');
       setCustom('');
+      setPick('');
     }
   };
 
@@ -58,6 +59,7 @@ export default function Conditions({ ch, onCharacter }) {
       {ch.canEdit && (
         <form className="add-row condition-add" onSubmit={add}>
           <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Condition to add">
+            <option value="">Add a condition…</option>
             {CONDITION_NAMES.map((n) => <option key={n} value={n}>{title(n)}</option>)}
             <option value="other">Something else…</option>
           </select>
@@ -66,7 +68,7 @@ export default function Conditions({ ch, onCharacter }) {
           )}
           <input type="number" min="1" max="1000" value={rounds} onChange={(e) => setRounds(e.target.value)} placeholder="rounds"
             aria-label="Rounds (blank for until removed)" className="count wide" />
-          <button type="submit" className="button small" disabled={busy}>Add</button>
+          <button type="submit" className="button small" disabled={busy || !pick || (pick === 'other' && !custom.trim())}>Add</button>
         </form>
       )}
     </div>
