@@ -149,7 +149,7 @@ function wholeNumber(value, name, min, max) {
 
 /** A character's row in a fight, with their HP and AC from their sheet. */
 const characterRow = (ch, initiative) => ({
-  monster_id: null, character_id: ch.id, name: ch.name.slice(0, 100), initiative,
+  monster_id: null, character_id: ch.id, name: (ch.shownName || ch.name).slice(0, 100), initiative,
   hp_current: ch.sheet.hp.current, hp_max: ch.sheet.hp.max, armor_class: ch.sheet.ac.total, hp_hidden: false, nonlethal: ch.sheet.hp.nonlethal,
 });
 

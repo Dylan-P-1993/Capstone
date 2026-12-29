@@ -90,6 +90,9 @@ router.get('/:id', requireMember, wrap(async (req, res) => {
   const members = await query(
     `SELECT u.id, u.username, m.role, m.joined_at,
             coalesce((SELECT json_agg(json_build_object('id', ch.id, 'name', ch.name, 'xp', ch.xp, 'levelsReady', ch.levels_ready,
+                        -- A vigilante in another identity, by the name they go by now.
+                        'as', CASE ch.identity->>'now' WHEN 'vigilante' THEN coalesce(nullif(ch.identity->'vigilante'->>'name', ''), 'The Vigilante')
+                                                       WHEN 'mundane' THEN 'a stranger' END,
                         'level', (SELECT coalesce(sum(cc.levels), 0) FROM character_classes cc WHERE cc.character_id = ch.id AND cc.track = 1))
                         ORDER BY ch.id)
                       FROM characters ch

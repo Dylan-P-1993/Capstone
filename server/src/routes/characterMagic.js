@@ -10,6 +10,7 @@ import { isMaterialFor } from '../../../shared/pf1e/materials.js';
 import { cleanSpecial } from '../../../shared/pf1e/specialAbilities.js';
 import { syncCombat, changingEffects, addCondition, finishEffects, healNonlethal } from '../lib/combat.js';
 import { runOut } from '../../../shared/pf1e/time.js';
+import { finishIdentityChanges } from '../lib/identity.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
@@ -460,13 +461,16 @@ export function addMagicRoutes(router, loadForUser) {
           "UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb(COALESCE((daily_used->>$1)::int, 0) + $2)) WHERE id = $3", [key, n, c.id]);
       }
       await changingEffects(client, c.id, () => finishEffects(client, c.id, done));
+      // A vigilante's change of identity is done well within the hour.
+      await finishIdentityChanges(client, c.id, done);
       const { rows: gone } = await client.query(
         'DELETE FROM character_conditions WHERE character_id = $1 AND rounds_remaining <= $2 RETURNING name', [c.id, HOUR]);
       await syncCombat(client, c.id);
       const parts = [
         eased > 0 ? `heals ${eased} nonlethal damage` : null,
+        ...done.filter((e) => e.ability?.identityTo).map((e) => `finishes changing to the ${e.ability.identityTo} identity`),
         ...done.filter((e) => e.id in ran).map((e) => `${e.name} runs out${ran[e.id] ? ` after ${ran[e.id]} more round${ran[e.id] === 1 ? '' : 's'}` : ''}`),
-        ...[done.filter((e) => !(e.id in ran))].filter((d) => d.length).map((d) => `${listWords(d.map((e) => e.name))} ${d.length === 1 ? 'ends' : 'end'}`),
+        ...[done.filter((e) => !(e.id in ran) && !e.ability?.identityTo)].filter((d) => d.length).map((d) => `${listWords(d.map((e) => e.name))} ${d.length === 1 ? 'ends' : 'end'}`),
         gone.length ? `${listWords(gone.map((k) => k.name))} ${gone.length === 1 ? 'wears' : 'wear'} off` : null,
       ].filter(Boolean);
       return parts.length ? `An hour passes for ${c.name}: ${listWords(parts)}.` : `An hour passes for ${c.name}.`;
@@ -479,6 +483,7 @@ export function addMagicRoutes(router, loadForUser) {
     const c = await loadForUser(req, { write: true });
     const message = await transaction(async (client) => {
       await changingEffects(client, c.id, () => client.query('DELETE FROM character_effects WHERE character_id = $1', [c.id]));
+      await finishIdentityChanges(client, c.id, c.sheet.effects);
       const { hp, level } = (await loadCharacter(client, c.id)).sheet;
       const healed = Math.max(0, Math.min(level, hp.max - hp.current));
       // Points a kineticist stored in her internal buffer stay until she spends them.
@@ -490,7 +495,8 @@ export function addMagicRoutes(router, loadForUser) {
       await client.query('UPDATE character_spells SET times_cast = 0 WHERE character_id = $1', [c.id]);
       await syncCombat(client, c.id);
       const companions = await restCompanions(client, c);
-      const ended = c.sheet.effects.length;
+      const changed = c.sheet.effects.find((e) => e.ability?.identityTo)?.ability.identityTo;
+      const ended = c.sheet.effects.length - (changed ? 1 : 0);
       const parts = [
         healed ? `heals ${healed} HP` : null,
         c.sheet.spells.length ? 'gets every spell back' : null,
@@ -500,6 +506,7 @@ export function addMagicRoutes(router, loadForUser) {
         Object.keys(c.sheet.wear?.damage || {}).length ? 'heals 1 point of each ability damage' : null,
         companions ? `${companions === 1 ? 'a companion heals' : 'companions heal'}` : null,
         ended ? `${ended} effect${ended === 1 ? ' ends' : 's end'}` : null,
+        changed ? `finishes changing to the ${changed} identity` : null,
       ].filter(Boolean);
       return parts.length ? `${c.name} rests for the night: ${listWords(parts)}.` : `${c.name} rests for the night.`;
     });

@@ -2,17 +2,18 @@
 import { loadCharacter } from './characterSheet.js';
 import { addingCondition } from '../../../shared/pf1e/conditions.js';
 import { takeNonlethal } from '../../../shared/pf1e/nonlethal.js';
+import { finishIdentityChanges } from './identity.js';
 
 /** Marks the fight as changed, so players polling for it know to load it again. */
 export const touchEncounter = (db, encounterId) =>
   db.query('UPDATE encounters SET updated_at = clock_timestamp() WHERE id = $1', [encounterId]);
 
-/** Shows a character's new HP, nonlethal damage and AC in any fight they're in. */
+/** Shows a character's new HP, nonlethal damage, AC and name (a vigilante's changes with the identity) in any fight they're in. */
 export async function syncCombat(client, id) {
   const c = await loadCharacter(client, id);
   const { rows } = await client.query(
-    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3, nonlethal = $5 WHERE character_id = $4 RETURNING encounter_id',
-    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id, c.sheet.hp.nonlethal]);
+    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3, nonlethal = $5, name = $6 WHERE character_id = $4 RETURNING encounter_id',
+    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id, c.sheet.hp.nonlethal, c.shownName.slice(0, 100)]);
   for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
 }
 
@@ -82,14 +83,18 @@ export async function tickEffects(client, id) {
     'SELECT 1 FROM character_effects WHERE character_id = $1 AND rounds_left IS NOT NULL LIMIT 1', [id]);
   if (!timed[0]) return [];
   let ended = [];
+  let done = [];
   await changingEffects(client, id, async () => {
     const { rows } = await client.query(
       'SELECT id, name, ability FROM character_effects WHERE character_id = $1 AND rounds_left = 1', [id]);
     ended = rows.map((r) => r.name);
+    done = rows;
     await finishEffects(client, id, rows);
     await client.query(
       'UPDATE character_effects SET rounds_left = rounds_left - 1 WHERE character_id = $1 AND rounds_left > 1', [id]);
   });
+  // A vigilante's minute-long change of identity is done.
+  await finishIdentityChanges(client, id, done);
   if (ended.length) await syncCombat(client, id);
   return ended;
 }

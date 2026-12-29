@@ -10,6 +10,7 @@ import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement
 import { addMagicRoutes } from './characterMagic.js';
 import { addActionRoutes } from './characterActions.js';
 import { addCompanionRoutes } from './companions.js';
+import { addIdentityRoutes } from './characterIdentity.js';
 
 /** A campaign's leveling settings, in the shape levelUpStatus wants. */
 const levelingOf = (row) => row && ({
@@ -120,6 +121,8 @@ addMagicRoutes(characters, loadForUser);
 addActionRoutes(characters, loadForUser);
 // Animal companions, familiars and eidolons (see companions.js).
 addCompanionRoutes(characters, loadForUser);
+// A vigilante's social and vigilante identities (see characterIdentity.js).
+addIdentityRoutes(characters, loadForUser);
 
 // GET /api/characters/:id -> the full sheet
 characters.get('/:id', wrap(async (req, res) => {

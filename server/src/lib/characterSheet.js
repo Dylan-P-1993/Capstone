@@ -100,6 +100,9 @@ export async function loadCharacter(db, id) {
     hpTemp: ch.hp_temp,
     mythicPowerUsed: ch.mythic_power_used,
     alignment: ch.alignment,
+    // A vigilante's other identity, and which one they're in (see identity.js).
+    name: ch.name,
+    identity: ch.identity || {},
     abilityDamage: ch.ability_damage || {}, abilityDrain: ch.ability_drain || {}, negativeLevels: ch.negative_levels || 0, nonlethal: ch.nonlethal || 0,
     dailyUsed: ch.daily_used || {},
     // A familiar's gift to its master, like a cat's +3 on Stealth.
@@ -128,6 +131,9 @@ export async function loadCharacter(db, id) {
     userId: ch.user_id,
     owner: ch.owner,
     name: ch.name,
+    // The name others see now: a vigilante's vigilante name while in that identity.
+    shownName: sheet.identity?.name || ch.name,
+    identity: ch.identity || {},
     alignment: ch.alignment,
     raceId: ch.race_id,
     racialBonus: ch.racial_bonus,
