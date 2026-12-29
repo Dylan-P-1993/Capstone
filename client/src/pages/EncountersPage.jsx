@@ -10,6 +10,7 @@ import Tracker from '../combat/Tracker.jsx';
 import MonsterShelf from '../combat/MonsterShelf.jsx';
 import { useCampaign } from '../campaign/CampaignBook.jsx';
 import { encounterDifficulty } from '../../../shared/pf1e/encounter.js';
+import { andList } from '../../../shared/pf1e/words.js';
 import { ruleProps } from '../rules/ruleRef.js';
 
 export const STATUS_WORDS = { draft: 'not started', active: 'running', ended: 'ended' };
@@ -359,6 +360,7 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
       </div>
       <ErrorNote error={error} />
       <Difficulty encounter={encounter} />
+      {encounter.status === 'ended' && !prepared && <AwardFightXp encounter={encounter} />}
       {prepared && <RunInCampaign encounter={encounter} run={run} />}
       {encounter.status !== 'ended' && <AddCombatants encounter={encounter} run={run} />}
       <div className={`fight-drop ${dragging ? 'dragging' : ''} ${over ? 'over' : ''}`}>
@@ -366,6 +368,46 @@ export function EncounterDetail({ id, me, live, onListChange, onDeleted, adder, 
         {note && <p className="small added-note" role="status">{note}</p>}
         <Tracker encounter={encounter} isGM me={me} onChange={show} onRefresh={refresh} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * After a fight in an XP game: hands each character who was in it their share of the monsters' XP, with one button.
+ * Pressing it again is stopped until the page is opened again, so the XP isn't given twice by accident.
+ */
+function AwardFightXp({ encounter }) {
+  const { campaign } = useCampaign() || {};
+  const [given, setGiven] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const monsters = encounter.combatants.filter((c) => c.monsterId);
+  const heroes = encounter.combatants.filter((c) => c.characterId);
+  if (campaign?.advancement !== 'xp' || !monsters.length || !heroes.length) return null;
+  const each = Math.floor(encounterDifficulty(monsters.map((c) => c.xp), []).xp / heroes.length);
+  if (!each) return null;
+  const award = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      for (const h of heroes) await api(`/campaigns/${campaign.id}/xp`, { method: 'POST', body: { amount: each, characterId: h.characterId } });
+      setGiven(each);
+    } catch (err) {
+      setError(err);
+    }
+    setBusy(false);
+  };
+  return (
+    <div className="award-fight">
+      {given ? (
+        <p className="small" role="status">Gave {given.toLocaleString()} XP each to {andList(heroes.map((h) => h.name))}.</p>
+      ) : (
+        <p className="small">
+          <button type="button" className="button small" disabled={busy} onClick={award}>Award the XP</button>{' '}
+          {each.toLocaleString()} XP each to {andList(heroes.map((h) => h.name))}.
+        </p>
+      )}
+      <ErrorNote error={error} />
     </div>
   );
 }
@@ -379,6 +421,8 @@ function Difficulty({ encounter }) {
   return (
     <p className="difficulty">
       <span className="stat-chip"><span className="muted">XP</span> {d.xp.toLocaleString()}</span>
+      {/* What each character in the fight earns, for awarding XP afterwards. */}
+      {levels.length > 0 && <span className="stat-chip"><span className="muted">each</span> {Math.floor(d.xp / levels.length).toLocaleString()}</span>}
       {d.cr && <span className="stat-chip"><span className="muted">CR</span> {d.cr}</span>}
       {d.difficulty ? (
         <span className={`difficulty-word difficulty-${d.difficulty.replace(' ', '-').toLowerCase()}`}>
