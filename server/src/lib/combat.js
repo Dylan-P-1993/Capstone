@@ -8,12 +8,16 @@ import { finishIdentityChanges } from './identity.js';
 export const touchEncounter = (db, encounterId) =>
   db.query('UPDATE encounters SET updated_at = clock_timestamp() WHERE id = $1', [encounterId]);
 
-/** Shows a character's new HP, nonlethal damage, AC and name (a vigilante's changes with the identity) in any fight they're in. */
+/**
+ * Shows a character's new HP, nonlethal damage and AC in any fight they're in, and a vigilante's name for the identity
+ * they're in (other characters keep any name the GM gave them in the fight).
+ */
 export async function syncCombat(client, id) {
   const c = await loadCharacter(client, id);
   const { rows } = await client.query(
-    'UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3, nonlethal = $5, name = $6 WHERE character_id = $4 RETURNING encounter_id',
-    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id, c.sheet.hp.nonlethal, c.shownName.slice(0, 100)]);
+    `UPDATE combatants SET hp_current = $1, hp_max = $2, armor_class = $3, nonlethal = $5, name = coalesce($6, name)
+     WHERE character_id = $4 RETURNING encounter_id`,
+    [c.sheet.hp.current, c.sheet.hp.max, c.sheet.ac.total, id, c.sheet.hp.nonlethal, c.sheet.identity ? c.shownName.slice(0, 100) : null]);
   for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
 }
 
