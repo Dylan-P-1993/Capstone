@@ -40,7 +40,7 @@ export default function Companions({ ch }) {
       {adding && (
         <form className="stack-form" onSubmit={add}>
           <label className="inline-label">Kind{' '}
-            <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value, base: '' })}>
+            <select autoFocus value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value, base: '' })}>
               {Object.entries(COMPANION_KINDS).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
             </select>
           </label>

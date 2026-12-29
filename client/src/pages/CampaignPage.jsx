@@ -264,6 +264,9 @@ function MyPlace({ campaign, members }) {
             <li key={ch.id}>
               <Link to={`/campaigns/${campaign.id}/characters/${ch.id}`}>{ch.name}</Link>
               <span className="muted"> · level {ch.level}</span>
+              {ch.levelsReady > 0 && (
+                <> <Link to={`/campaigns/${campaign.id}/characters/${ch.id}/level-up`} className="ready-badge">level waiting: take it</Link></>
+              )}
             </li>
           ))}
         </ul>

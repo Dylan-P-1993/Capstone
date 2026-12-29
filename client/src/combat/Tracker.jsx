@@ -174,7 +174,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
                 {c.acWithConditions !== null && c.acWithConditions !== undefined && c.acWithConditions !== c.armorClass && (
                   <strong className="ac-now" title="AC with its conditions"> → {c.acWithConditions}</strong>
                 )}
-                {isGM && !c.characterId && c.hpHidden && <span className="muted"> · hidden</span>}
+                {isGM && !c.characterId && c.hpHidden && <span className="muted" title="Players see how hurt it looks, not its numbers"> · hidden</span>}
               </span>
             </>
           ) : (
@@ -230,11 +230,13 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
       {concentrating && <Concentration combatant={c} onClose={() => setConcentrating(false)} />}
 
       {open && canEdit && (
-        <div className="combatant-edit">
+        // Escape closes the panel; it opens with the cursor in Amount, ready for the damage.
+        <div className="combatant-edit" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
           <div className="edit-row">
             <label className="inline-label">
               Amount
               <input
+                autoFocus
                 type="number"
                 min="1"
                 inputMode="numeric"

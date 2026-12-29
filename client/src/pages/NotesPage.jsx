@@ -23,6 +23,10 @@ export default function NotesPage() {
   const list = useApi(apiBase);
   const [selectedId, setSelectedId] = useState(null);
   const notes = list.data?.notes || [];
+  // With lots of notes, a search box narrows the list by title or words in the note.
+  const [find, setFind] = useState('');
+  const words = find.trim().toLowerCase();
+  const shown = words ? notes.filter((n) => `${n.title} ${n.body || ''}`.toLowerCase().includes(words)) : notes;
   // True while the open note has changes that aren't saved yet.
   const unsaved = useRef(false);
   const open = (noteId) => {
@@ -64,8 +68,12 @@ export default function NotesPage() {
           </div>
           {list.loading && <Loading />}
           <ErrorNote error={list.error} onRetry={list.reload} />
+          {notes.length > 5 && (
+            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Search your notes" aria-label="Search your notes" className="note-search" />
+          )}
+          {words && !shown.length && <p className="muted small">No notes have “{find.trim()}” in them.</p>}
           <ul className="note-list">
-            {notes.map((n) => (
+            {shown.map((n) => (
               <li key={n.id}>
                 <button
                   type="button"

@@ -68,7 +68,7 @@ export default function ItemForm({ item, onSave, onCancel, busy, saveLabel = 'Sa
   return (
     <form className="item-form" onSubmit={submit}>
       <div className="item-form-row">
-        <label>Name<input {...field('name')} maxLength={100} placeholder="Like Frostbite Axe" required /></label>
+        <label>Name<input {...field('name')} maxLength={100} placeholder="Like Frostbite Axe" required autoFocus /></label>
         <label>Kind
           <select {...field('category')}>{KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         </label>

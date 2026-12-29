@@ -441,11 +441,13 @@ function RunInCampaign({ encounter, run }) {
   const campaigns = useApi('/campaigns');
   const [target, setTarget] = useState('');
   const mine = (campaigns.data?.campaigns || []).filter((c) => c.role === 'gm');
+  // A GM with one campaign has nothing to choose, so it's picked already.
+  const chosen = target || (mine.length === 1 ? String(mine[0].id) : '');
 
   const move = () =>
     run(async () => {
-      await api(`/encounters/${encounter.id}`, { method: 'PATCH', body: { campaignId: Number(target) } });
-      navigate(`/campaigns/${target}/combat`);
+      await api(`/encounters/${encounter.id}`, { method: 'PATCH', body: { campaignId: Number(chosen) } });
+      navigate(`/campaigns/${chosen}/combat`);
     });
 
   return (
@@ -454,14 +456,14 @@ function RunInCampaign({ encounter, run }) {
         <>
           <label className="inline-label">
             Run it in
-            <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <select value={chosen} onChange={(e) => setTarget(e.target.value)}>
               <option value="">Choose a campaign…</option>
               {mine.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
           </label>
-          <button type="button" className="button small" disabled={!target} onClick={move}>
+          <button type="button" className="button small" disabled={!chosen} onClick={move}>
             Move to campaign
           </button>
         </>
