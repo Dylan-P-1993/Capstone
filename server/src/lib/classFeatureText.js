@@ -21,7 +21,9 @@ const MOST = 1500;
 function shortParagraphs(html) {
   const out = [];
   let size = 0;
-  for (const p of String(html).split(/<\/p>|<br\s*\/?>|<\/li>/i).map(plain).filter(Boolean)) {
+  // An FAQ box from the editors (a question, its answer and a [Source] link) isn't the rule itself.
+  const rule = String(html).replace(/<p>\s*Editor[’']s Note\s*<\/p>[\s\S]*?\[Source\]\s*<\/p>/gi, '');
+  for (const p of rule.split(/<\/p>|<br\s*\/?>|<\/li>/i).map((x) => plain(x).replace(/^\*\s+/, '')).filter(Boolean)) {
     if (size && size + p.length > MOST) return `${out.join(' ')} …`;
     out.push(p);
     size += p.length;

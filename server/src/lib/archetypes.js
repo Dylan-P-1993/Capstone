@@ -10,6 +10,8 @@ export const plain = (html) => String(html || '')
   .replace(/&([a-z]+);/g, (m, n) => ENTITIES[n] ?? m)
   .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
   .replace(/\s+/g, ' ')
+  // Tags taken out leave a space before commas and full stops.
+  .replace(/\s+([,.;:!?)\]])/g, '$1')
   .trim();
 
 /**

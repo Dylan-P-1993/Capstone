@@ -173,7 +173,8 @@ export function describeItem(item, { charges = true } = {}) {
   const parts = [];
   const plus = (n) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
   if (item.category === 'weapon') {
-    parts.push([item.damageDice, item.crit, item.enhancement ? plus(item.enhancement) : '', item.ranged ? 'ranged' : item.twoHanded ? 'two-handed' : ''].filter(Boolean).join(' '));
+    const dice = [item.damageDice, item.crit].filter(Boolean).join(' ');
+    parts.push([dice, item.enhancement ? plus(item.enhancement) : '', item.ranged ? 'ranged' : item.twoHanded ? 'two-handed' : ''].filter(Boolean).join(', '));
   }
   if (item.category === 'armor' || item.category === 'shield') {
     const ac = (item.armorBonus || 0) + (item.enhancement || 0);

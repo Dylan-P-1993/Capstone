@@ -6,6 +6,7 @@ import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
 import { TERRAINS, needsTerrain, raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { classFeatures } from '../../../shared/pf1e/classFeatures.js';
 import { signed } from './format.js';
+import { useAskGm } from './askGm.js';
 
 const KINDED = ['Craft', 'Perform', 'Profession'];
 
@@ -260,6 +261,7 @@ export function FeatChoiceInput({ kind, build, value, onChange, label }) {
 
 /** Heritage and alternate racial traits: swaps for some of the race's normal traits. */
 export function RaceOptions({ race, build, update }) {
+  const askGm = useAskGm();
   const [open, setOpen] = useState(false);
   const choices = build.choices;
   const picked = choices.altTraits || [];
@@ -316,7 +318,7 @@ export function RaceOptions({ race, build, update }) {
       {alternates.length > 0 && (
         <>
           <p className="muted small">
-            {picked.length ? `${picked.length} taken. ` : ''}Each one replaces some of the {race.name.toLowerCase()}’s normal traits. Check with your GM first.{' '}
+            {picked.length ? `${picked.length} taken. ` : ''}Each one replaces some of the {race.name.toLowerCase()}’s normal traits.{askGm}{' '}
             <button type="button" className="link-button" onClick={() => setOpen(!open)} aria-expanded={open}>
               {open ? 'Hide' : `Show all ${alternates.length}`}
             </button>

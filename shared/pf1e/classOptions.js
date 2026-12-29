@@ -3,6 +3,7 @@
 // [{ key, label, path, slots: [{ level, feature }], options: [{ id, name, summary, minLevel?, features, sub? }], sub? }].
 // The picks are saved as choices.classOptions: { classId: { groupKey: [optionId, ...] } }, one id per slot in order.
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
+import { aOrAn } from './words.js';
 
 const nameKey = (n) => String(n).toLowerCase().replace(/[’']/g, '').replace(/\s*\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
 
@@ -80,7 +81,7 @@ export function missingChoices(cls, choices = {}) {
     const made = (picks[g.key] || []).slice(0, g.slots.length).filter(Boolean).length;
     const left = g.slots.length - made;
     if (left <= 0) return [];
-    const what = g.path ? `a ${g.label.toLowerCase()}` : `${left} more ${left === 1 ? one(g.label) : g.label.toLowerCase()}`;
+    const what = g.path ? `${aOrAn(g.label)} ${g.label.toLowerCase()}` : `${left} more ${left === 1 ? one(g.label) : g.label.toLowerCase()}`;
     return [`${cls.name}: choose ${g.slots.length === 2 && made === 0 && g.path ? `2 ${g.label.toLowerCase()}` : what}.`];
   });
 }

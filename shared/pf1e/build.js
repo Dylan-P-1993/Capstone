@@ -14,6 +14,7 @@ import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
 import { cleanBonuses, cleanUse } from './homebrew.js';
+import { aOrAn } from './words.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -151,7 +152,7 @@ export function checkBuild(build, classesById, racesById = RACES) {
     for (const f of feats) {
       const kind = featChoice(f.id);
       const choice = f.choice || '';
-      if (kind && !choice) problems.push(`${featLabel(f.id)}: choose a ${kind}.`);
+      if (kind && !choice) problems.push(`${featLabel(f.id)}: choose ${aOrAn(kind)} ${kind}.`);
       if (kind === 'skill' && choice && !isKnownSkill(choice)) problems.push(`${featLabel(f.id)}: unknown skill ${choice}.`);
       if (kind === 'weapon' && choice.length > 60) problems.push(`${featLabel(f.id)}: that weapon name is too long.`);
       if (kind === 'school' && choice && !SPELL_SCHOOLS.includes(choice)) problems.push(`${featLabel(f.id)}: unknown school.`);

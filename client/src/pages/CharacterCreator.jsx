@@ -244,6 +244,7 @@ function Creator({ options, character, campaignId, npc }) {
           saving={saving}
           saveError={saveError}
           isNew={!character}
+          npc={npc}
         />
       }
     />
@@ -251,10 +252,10 @@ function Creator({ options, character, campaignId, npc }) {
 }
 
 /** The live sheet beside every step, with what still needs doing and the save button. */
-function Preview({ build, sheet, problems, onSave, saving, saveError, isNew }) {
+function Preview({ build, sheet, problems, onSave, saving, saveError, isNew, npc }) {
   return (
     <aside className="creator-preview" aria-labelledby="preview-heading">
-      <h2 id="preview-heading">{build.name.trim() || 'Your character'}</h2>
+      <h2 id="preview-heading">{build.name.trim() || (npc ? 'Your NPC' : 'Your character')}</h2>
       {sheet ? (
         <>
           <p className="muted">
@@ -327,7 +328,7 @@ function Preview({ build, sheet, problems, onSave, saving, saveError, isNew }) {
       )}
       <ErrorNote error={saveError} />
       <button type="button" className="button" onClick={onSave} disabled={saving || problems.length > 0}>
-        {saving ? 'Saving…' : isNew ? 'Create character' : 'Save changes'}
+        {saving ? 'Saving…' : !isNew ? 'Save changes' : npc ? 'Create NPC' : 'Create character'}
       </button>
     </aside>
   );

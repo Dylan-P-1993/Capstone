@@ -69,7 +69,7 @@ function ActionLine({ a, ch, party, busy, onStart }) {
           {[a.needs && (a.needs.includes('bloodrage') ? 'while bloodraging' : 'while raging'), a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
             a.cost && `costs ${a.cost === 'all' ? 'all' : a.cost} ${a.cost === 1 ? (a.daily?.unit || '').replace(/^(\w+)s\b/, '$1') : a.daily?.unit || ''}`,
             a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
-            a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} rounds`,
+            a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} round${a.rounds === 1 ? '' : 's'}`,
             a.afterEnd && `${a.afterEnd.condition} afterward`, on && 'on now'].filter(Boolean).join(' · ')}
         </div>
       </div>

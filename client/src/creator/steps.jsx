@@ -5,6 +5,8 @@ import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { ALIGNMENTS } from '../../../shared/pf1e/build.js';
 import { ABILITIES, mod } from '../../../shared/pf1e/character.js';
 import { applyRace } from '../../../shared/pf1e/races.js';
+import { aOrAn } from '../../../shared/pf1e/words.js';
+import { useAskGm } from './askGm.js';
 import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
 import { featChoice } from '../../../shared/pf1e/feats.js';
@@ -29,11 +31,12 @@ const ALIGNMENT_NAMES = {
 const RACE_GROUPS = [
   ['core', 'Core races', null],
   ['featured', 'Featured races', null],
-  ['uncommon', 'Uncommon races', 'Rarer in most games. Check with your GM first.'],
+  ['uncommon', 'Uncommon races', 'Rarer in most games.'],
 ];
 
 /** Step 1: name, alignment, race and the racial +2. */
 export function ConceptStep({ build, update, options }) {
+  const askGm = useAskGm();
   const base = options.races.find((r) => r.id === build.raceId);
   // The race after any heritage and alternate racial traits.
   const race = base && raceWithOptions(base, base.id, build.choices);
@@ -56,8 +59,8 @@ export function ConceptStep({ build, update, options }) {
       </label>
       <div className="add-row">
         <label>
-          Deity or ideal <span className="muted small">(optional; type any name)</span>
-          <input value={build.choices.deity?.name || ''} maxLength={60}
+          Deity or ideal
+          <input value={build.choices.deity?.name || ''} maxLength={60} placeholder="Optional, any name"
             onChange={(e) => update({ choices: { ...build.choices, deity: { ...build.choices.deity, name: e.target.value } } })} />
         </label>
         <label>
@@ -75,7 +78,7 @@ export function ConceptStep({ build, update, options }) {
         {RACE_GROUPS.map(([group, heading, note]) => (
           <div key={group} className="race-group">
             <h3>{heading}</h3>
-            {note && <p className="muted small">{note}</p>}
+            {note && <p className="muted small">{note}{askGm}</p>}
             <div className="choice-grid">
               {options.races
                 .filter((r) => r.group === group)
@@ -591,7 +594,7 @@ export function FeatsStep({ build, update, sheet }) {
                 {name}
               </Link>
               {kind && (
-                <FeatChoiceInput kind={kind} build={build} value={choice} onChange={(v) => setChoice(i, v)} label={`${name}: choose a ${kind}`} />
+                <FeatChoiceInput kind={kind} build={build} value={choice} onChange={(v) => setChoice(i, v)} label={`${name}: choose ${aOrAn(kind)} ${kind}`} />
               )}
               <button type="button" className="link-button" onClick={() => remove(i)} aria-label={`Remove ${name}${choice ? ` (${choice})` : ''}`}>
                 Remove

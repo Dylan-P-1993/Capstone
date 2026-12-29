@@ -5,6 +5,7 @@ import { optionalUser } from '../middleware/auth.js';
 import { characterOptions, classesWithOptions } from '../lib/characterBuild.js';
 import { catalogGroups, searchCatalog } from '../lib/itemCatalog.js';
 import { parseMonster, crValue, CREATURE_TYPES } from '../../../shared/pf1e/monster.js';
+import { tidyText } from '../../../shared/pf1e/words.js';
 
 const router = Router();
 // Anyone can read the rules, with or without an account.
@@ -60,7 +61,7 @@ router.get('/search', wrap(async (req, res) => {
     [q, `${escapeLike(q.toLowerCase())}%`, kind, book, tags, limit, offset, req.user?.id ?? null],
   );
   res.json({
-    results: rows.map(({ total, ...entry }) => entry),
+    results: rows.map(({ total, ...entry }) => ({ ...entry, summary: entry.summary && tidyText(entry.summary) })),
     total: rows[0]?.total ?? 0,
     limit,
     offset,
@@ -246,7 +247,8 @@ router.get(/^\/entries\/(.+)$/, wrap(async (req, res) => {
     'SELECT id, kind, name, summary FROM rule_entries WHERE parent_id = $1 ORDER BY name, id',
     [id],
   );
-  res.json({ entry: { ...rows[0], children: children.rows } });
+  const tidy = (e) => ({ ...e, summary: e.summary && tidyText(e.summary) });
+  res.json({ entry: { ...tidy(rows[0]), children: children.rows.map(tidy) } });
 }));
 
 export default router;

@@ -38,7 +38,7 @@ test('a homebrew weapon gets sensible defaults and is checked', () => {
   assert.equal(item.name, 'Frost Brand');
   assert.equal(item.attackAbility, 'str');
   assert.equal(item.crit, '×2');
-  assert.equal(describeItem(item), '1d10 ×2 +2 two-handed');
+  assert.equal(describeItem(item), '1d10 ×2, +2, two-handed');
   assert.match(cleanItem({ name: 'Bad', category: 'weapon', damageDice: 'lots' }).problem, /1d8/);
   assert.match(cleanItem({ name: 'x', category: 'boat' }).problem, /kind/);
 });

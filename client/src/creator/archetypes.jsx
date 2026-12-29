@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { clashWith } from '../../../shared/pf1e/archetypes.js';
+import { useAskGm } from './askGm.js';
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
@@ -9,6 +10,7 @@ const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && 
  * Two archetypes that replace the same feature can't both be picked.
  */
 export default function ArchetypePicker({ cls, build, update }) {
+  const askGm = useAskGm();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const all = cls.archetypes || [];
@@ -30,7 +32,7 @@ export default function ArchetypePicker({ cls, build, update }) {
       {open && (
         <div className="archetype-list">
           <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={`Search ${cls.name.toLowerCase()} archetypes`} aria-label="Search archetypes" />
-          <p className="muted small">Each archetype swaps some class features for its own. You can take more than one if they don’t replace the same feature. Check with your GM first.</p>
+          <p className="muted small">Each archetype swaps some class features for its own. You can take more than one if they don’t replace the same feature.{askGm}</p>
           <ul>
             {shown.map((a) => {
               const on = ids.includes(a.id);

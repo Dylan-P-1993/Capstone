@@ -108,7 +108,7 @@ export function addActionRoutes(router, loadForUser) {
       ...(a.stance && { stance: true }),
       ...(a.sizeStep && { sizeStep: a.sizeStep }),
     };
-    const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} rounds` : a.perRound ? 'while you keep it up' : 'until ended';
+    const duration = a.untilTurn ? 'until your next turn' : a.rounds ? `${a.rounds} round${a.rounds === 1 ? '' : 's'}` : a.perRound ? 'while you keep it up' : 'until ended';
 
     let healed = null;
     let rolled = null;
