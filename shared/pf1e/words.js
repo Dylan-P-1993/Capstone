@@ -15,3 +15,9 @@ export const featLabel = (id) => String(id).split('/').pop().split('-')
 
 // Names in a sentence: "Ana", "Ana and Bo", "Ana, Bo and Cy".
 export const andList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+// A count with its unit, singular for 1: "1 round", "3 rounds", "1 point of burn".
+export const countOf = (n, unit) => {
+  const u = String(unit);
+  return `${n} ${n !== 1 ? u : u.includes(' of ') ? u.replace(/(\w+?)s of /, '$1 of ') : u.replace(/(\w+?)s$/, '$1')}`;
+};

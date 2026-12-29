@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
+import { countOf } from '../../../shared/pf1e/words.js';
 
 /**
  * Abilities switched on in play: rage, smite evil, inspire courage, Power Attack, charging. Starting one adds its
@@ -67,8 +68,8 @@ function ActionLine({ a, ch, party, busy, onStart }) {
         {a.powers?.length > 0 && <div className="muted small">{a.powersLabel || 'Rage powers'}: {a.powers.join(', ')}</div>}
         <div className="muted small">
           {[a.needs && (a.needs.includes('bloodrage') ? 'while bloodraging' : 'while raging'), a.oncePer && 'once per rage', a.stance && 'stance, one at a time',
-            a.cost && `costs ${a.cost === 'all' ? 'all' : a.cost} ${a.cost === 1 ? (a.daily?.unit || '').replace(/^(\w+)s\b/, '$1') : a.daily?.unit || ''}`,
-            a.daily && `${a.daily.left} ${a.daily.unit} left${a.perRound ? ', one each round' : ''}`,
+            a.cost && `costs ${a.cost === 'all' ? `all ${a.daily?.unit || ''}` : countOf(a.cost, a.daily?.unit || '')}`,
+            a.daily && `${countOf(a.daily.left, a.daily.unit)} left${a.perRound ? ', one each round' : ''}`,
             a.untilTurn && 'until your next turn', a.rounds && `${a.rounds} round${a.rounds === 1 ? '' : 's'}`,
             a.afterEnd && `${a.afterEnd.condition} afterward`, on && 'on now'].filter(Boolean).join(' · ')}
         </div>

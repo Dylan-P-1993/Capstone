@@ -7,6 +7,7 @@ import { syncCombat, changingEffects, finishEffects, healNonlethal } from '../li
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { formGrants } from '../../../shared/pf1e/forms.js';
+import { countOf } from '../../../shared/pf1e/words.js';
 
 const MAX_ALLIES = 12;
 // A note as a sentence: capital first letter, no trailing full stop (the message adds one).
@@ -180,7 +181,7 @@ export function addActionRoutes(router, loadForUser) {
       await syncCombat(client, c.id);
     });
     const what = [option?.size && `${option.size}`, describeBonuses(bonuses), a.dice && `+${a.dice} damage`, a.tempHp && `${a.tempHp} temporary HP`].filter(Boolean).join(', ');
-    const spent = a.daily ? ` (${Math.min(a.daily.max ?? Infinity, a.daily.left - cost)} ${a.daily.unit} left${a.regain ? '' : ' today'})` : '';
+    const spent = a.daily ? ` (${countOf(Math.min(a.daily.max ?? Infinity, a.daily.left - cost), a.daily.unit)} left${a.regain ? '' : ' today'})` : '';
     const shared = allies.length ? ` ${allies.map((x) => x.name).join(', ')} ${allies.length === 1 ? 'shares' : 'share'} it.` : '';
     const result = healed != null ? ` Heals ${healed} hit points.`
       : rolled ? ` Add ${rolled.reduce((n, x) => n + x, 0)} to the ${option?.rollOn || 'check'}${rolled.length > 1 ? ` (${rolled.join(' + ')})` : ''}${tries.length > 1 ? ` (rolled ${tries.join(' and ')}, keeps the better)` : ''}.`
