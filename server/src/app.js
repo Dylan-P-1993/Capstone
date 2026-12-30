@@ -20,11 +20,35 @@ import { campaignNotes, personalNotes } from './routes/notes.js';
 import { campaignMaps } from './routes/maps.js';
 import { campaignItems } from './routes/items.js';
 import { campaignWorld } from './routes/world.js';
+import { query } from './db/index.js';
 
 const app = express();
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
 
+// On Render the app sits behind its proxy, so the visitor's address is the last one the proxy adds. Behind a second
+// proxy as well (like Cloudflare's orange cloud), set TRUST_PROXY=2.
+if (process.env.RENDER || process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
+// Browser safety settings: no guessing file types, no showing the site inside another site's frame, no camera or
+// microphone, and HTTPS only once a visit has used it.
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  });
+  if (req.secure) res.set('Strict-Transport-Security', 'max-age=15552000');
+  next();
+});
+// With a domain of its own, the Render address sends pages there, so search engines and AdSense see one site.
+app.use((req, res, next) => {
+  const own = process.env.APP_URL;
+  if (!own || req.method !== 'GET' || req.path.startsWith('/api/') || !req.hostname?.endsWith('.onrender.com')) return next();
+  // APP_URL left on the Render address itself mustn't send pages round in a circle.
+  if (own.includes(`//${req.hostname}`)) return next();
+  res.redirect(301, `${own.replace(/\/$/, '')}${req.originalUrl}`);
+});
 // Zips answers, so big ones like the creator's classes and archetypes load fast.
 app.use(compression());
 if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN }));
@@ -37,7 +61,11 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true }));
+// Render checks this before sending visitors to a new deploy; it fails if the database can't be reached.
+app.get('/api/health', wrap(async (req, res) => {
+  await query('SELECT 1');
+  res.json({ ok: true });
+}));
 app.use('/api/auth', authRouter);
 app.use('/api/campaigns/:campaignId/characters', campaignCharacters);
 app.use('/api/campaigns/:campaignId/encounters', campaignEncounters);

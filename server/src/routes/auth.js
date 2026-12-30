@@ -7,11 +7,20 @@ import { requireUser, signToken, publicUser } from '../middleware/auth.js';
 import { sendEmail } from '../lib/email.js';
 import { stripe } from '../lib/billing.js';
 import { billingOn, isRunning } from '../lib/plan.js';
+import { limit } from '../lib/limits.js';
 
 const router = Router();
 const ACCOUNT_TYPES = ['gm', 'player'];
 const text = (value) => (typeof value === 'string' ? value : '');
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// How often one address can try each of these, so passwords can't be guessed and inboxes can't be flooded.
+const WAIT = 'Too many tries. Wait a few minutes and try again.';
+const signupLimit = limit({ max: 20, minutes: 60, message: 'Too many new accounts from here. Try again in an hour.' });
+const loginLimit = limit({ max: 10, minutes: 15, message: WAIT, by: (req) => text(req.body?.login).trim() });
+const resetAskLimit = limit({ max: 5, minutes: 60, message: 'Too many reset emails asked for. Try again in an hour.' });
+const resetLimit = limit({ max: 20, minutes: 15, message: WAIT });
+const deleteLimit = limit({ max: 10, minutes: 15, message: WAIT });
 
 /** Checks a new password, and throws a message for the form if it's too short or too long. */
 function checkPassword(password) {
@@ -26,7 +35,7 @@ const NO_USER_HASH = bcrypt.hashSync('no such user', 12);
 
 // POST /api/auth/register  { username, email, password, accountType }  ->  { token, user }
 // accountType is 'gm' or 'player', and can't be changed later.
-router.post('/register', wrap(async (req, res) => {
+router.post('/register', signupLimit, wrap(async (req, res) => {
   const username = text(req.body.username).trim();
   const email = text(req.body.email).trim().toLowerCase();
   const password = text(req.body.password);
@@ -51,7 +60,7 @@ router.post('/register', wrap(async (req, res) => {
 
 // POST /api/auth/login  { login, password }  ->  { token, user }
 // login can be a username or an email.
-router.post('/login', wrap(async (req, res) => {
+router.post('/login', loginLimit, wrap(async (req, res) => {
   const login = text(req.body.login).trim();
   const password = text(req.body.password);
 
@@ -96,7 +105,7 @@ async function sendResetLink(email) {
 
 // POST /api/auth/forgot-password  { email }  ->  202 { message }
 // Answers the same way whether or not the email has an account, so it can't be used to find out who's signed up.
-router.post('/forgot-password', wrap(async (req, res) => {
+router.post('/forgot-password', resetAskLimit, wrap(async (req, res) => {
   const email = text(req.body.email).trim().toLowerCase();
   if (!EMAIL.test(email)) throw new HttpError(400, 'Please enter a valid email address');
   res.status(202).json({ message: 'If an account uses that email, a reset link is on its way.' });
@@ -106,7 +115,7 @@ router.post('/forgot-password', wrap(async (req, res) => {
 
 // POST /api/auth/reset-password  { token, password }  ->  { token, user }
 // Each link works once, for an hour. Changing the password logs out every other device.
-router.post('/reset-password', wrap(async (req, res) => {
+router.post('/reset-password', resetLimit, wrap(async (req, res) => {
   const token = text(req.body.token);
   const password = text(req.body.password);
   checkPassword(password);
@@ -133,7 +142,7 @@ router.get('/me', requireUser, (req, res) => res.json({ user: req.user }));
 
 // DELETE /api/auth/me  { password }  ->  204
 // Deletes the account and everything it made. A GM's campaigns go too; their players keep their characters.
-router.delete('/me', requireUser, wrap(async (req, res) => {
+router.delete('/me', requireUser, deleteLimit, wrap(async (req, res) => {
   const { rows } = await query('SELECT password_hash, stripe_customer_id FROM users WHERE id = $1', [req.user.id]);
   // 403, not 401: a 401 would log them out of the app.
   if (!(await bcrypt.compare(text(req.body.password), rows[0].password_hash))) throw new HttpError(403, 'That password isn’t right');
