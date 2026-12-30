@@ -19,6 +19,12 @@ function Contact() {
   return <p>Questions, or a request about your information? Email <a href={`mailto:${contact}`}>{contact}</a>.</p>;
 }
 
+/** Who runs Grimoire, once OPERATOR_NAME is set on the server. */
+function WhoRuns() {
+  const operator = useSiteConfig()?.operator;
+  return operator ? <p>Grimoire is run by {operator}.</p> : null;
+}
+
 /** What Grimoire collects, who it shares it with, and how to delete it. */
 export function PrivacyPage() {
   return (
@@ -29,6 +35,7 @@ export function PrivacyPage() {
           <>
             <p className="eyebrow">Last updated {UPDATED}</p>
             <h1 className="title small">Privacy policy</h1>
+            <WhoRuns />
             <h2>In short</h2>
             <ul>
               <li>We keep what you give us: your username, email, characters, notes, campaigns and encounters.</li>
@@ -157,7 +164,9 @@ function DeleteAccount() {
 
 /** The rules for using Grimoire and paying for a GM plan. */
 export function TermsPage() {
-  const plan = useSiteConfig()?.plan;
+  const config = useSiteConfig();
+  const plan = config?.plan;
+  const region = config?.region;
   const price = plan?.price ?? '$4.99 a month';
   return (
     <Book title="Grimoire" subtitle="Terms of service" tabs={TABS} turnKey="terms">
@@ -168,6 +177,7 @@ export function TermsPage() {
             <p className="eyebrow">Last updated {UPDATED}</p>
             <h1 className="title small">Terms of service</h1>
             <p>By making an account or using Grimoire, you agree to these terms. If you don’t agree, please don’t use it.</p>
+            <WhoRuns />
 
             <h2>Your account</h2>
             <ul>
@@ -179,7 +189,7 @@ export function TermsPage() {
             <h2>GM plans</h2>
             <ul>
               <li>A GM plan costs {price}. Prices may not include tax.</li>
-              <li>Each GM account gets one 7-day free trial. You add a card when it starts.</li>
+              <li>Each GM account gets one {plan?.trialDays || 7}-day free trial. You add a card when it starts.</li>
               <li>After the trial, your card is charged every month until you cancel.</li>
               <li>Cancel any time with “Manage plan” in your book. You keep the plan until the end of the time you’ve paid for.</li>
               <li>We don’t refund partly used months, except where the law says we must.</li>
@@ -233,6 +243,12 @@ export function TermsPage() {
 
             <h2>Changes</h2>
             <p>If these terms change, we’ll update the date at the top, and tell you in the app before an important change applies.</p>
+            {region && (
+              <>
+                <h2>Law</h2>
+                <p>These terms follow the laws of {region}.</p>
+              </>
+            )}
           </>
         }
       />

@@ -111,11 +111,15 @@ Then open http://localhost:5173 and sign up as a player or a GM. There are no de
 | `VITE_API` | No | Build-time setting for the React app: the API's address when it's hosted somewhere else (no `/` at the end) |
 | `RESEND_API_KEY` | For emails | Key from [resend.com](https://resend.com), which sends password reset emails. Without it, the emails are printed in the server log instead |
 | `EMAIL_FROM` | For emails | Who the emails come from, like `Grimoire <help@yourdomain.com>`. The domain has to be verified in Resend |
-| `APP_URL` | No | The app's address, used in reset links and Stripe's return links. Render fills in its own `.onrender.com` address, so this is only needed for a custom domain |
+| `APP_URL` | No | The app's address, used in reset links and Stripe's return links. Render fills in its own `.onrender.com` address, so this is only needed for a custom domain. Once it's set, pages opened at the `.onrender.com` address move to it |
 | `STRIPE_SECRET_KEY` | For GM plans | Stripe secret key (`sk_live_…`, or `sk_test_…` while trying it out) |
 | `STRIPE_PRICE_ID` | For GM plans | The id (`price_…`) of the $4.99-a-month price in Stripe |
 | `STRIPE_WEBHOOK_SECRET` | For GM plans | The signing secret (`whsec_…`) of the webhook pointing at `/api/billing/webhook`. GM plans stay off until all three Stripe settings are set |
 | `SUPPORT_EMAIL` | Before launch | The address shown on the privacy policy and terms for questions and data requests |
+| `OPERATOR_NAME` | Before launch | Who runs Grimoire, as the privacy policy and terms name it: your legal name, or your business's, like `Example Games LLC` |
+| `LEGAL_REGION` | Before launch | Whose laws the terms follow, like `the State of Ohio, USA` |
+| `STRIPE_AUTOMATIC_TAX` | No | `true` has Stripe Tax add sales tax or VAT at checkout where it's owed. Turn on Stripe Tax in the dashboard first (see below) |
+| `TRUST_PROXY` | No | How many proxies sit in front of the server. Render's own is counted already; set `2` if the domain also goes through Cloudflare's proxy (orange cloud), so the sign-in limits see each visitor's real address |
 | `CF_ANALYTICS_TOKEN` | No | Token from Cloudflare Web Analytics (free, no cookies). Adds visit counts to every page |
 | `GM_PRICE_LABEL` | No | How the price reads in the app. Defaults to `$4.99 a month` |
 | `ADSENSE_CLIENT` | For ads | Google AdSense publisher id, like `ca-pub-1234567890123456`. Also fills in `/ads.txt` |
@@ -163,13 +167,22 @@ GM accounts pay a monthly subscription through Stripe, with a 7-day free trial t
 3. **Settings → Billing → Customer portal**: turn it on, and allow cancelling and updating the payment method. The app's "Manage plan" link opens it.
 4. In Render, add `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` and `STRIPE_WEBHOOK_SECRET` to the **grimoire** service's **Environment**.
 
-Use Stripe's test mode keys first and pay with the card `4242 4242 4242 4242`; switch to the live keys when it all works.
+Use Stripe's test mode keys first and pay with the card `4242 4242 4242 4242`; switch to the live keys when it all works. Live mode has its own webhook, price and keys: make all three again there.
+
+Sales tax: digital subscriptions are taxed in many US states and most countries. To have Stripe work it out, turn on **Stripe Tax** (**More → Tax**), add your business address and where you're registered to collect, set the price's tax behavior to exclusive, then add `STRIPE_AUTOMATIC_TAX=true` in Render. Checkout then asks for the GM's address and adds the tax.
 
 ### Turning on ads (Google AdSense)
 
 1. Apply at [adsense.google.com](https://adsense.google.com) with the site's own domain (AdSense doesn't approve `.onrender.com` addresses), and set `APP_URL` to it.
 2. Once approved, make a display ad unit and copy the publisher id (`ca-pub-…`) and the unit's slot id.
 3. Add `ADSENSE_CLIENT` and `ADSENSE_SLOT` in Render. The server then serves `/ads.txt` for you.
+4. In AdSense, **Privacy & messaging → European regulations**, make and publish Google's consent message. Google requires it to show ads to visitors in Europe and the UK, and it runs from AdSense itself, so nothing changes here.
+
+## Safety
+
+- **Sign-in limits:** each address gets 10 tries at logging in to one account every 15 minutes, 20 new accounts an hour, 5 reset emails an hour and 20 password resets every 15 minutes. Past that, the server says to wait.
+- **Browser settings:** every answer tells the browser not to guess file types, not to show the site inside another site's frame and not to use the camera or microphone, and HTTPS visits are told to stay on HTTPS.
+- **Deploys:** Render's health check (`/api/health`) also checks the database, and on a redeploy the old server finishes the requests it already has before it stops.
 
 ## Offline use
 

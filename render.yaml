@@ -23,6 +23,10 @@ services:
       # GM plans and ads: fill these in on the service's Environment page. They stay off until set.
       - key: SUPPORT_EMAIL
         sync: false
+      - key: OPERATOR_NAME
+        sync: false
+      - key: LEGAL_REGION
+        sync: false
       - key: STRIPE_SECRET_KEY
         sync: false
       - key: STRIPE_PRICE_ID
