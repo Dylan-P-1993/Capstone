@@ -20,7 +20,11 @@ router.get('/config', (req, res) => {
     : null;
   const plan = billingOn() ? { price: process.env.GM_PRICE_LABEL || '$4.99 a month', trialDays: TRIAL_DAYS } : null;
   // Where people write to about privacy or their account, shown on the privacy and terms pages.
-  res.json({ plan, ads, contact: process.env.SUPPORT_EMAIL || null });
+  // Who runs Grimoire and whose laws the terms follow, for the terms and privacy pages.
+  res.json({
+    plan, ads, contact: process.env.SUPPORT_EMAIL || null,
+    operator: process.env.OPERATOR_NAME || null, region: process.env.LEGAL_REGION || null,
+  });
 });
 
 router.use(requireUser, requireAccount('gm'), needsBilling);
@@ -48,6 +52,11 @@ router.post('/checkout', wrap(async (req, res) => {
     line_items: [{ price: process.env.STRIPE_PRICE_ID, quantity: 1 }],
     // Lets GMs type a discount code made in Stripe, like a founders' price.
     allow_promotion_codes: true,
+    // Stripe Tax adds sales tax or VAT where it's owed, once it's set up in Stripe and STRIPE_AUTOMATIC_TAX=true.
+    ...(process.env.STRIPE_AUTOMATIC_TAX === 'true' && {
+      automatic_tax: { enabled: true }, billing_address_collection: 'required',
+      customer_update: { address: 'auto', name: 'auto' }, tax_id_collection: { enabled: true },
+    }),
     ...(req.user.plan.trialDays && { subscription_data: { trial_period_days: req.user.plan.trialDays } }),
     success_url: `${appUrl()}/gm?plan=started`,
     cancel_url: `${appUrl()}/gm`,
