@@ -20,6 +20,7 @@ import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
+import { shownMath } from './sheetMath.js';
 import { classActions, generalActions } from './actions.js';
 import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
@@ -55,16 +56,7 @@ const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const sum = (list) => list.reduce((s, n) => s + n, 0);
 const ABILITY_WORDS = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 
-/**
- * A number on the sheet with what made it, for right-clicking it: { total, parts: [[label, value]], note? }.
- * Parts worth 0 are left out, and anything the parts miss shows as rest (like a score that can't go below 0), so the sum
- * always matches.
- */
-export function shownMath(total, parts, note, rest = 'Other') {
-  const kept = parts.filter(([, v]) => v);
-  const off = total - sum(kept.map(([, v]) => v));
-  return { total, parts: off ? [...kept, [rest, off]] : kept, ...(note && { note }) };
-}
+export { shownMath };
 const minus = (n) => signed(n).replace('-', '−');
 
 export function babFor(progression, levels) {
@@ -160,7 +152,10 @@ function classAbilities(classes, choices, m) {
     const replaced = replacedBy(pickedArchetypes(cls, choices));
     return (cls.features || [])
       .filter((f) => f.level <= cls.levels && f.fx && !replaced.some((r) => covers(r, f.name)))
-      .map((f) => ({ classId: cls.id, className: cls.name, name: f.name, level: f.level, text: featureAt(f.fx, cls.levels, m).text }))
+      .map((f) => {
+        const r = featureAt(f.fx, cls.levels, m);
+        return { classId: cls.id, className: cls.name, name: f.name, level: f.level, text: r.text, numbers: r.numbers };
+      })
       .filter((f) => f.text);
   });
 }
@@ -956,7 +951,7 @@ function computeOnce(input) {
   }
   const abilityTexts = classAbilities(classes, choices, m);
   const optionTexts = archDone.filter((p) => p.r.text).map((p) => ({
-    classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, ...(p.choice && { choice: true }),
+    classId: p.cls.id, archetype: p.archetype, name: p.feature.name, level: p.feature.level || 1, text: p.r.text, numbers: p.r.numbers, ...(p.choice && { choice: true }),
   }));
 
   const dailyTexts = mDaily === m ? abilityTexts : classAbilities(classes, choices, mDaily);
@@ -1133,9 +1128,9 @@ function computeOnce(input) {
     senses: [...new Set(grants.flatMap((g) => g.senses || []))],
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
     // Each class's own features the same way, for classes outside the Core Rulebook.
-    classAbilities: abilityTexts,
+    classAbilities: abilityTexts.map(({ numbers, ...f }) => f),
     // The class's picked options the same way, marked choice.
-    archetypeFeatures: optionTexts,
+    archetypeFeatures: optionTexts.map(({ numbers, ...f }) => f),
     // Abilities used so many times a day, with how many are spent today, for the sheet's boxes.
     daily,
     // Abilities switched on in play (rage, smite, Power Attack), with their daily uses left and the effects now on.

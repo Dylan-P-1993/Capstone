@@ -29,6 +29,33 @@ export function valueAt(f, level, mods = {}) {
   return v;
 }
 
+const AB_NAME = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+const FRACTION = { '1/2': 'Half of', '1/3': 'A third of', '1/4': 'A quarter of', '2/1': 'Twice' };
+const nth = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+
+/** What makes up a formula's value at a level, as [label, value] lines that add up to valueAt. */
+export function valueParts(f, level, mods = {}) {
+  if (f == null) return [];
+  const v = valueAt(f, level, mods);
+  if (typeof f === 'number') return [['From the rules', f]];
+  const set = (f.to || []).filter((t) => level >= t.at && t.v != null).at(-1);
+  if (set) return [[`Set at ${nth(set.at)} level`, v]];
+  const parts = [];
+  if (f.per) parts.push([`${f.c} for every ${f.per.every} levels${f.per.from ? ` after ${nth(f.per.from)}` : ''}`, (f.c || 0) * Math.max(0, Math.floor((level - (f.per.from || 0)) / f.per.every))]);
+  else if (f.c) parts.push([f.lv || f.ab || f.steps?.length ? 'Base' : 'From the rules', f.c]);
+  if (f.lv) parts.push([f.lv[0] === f.lv[1] ? `Class level ${level}` : `${FRACTION[f.lv.join('/')] || `${f.lv[0]}/${f.lv[1]} of`} class level ${level}`, Math.floor((level * f.lv[0]) / f.lv[1])]);
+  if (f.ab) parts.push([`${AB_NAME[f.ab]} modifier`, mods[f.ab] || 0]);
+  for (const s of f.steps || []) {
+    if (level < s.at) continue;
+    const n = 1 + Math.floor((level - s.at) / s.every);
+    const label = s.every === 1 ? `${s.by} a level after ${nth(s.at - 1)}` : n > 1 ? `${s.by} at ${nth(s.at)} level and every ${s.every} levels after` : `${s.by} more at ${nth(s.at)} level`;
+    parts.push([label, s.by * n]);
+  }
+  const raw = parts.reduce((n, [, x]) => n + x, 0);
+  if (v !== raw) parts.push([f.max != null && v < raw ? `Can’t be more than ${f.max}` : `At least ${f.min ?? v}`, v - raw]);
+  return parts;
+}
+
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /** How a value reads in the text: dice as "3d6", a bonus as "+2", a count as "5". */
 function show(f, level, mods) {
@@ -372,22 +399,38 @@ export function readFeature(text, name = '') {
 const countAt = (list, level) => (list || []).reduce((n, b) => n + (level < b.at ? 0 : b.every ? 1 + Math.floor((level - b.at) / b.every) : 1), 0);
 
 /**
- * A feature worked out for a class level: { text, bonuses, classSkills, ranks, bonusFeats, fewerSpells }.
- * text is its rules with the numbers filled in, leaving out the parts that come at higher levels.
+ * A feature worked out for a class level: { text, numbers, bonuses, classSkills, ranks, bonusFeats, fewerSpells }.
+ * text is its rules with the numbers filled in, leaving out the parts that come at higher levels; numbers says where
+ * each filled-in number sits in text and what makes it up ({ at, value, parts }).
  */
 export function featureAt(fx, level, mods = {}) {
   if (!fx) return null;
-  const fill = (t) => t.replace(/\{(\d+)\}/g, (_, i, at) => {
-    const v = show(fx.vals[i], level, mods);
-    return at === 0 ? v.charAt(0).toUpperCase() + v.slice(1) : v;
-  });
-  // "5 round" reads "5 rounds" once a number has grown.
+  const numbers = [];
+  let length = 0;
+  const fill = (t) => {
+    let shift = 0;
+    const out = t.replace(/\{(\d+)\}/g, (all, i, at) => {
+      const v = show(fx.vals[i], level, mods);
+      numbers.push({ at: length + at + shift, value: valueAt(fx.vals[i], level, mods), parts: valueParts(fx.vals[i], level, mods) });
+      shift += v.length - all.length;
+      return at === 0 ? v.charAt(0).toUpperCase() + v.slice(1) : v;
+    });
+    length += out.length + 1;
+    return out;
+  };
+  // "5 round" reads "5 rounds" once a number has grown; each added s moves the numbers after it along.
+  const added = [];
   const text = (fx.lines || []).filter((l) => !l.at || l.at <= level).map((l) => fill(l.text)).join(' ')
-    .replace(/\b([2-9]|\d{2,}) (round|minute|hour|point|creature|target|use)\b(?!s)/g, '$1 $2s');
+    .replace(/\b([2-9]|\d{2,}) (round|minute|hour|point|creature|target|use)\b(?!s)/g, (all, n, w, at) => {
+      added.push(at + all.length);
+      return `${n} ${w}s`;
+    });
+  for (const n of numbers) n.at += added.filter((p) => p <= n.at).length;
   const bonuses = (fx.stats || []).filter((b) => !b.at || b.at <= level)
     .map((b) => ({ stat: b.stat, type: b.type, value: valueAt(fx.vals[b.v], level, mods) }));
   return {
     text,
+    numbers,
     bonuses,
     classSkills: fx.classSkills || null,
     ranks: fx.ranks ?? null,

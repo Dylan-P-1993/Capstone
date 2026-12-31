@@ -1,12 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyUses, itemDailyUses, usesByPower, usesInText } from '../../shared/pf1e/dailyUses.js';
+import { dailyUses, itemDailyUses, usesByPower as byPower, usesInText as inText } from '../../shared/pf1e/dailyUses.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 import { featureAt, readFeature } from '../../shared/pf1e/featureEffects.js';
 
 const scores = { str: 10, dex: 14, con: 14, int: 10, wis: 12, cha: 14 };
 const cls = (slug, levels) => ({ id: `pf1e:crb:classes/${slug}`, name: slug[0].toUpperCase() + slug.slice(1), levels, hitDie: 8 });
 const sheet = (c) => computeCharacter({ raceId: 'pf1e:crb:humans', abilities: scores, ...c });
+// What the reader found, without what makes up each number (checked in its own test below).
+const plain = ({ parts, ...u }) => u;
+const usesInText = (...a) => { const u = inText(...a); return u && plain(u); };
+const usesByPower = (...a) => byPower(...a).map(plain);
 
 test('rage rounds count Con and level, and Extra Rage adds 6 each time', () => {
   const s = sheet({ classes: [cls('barbarian', 5)], feats: ['pf1e:crb:feats/extra-rage', 'pf1e:crb:feats/extra-rage'] });

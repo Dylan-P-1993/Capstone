@@ -58,3 +58,22 @@ test('AC, attack and save math name where each bonus comes from', () => {
   assert.equal(lines(s.math.saves.fortitude)['Fighter 7 (good save)'], 5);
   assert.match(s.abilities.str.math.note, /Modifier \+4/);
 });
+
+test('daily uses show what makes their most: class formulas, rules text and Extra feats', async () => {
+  const { readFeature } = await import('../../shared/pf1e/featureEffects.js');
+  const BARBARIAN = { id: 'pf1e:crb:classes/barbarian', name: 'Barbarian', levels: 5, hitDie: 'd12', bab: 'full', saves: { fortitude: 'good' }, classSkills: [], skillRanksPerLevel: 4 };
+  const INQUISITOR = { id: 'pf1e:apg:classes/inquisitor', name: 'Inquisitor', levels: 7, hitDie: 'd8', bab: '3/4', saves: { fortitude: 'good', will: 'good' }, classSkills: [], skillRanksPerLevel: 6,
+    features: [{ name: 'Judgment', level: 1, fx: readFeature('An inquisitor can pronounce judgment upon her foes as a swift action. She can use this ability once per day, plus one additional time per day for every three levels beyond 1st.') },
+      { name: 'Bane', level: 5, fx: readFeature('She can use this ability for a number of rounds per day equal to her inquisitor level.') }] };
+  const s = computeCharacter({ ...human, classes: [BARBARIAN, INQUISITOR], feats: ['pf1e:crb:feats/extra-rage', 'pf1e:crb:feats/extra-rage'] });
+  const row = (name) => s.daily.find((d) => d.name === name).math;
+  assert.deepEqual(row('Rage').parts, [['Base', 4], ['Constitution modifier', 2], ['2 a level after 1st', 8], ['Extra Rage ×2', 12]]);
+  assert.equal(row('Rage').total, 26);
+  assert.deepEqual(row('Judgment').parts, [['Base', 1], ['1 at 4th level and every 3 levels after', 2]]);
+  assert.deepEqual(row('Bane').parts, [['Class level 7', 7]]);
+  for (const d of s.daily) {
+    assert.equal(d.math.total, d.max);
+    assert.equal(d.math.parts.reduce((n, [, v]) => n + v, 0), d.max);
+    assert.ok(!d.math.parts.some(([label]) => label === 'Other'), JSON.stringify(d));
+  }
+});

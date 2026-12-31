@@ -62,7 +62,9 @@ test('a kineticist\'s buffer is a row of stored points kept through rest, filled
   const empty = kin(11);
   const row = (s) => s.daily.find((d) => d.key === `${ID}:internal-buffer`);
   // Empty: no points stored, so all of it is room left.
-  assert.deepEqual({ ...row(empty) }, { key: `${ID}:internal-buffer`, name: 'Internal Buffer', from: 'Kineticist', max: 2, unit: 'points', stored: true, lasting: true, used: 2 });
+  const { math, ...plainRow } = row(empty);
+  assert.deepEqual(math.parts, [['At 6th level', 1], ['1 more at 11th level', 1]]);
+  assert.deepEqual(plainRow, { key: `${ID}:internal-buffer`, name: 'Internal Buffer', from: 'Kineticist', max: 2, unit: 'points', stored: true, lasting: true, used: 2 });
   const fill = empty.actions.find((a) => a.key === 'internal-buffer');
   assert.equal(fill.daily.key, `${ID}:burn`);
   assert.equal(fill.cost, 1);

@@ -1,6 +1,8 @@
 // Mythic rules from Mythic Adventures. The creator, the server and the sheet all use these.
 // A mythic character gains tiers (1 to 10) at the levels the player marks, and follows one mythic path.
 
+import { shownMath } from './sheetMath.js';
+
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const MA = 'pf1e:ma:rules/mythic-heroes';
 export const MAX_TIER = 10;
@@ -183,6 +185,7 @@ export function mythicSheet(mythic, { conScore }) {
     pathName: path.name,
     hpFromTiers: path.hp * tier,
     powerMax: 3 + 2 * tier + extraPower,
+    powerMath: shownMath(3 + 2 * tier + extraPower, [['Base', 3], [`Twice your tier (${tier})`, 2 * tier], [`Extra Mythic Power${extraPower > 2 ? ` ×${extraPower / 2}` : ''}`, extraPower]]),
     surge: surgeDie(tier),
     initiativeBonus: tier >= 2 ? tier : 0,
     featSlots: mythicFeatSlots(tier),
