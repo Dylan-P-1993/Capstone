@@ -4,6 +4,8 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { inviteCode } from '../lib/inviteCode.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { MAX_LEVEL, XP_SPEEDS, xpForLevel } from '../../../shared/pf1e/advancement.js';
+import { loadCharacter } from '../lib/characterSheet.js';
+import { syncCombat } from '../lib/combat.js';
 
 const router = Router();
 router.use(requireUser);
@@ -72,11 +74,17 @@ router.post('/join', requireAccount('player'), wrap(async (req, res) => {
       [rows[0].id, req.user.id],
     );
     if (characterId) {
+      const was = await loadCharacter(client, characterId);
       const moved = await client.query(
         'UPDATE characters SET campaign_id = $1 WHERE id = $2 AND user_id = $3 AND campaign_id IS NULL',
         [rows[0].id, characterId, req.user.id],
       );
       if (!moved.rowCount) throw new HttpError(400, 'That character is already in a campaign');
+      // The campaign's hit points rule can change its maximum; its current HP moves with it.
+      const now = await loadCharacter(client, characterId);
+      if (was && now && now.sheet.hp.max !== was.sheet.hp.max) {
+        await client.query('UPDATE characters SET hp_current = hp_current + $2 WHERE id = $1', [characterId, now.sheet.hp.max - was.sheet.hp.max]);
+      }
     }
     return member.rows[0].role;
   });
@@ -110,19 +118,34 @@ router.get('/:id', requireMember, wrap(async (req, res) => {
   });
 }));
 
-// PATCH /api/campaigns/:id/leveling  { advancement?, xpSpeed?, playersLevelUp? }  ->  the campaign's leveling settings (GM only)
+// PATCH /api/campaigns/:id/leveling  { advancement?, xpSpeed?, playersLevelUp?, hpMethod? }  ->  the campaign's leveling settings (GM only)
 // advancement is 'milestone' or 'xp'; xpSpeed is 'slow', 'medium' or 'fast' (the Core Rulebook's XP tables).
+// hpMethod is the table's hit points rule: 'player' (each picks), 'average' or 'max'.
 router.patch('/:id/leveling', requireMember, requireGM, wrap(async (req, res) => {
-  const { advancement, xpSpeed, playersLevelUp } = req.body;
+  const { advancement, xpSpeed, playersLevelUp, hpMethod } = req.body;
+  if (hpMethod !== undefined && !['player', 'average', 'max'].includes(hpMethod)) throw new HttpError(400, 'Hit points are each player\u2019s pick, the average or the maximum');
   if (advancement !== undefined && !['milestone', 'xp'].includes(advancement)) throw new HttpError(400, 'Choose milestone or experience leveling');
   if (xpSpeed !== undefined && !(xpSpeed in XP_SPEEDS)) throw new HttpError(400, 'XP speed is slow, medium or fast');
   if (playersLevelUp !== undefined && typeof playersLevelUp !== 'boolean') throw new HttpError(400, 'playersLevelUp is true or false');
-  const { rows } = await query(
-    `UPDATE campaigns SET advancement = coalesce($1, advancement), xp_speed = coalesce($2, xp_speed),
-       players_level_up = coalesce($3, players_level_up)
-     WHERE id = $4 RETURNING advancement, xp_speed, players_level_up`,
-    [advancement ?? null, xpSpeed ?? null, playersLevelUp ?? null, req.campaignId]);
-  res.json({ leveling: rows[0] });
+  const leveling = await transaction(async (client) => {
+    // Each character's current HP moves with its maximum when the rule changes, so nobody at full looks hurt.
+    const ids = hpMethod === undefined ? [] : (await client.query('SELECT id FROM characters WHERE campaign_id = $1', [req.campaignId])).rows.map((r) => r.id);
+    const before = new Map();
+    for (const id of ids) before.set(id, (await loadCharacter(client, id))?.sheet.hp.max);
+    const { rows } = await client.query(
+      `UPDATE campaigns SET advancement = coalesce($1, advancement), xp_speed = coalesce($2, xp_speed),
+         players_level_up = coalesce($3, players_level_up), hp_method = coalesce($5, hp_method)
+       WHERE id = $4 RETURNING advancement, xp_speed, players_level_up, hp_method`,
+      [advancement ?? null, xpSpeed ?? null, playersLevelUp ?? null, req.campaignId, hpMethod ?? null]);
+    for (const id of ids) {
+      const after = (await loadCharacter(client, id))?.sheet.hp.max;
+      if (after == null || before.get(id) == null || after === before.get(id)) continue;
+      await client.query('UPDATE characters SET hp_current = hp_current + $2 WHERE id = $1', [id, after - before.get(id)]);
+      await syncCombat(client, id);
+    }
+    return rows[0];
+  });
+  res.json({ leveling });
 }));
 
 /** The campaign's characters with their level, for handing out XP and levels. */

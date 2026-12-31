@@ -28,9 +28,25 @@ const summary = (c) => ({
   hp: c.sheet.hp, ac: c.sheet.ac.total, conditions: c.sheet.conditions,
 });
 
+/**
+ * A build sent for a saved character, with what's kept apart from it: traits added on the sheet (their bonus feats count),
+ * and the campaign's hit points rule when its GM set one.
+ */
+const withSaved = (c, body) => ({
+  ...body, customTraits: c.customTraits || [],
+  ...(c.hpRule && { choices: { ...body?.choices, hpMethod: c.hpRule } }),
+});
+/** The choices to save: the player's own hit points pick is kept under a campaign rule, for if the GM drops the rule. */
+const ownHpPick = (input, own) => ({ ...input, choices: { ...input.choices, hpMethod: own === 'max' ? 'max' : 'average' } });
+
 /** Saves a new character from a creator build, at full HP, in a campaign or in none. npcOf makes it an NPC in that campaign's world. Returns its id. */
 export async function createCharacter(req, campaignId, npcOf = null) {
-  const { sheet, input } = await validateBuild({ query }, req.body);
+  // A campaign's hit points rule, when its GM set one, is the character's.
+  const rule = campaignId ? (await query('SELECT hp_method FROM campaigns WHERE id = $1', [campaignId])).rows[0]?.hp_method : null;
+  const body = ['average', 'max'].includes(rule) ? { ...req.body, choices: { ...req.body.choices, hpMethod: rule } } : req.body;
+  const validated = await validateBuild({ query }, body);
+  const { sheet } = validated;
+  const input = body === req.body ? validated.input : ownHpPick(validated.input, req.body.choices?.hpMethod);
   return transaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO characters (campaign_id, user_id, name, race_id, racial_bonus, alignment,
@@ -358,11 +374,11 @@ async function writeBuild(c, name, alignment, sheet, input, { levelUp = false } 
 characters.put('/:id', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   if (c.statsLocked) throw new HttpError(409, 'Unlock the sheet before changing the build');
-  const { sheet, input } = await validateBuild({ query }, { ...req.body, customTraits: c.customTraits || [] });
+  const { sheet, input } = await validateBuild({ query }, withSaved(c, req.body));
   if (c.viewerRole === 'player' && sheet.level > c.sheet.level) {
     throw new HttpError(403, 'Use the Level up button on the sheet to gain levels in a campaign');
   }
-  await writeBuild(c, req.body.name, req.body.alignment, sheet, input);
+  await writeBuild(c, req.body.name, req.body.alignment, sheet, c.hpRule ? ownHpPick(input, c.choices?.hpMethod) : input);
   res.json({ character: await loadForUser(req) });
 }));
 
@@ -398,14 +414,14 @@ characters.patch('/:id/skills', wrap(async (req, res) => {
 characters.post('/:id/level-up', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   if (!c.progress.canLevelUp) throw new HttpError(403, c.progress.reason);
-  const { sheet, input } = await validateBuild({ query }, { ...req.body, customTraits: c.customTraits || [] });
+  const { sheet, input } = await validateBuild({ query }, withSaved(c, req.body));
   const before = {
     classes: c.classes, abilities: c.abilities, feats: c.feats.map(({ id, choice }) => ({ id, choice })),
     skills: c.skills, gestalt: c.gestalt, raceId: c.raceId, choices: c.choices,
   };
   const problems = levelUpProblems(before, input);
   if (problems.length) throw new HttpError(400, problems.join(' '));
-  await writeBuild(c, c.name, c.alignment, sheet, input, { levelUp: true });
+  await writeBuild(c, c.name, c.alignment, sheet, c.hpRule ? ownHpPick(input, c.choices?.hpMethod) : input, { levelUp: true });
   res.json({ character: await loadForUser(req) });
 }));
 

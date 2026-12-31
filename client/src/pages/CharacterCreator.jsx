@@ -61,7 +61,10 @@ export function buildFromCharacter(ch) {
     skills: ch.skills,
     feats: ch.feats.map((f) => ({ id: f.id, choice: f.choice || '' })),
     featNames: Object.fromEntries(ch.feats.map((f) => [f.id, f.name])),
-    choices: { ...EMPTY_BUILD.choices, ...ch.choices, raceSkillFocus: ch.choices?.raceSkillFocus || '', mythic: ch.choices?.mythic || null },
+    choices: { ...EMPTY_BUILD.choices, ...ch.choices, raceSkillFocus: ch.choices?.raceSkillFocus || '', mythic: ch.choices?.mythic || null,
+      ...(ch.hpRule && { hpMethod: ch.hpRule }) },
+    // The campaign's hit points rule, when its GM set one: the build can't change it.
+    hpRule: ch.hpRule || null,
     items: ch.items.map(({ id, ...item }) => item),
     // Traits added on the sheet: not changed here, but their bonus feats and class skills count in the preview.
     customTraits: ch.customTraits || [],
@@ -81,7 +84,7 @@ function mythicForServer(b) {
 }
 
 /** Only the parts of the build the server wants. */
-export const toServer = ({ abilityMethod, budget, featNames, ...b }) => ({
+export const toServer = ({ abilityMethod, budget, featNames, hpRule, ...b }) => ({
   ...b,
   choices: { ...b.choices, raceSkillFocus: b.choices.raceSkillFocus || null, mythic: mythicForServer(b) },
   racialBonus: b.racialBonus || null,

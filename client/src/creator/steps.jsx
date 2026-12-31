@@ -320,12 +320,12 @@ function HpMethod({ build, update }) {
       <legend>Hit points</legend>
       <label className="inline-label">
         Each level after 1st
-        <select value={build.choices.hpMethod || 'average'} onChange={(e) => update({ choices: { ...build.choices, hpMethod: e.target.value } })}>
+        <select value={build.choices.hpMethod || 'average'} disabled={Boolean(build.hpRule)} onChange={(e) => update({ choices: { ...build.choices, hpMethod: e.target.value } })}>
           <option value="average">Half the die + 1 (the Core Rulebook’s average)</option>
           <option value="max">The full die (maximum hit points)</option>
         </select>
       </label>
-      <p className="muted small">1st level always gets the full die. Use whatever your table plays with.</p>
+      <p className="muted small">{build.hpRule ? 'Your GM set this for the campaign.' : '1st level always gets the full die. Use whatever your table plays with.'}</p>
     </fieldset>
   );
 }

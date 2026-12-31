@@ -151,11 +151,12 @@ function Leveling({ campaign, members, onSettings, onParty }) {
   };
   // Settings change on screen at once, then save. If saving fails, they go back.
   const set = (changes) => {
-    const was = { advancement: campaign.advancement, xp_speed: campaign.xp_speed, players_level_up: campaign.players_level_up };
+    const was = { advancement: campaign.advancement, xp_speed: campaign.xp_speed, players_level_up: campaign.players_level_up, hp_method: campaign.hp_method };
     onSettings({
       ...(changes.advancement && { advancement: changes.advancement }),
       ...(changes.xpSpeed && { xp_speed: changes.xpSpeed }),
       ...(changes.playersLevelUp !== undefined && { players_level_up: changes.playersLevelUp }),
+      ...(changes.hpMethod && { hp_method: changes.hpMethod }),
     });
     run(async () => {
       try {
@@ -212,6 +213,15 @@ function Leveling({ campaign, members, onSettings, onParty }) {
       <label className="checkbox">
         <input type="checkbox" checked={campaign.players_level_up} onChange={(e) => set({ playersLevelUp: e.target.checked })} />
         Players can level up on their own
+      </label>
+      {/* The table's hit points rule for every character in the campaign. */}
+      <label className="inline-label">
+        Hit points after 1st level
+        <select value={campaign.hp_method || 'player'} onChange={(e) => set({ hpMethod: e.target.value })}>
+          <option value="player">Each player picks</option>
+          <option value="average">Average (half the die + 1)</option>
+          <option value="max">Maximum (the full die)</option>
+        </select>
       </label>
       <p className="muted small note">
         {!campaign.players_level_up

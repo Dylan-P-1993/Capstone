@@ -30,13 +30,16 @@ export function poundsOf(text, price) {
 
 export async function loadCharacter(db, id) {
   const { rows } = await db.query(
-    `SELECT ch.*, r.name AS race_name, u.username AS owner
+    `SELECT ch.*, r.name AS race_name, u.username AS owner, cp.hp_method AS campaign_hp_method
      FROM characters ch
      JOIN rule_entries r ON r.id = ch.race_id
      JOIN users u ON u.id = ch.user_id
+     LEFT JOIN campaigns cp ON cp.id = ch.campaign_id
      WHERE ch.id = $1`, [id]);
   if (!rows[0]) return null;
   const ch = rows[0];
+  // The campaign's hit points rule, when its GM set one, wins over the character's own pick.
+  const hpRule = ['average', 'max'].includes(ch.campaign_hp_method) ? ch.campaign_hp_method : null;
   const [classes, skills, feats, items, conds, spells, effects, companions] = await Promise.all([
     db.query(
       `SELECT cc.class_id, cc.levels, cc.track, r.name, r.data
@@ -71,7 +74,7 @@ export async function loadCharacter(db, id) {
     racialBonus: ch.racial_bonus,
     abilities: { str: ch.str, dex: ch.dex, con: ch.con, int: ch.int, wis: ch.wis, cha: ch.cha },
     gestalt: ch.gestalt,
-    choices: ch.choices,
+    choices: hpRule ? { ...ch.choices, hpMethod: hpRule } : ch.choices,
     classes: classes.rows.map((c) => ({
       ...withSpellTable(classFromEntry({ id: c.class_id, name: c.name, data: c.data }), tables),
       archetypes: loaded[c.class_id]?.archetypes || [],
@@ -150,6 +153,7 @@ export async function loadCharacter(db, id) {
     gestalt: ch.gestalt,
     choices: ch.choices,
     customTraits: ch.custom_traits || [],
+    hpRule,
     classes: input.classes.map(({ id: classId, name, levels, track }) => ({ id: classId, name, levels, track })),
     feats: feats.rows,
     items: input.items,
