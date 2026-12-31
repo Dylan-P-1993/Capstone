@@ -230,7 +230,6 @@ function minLevelOf(text, name, levels) {
     || /\bprerequisites?(?:\(s\))?\s*:?[^.]{0,60}?\b(\d+)(?:st|nd|rd|th) level\b/i.exec(text)
     || /^Element\(s\) [^;]+; Type [^;]+; Level (\d+)/.exec(text);
   if (!m) return null;
-  // A wild talent's level is half the kineticist level it needs.
   // A wild talent's level is half the kineticist level it needs (level 1 talents come at 1st).
   if (/^Element/.test(text)) return Number(m[1]) > 1 ? Number(m[1]) * 2 : null;
   return Number(m[1]);

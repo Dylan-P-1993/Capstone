@@ -19,8 +19,9 @@ function limited(cls, g, picks) {
   return g.options.filter((o) => (listed.has(nameKey(o.name)) ? mine.has(nameKey(o.name)) : !g.limit.only));
 }
 
-// Feats that give one more pick of a class's choice each time they're taken: feat -> [[class, group], ...].
-// A feat goes to the first class the character has that offers the choice.
+// Feats that give one more pick of a class's choice each time they're taken: feat -> [[class, group, limits?], ...].
+// A feat goes to the first class the character has that offers the choice. limits: needs (a class level first),
+// cap(cls) (the highest level an option picked with it can need) and why (said when a pick goes past the cap).
 export const FEAT_PICKS = {
   'extra-hex': [['witch', 'hex'], ['shaman', 'hex']],
   'extra-rage-power': [['barbarian', 'ragePower'], ['barbarian-unchained', 'ragePower'], ['skald', 'ragePower']],
@@ -34,10 +35,11 @@ export const FEAT_PICKS = {
   'extra-investigator-talent': [['investigator', 'talent']],
   'extra-slayer-talent': [['slayer', 'talent']],
   'extra-arcanist-exploit': [['arcanist', 'exploit']],
-  'extra-amplification': [['psychic', 'amplification']],
+  'extra-amplification': [['psychic', 'amplification', { cap: () => 10, why: 'can’t be a major amplification' }]],
   'extra-focus-power': [['occultist', 'focusPower']],
   // An infusion or a utility wild talent, so it gets its own list of both.
-  'extra-wild-talent': [['kineticist', 'wildTalent']],
+  // A wild talent's level is half the kineticist level it needs: this one must be 2 levels below the best she can use.
+  'extra-wild-talent': [['kineticist', 'wildTalent', { needs: 6, cap: (cls) => 2 * (Math.floor(cls.levels / 2) - 2), why: 'must be at least 2 levels lower than the best wild talent you can use' }]],
 };
 // Picks a feat gives that can come from more than one of the class's lists.
 const MIXED = { wildTalent: { label: 'Extra wild talents', from: ['infusion', 'utility'] } };
@@ -52,7 +54,7 @@ function offers(cls, key) {
 }
 
 /**
- * The classes with the picks their feats add: each gets extraPicks { groupKey: [feat name, ...] }. feats are ids or
+ * The classes with the picks their feats add: each gets extraPicks { groupKey: [{ feat, cap?, why? }, ...] }. feats are ids or
  * { id }, like a build's feats.
  */
 export function withFeatPicks(classes = [], feats = []) {
@@ -60,11 +62,12 @@ export function withFeatPicks(classes = [], feats = []) {
   for (const f of feats) {
     const slug = slugOf(typeof f === 'string' ? f : f?.id);
     if (!String(typeof f === 'string' ? f : f?.id).includes('feats/') || !FEAT_PICKS[slug]) continue;
-    for (const [name, key] of FEAT_PICKS[slug]) {
-      const cls = classes.find((k) => slugOf(k?.id) === name && offers(k, key));
+    for (const [name, key, rule = {}] of FEAT_PICKS[slug]) {
+      const cls = classes.find((k) => slugOf(k?.id) === name && offers(k, key) && k.levels >= (rule.needs || 0));
       if (!cls) continue;
       const mine = extra.get(cls.id) || {};
-      mine[key] = [...(mine[key] || []), featName(slug)];
+      const pick = { feat: featName(slug), ...(rule.cap && { cap: rule.cap(cls), why: rule.why }) };
+      mine[key] = [...(mine[key] || []), pick];
       extra.set(cls.id, mine);
       break;
     }
@@ -72,8 +75,11 @@ export function withFeatPicks(classes = [], feats = []) {
   return classes.map((k) => (extra.has(k?.id) ? { ...k, extraPicks: extra.get(k.id) } : k));
 }
 
-/** One slot per feat, after the class's own: { level, feat }, at the level the choice first came. */
-const featSlots = (cls, key, slots) => (cls.extraPicks?.[key] || []).map((feat) => ({ level: slots[0]?.level || 1, feat }));
+/** One slot per feat, after the class's own: { level, feat, cap?, why? }, at the level the choice first came. */
+const featSlots = (cls, key, slots) => (cls.extraPicks?.[key] || []).map((p) => ({ level: slots[0]?.level || 1, ...p }));
+
+/** Whether an option can go in a slot: a feat's slot can cap how high a level the option needs. */
+export const fitsSlot = (option, slot) => slot?.cap == null || (option?.minLevel || 0) <= slot.cap;
 
 /** The picks saved for one class: { groupKey: [ids] }. */
 const picksFor = (cls, choices = {}) => choices.classOptions?.[cls?.id] || {};
@@ -117,7 +123,7 @@ export function pickedOptions(cls, choices = {}) {
   const picks = picksFor(cls, choices);
   return classChoices(cls, choices).flatMap((g) => (picks[g.key] || []).slice(0, g.slots.length).flatMap((id, i) => {
     const option = g.options.find((o) => o.id === id);
-    if (!option || (option.minLevel || 0) > cls.levels) return [];
+    if (!option || (option.minLevel || 0) > cls.levels || !fitsSlot(option, g.slots[i])) return [];
     return [{ group: g, option, level: g.slots[i].level }];
   }));
 }
@@ -174,6 +180,7 @@ export function classOptionProblems(classes, choices = {}) {
       ids.slice(0, g.slots.length).forEach((id, i) => {
         const o = g.options.find((x) => x.id === id);
         if (o?.minLevel && o.minLevel > Math.max(g.slots[i].level, cls.levels)) problems.push(`${cls.name}: ${o.name} needs level ${o.minLevel}.`);
+        else if (o && !fitsSlot(o, g.slots[i])) problems.push(`${cls.name}: ${o.name} can’t be picked with ${g.slots[i].feat}, which ${g.slots[i].why}.`);
       });
     }
   }

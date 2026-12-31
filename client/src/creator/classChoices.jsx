@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { classChoices, withFeatPicks } from '../../../shared/pf1e/classOptions.js';
+import { classChoices, fitsSlot, withFeatPicks } from '../../../shared/pf1e/classOptions.js';
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 // Options read from a heading in a class's page have ids like "pf1e:crb:classes/sorcerer#draconic": the page is the entry.
@@ -35,7 +35,8 @@ export default function ClassChoices({ cls, levels, build, update, fresh = null,
             const id = mine[g.key]?.[i] || '';
             const picked = g.options.find((o) => o.id === id);
             const taken = new Set((mine[g.key] || []).filter((x, j) => x && j !== i));
-            const open = g.options.filter((o) => !o.minLevel || o.minLevel <= levels);
+            // A feat's pick can be capped, like Extra Amplification's, which can't be a major amplification.
+            const open = g.options.filter((o) => (!o.minLevel || o.minLevel <= levels) && fitsSlot(o, slot));
             return (
               <div key={i} className={`choice-slot ${fresh === slot.level ? 'fresh' : ''}`}>
                 <label className="inline-label">
