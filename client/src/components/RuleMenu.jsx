@@ -58,7 +58,14 @@ export default function RuleMenu() {
       const target = e.target.closest?.(TARGETS);
       if (!target) return;
       const { clientX, clientY } = e;
-      press.current = { timer: setTimeout(() => { press.current.fired = open(target, clientX, clientY); }, LONG_PRESS_MS), x: clientX, y: clientY };
+      press.current = {
+        timer: setTimeout(() => {
+          press.current.fired = open(target, clientX, clientY);
+          // A little buzz, where the phone can, says the hold worked.
+          if (press.current.fired) navigator.vibrate?.(15);
+        }, LONG_PRESS_MS),
+        x: clientX, y: clientY,
+      };
     };
     const cancel = (e) => {
       const p = press.current;

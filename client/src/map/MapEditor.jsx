@@ -376,7 +376,7 @@ export default function MapEditor({ campaignId, initial, fights }) {
             {buildTool === 'shape' && 'Click to place the shape. Q and E change shape, R turns it. '}
             {buildTool === 'paint' && 'Click and drag to paint floor. '}
             {buildTool === 'erase' && 'Click and drag to erase. '}
-            Right-click and drag erases with any tool. On a touch screen, drag with one finger and scroll the map with two.
+            Right-click and drag erases with any tool. On a touch screen, drag with one finger, press and hold then drag to erase, and scroll the map with two.
             <button type="button" className="link-button" onClick={() => window.confirm('Clear the whole map? You can undo this.') && oneChange((next) => {
               next.floor.clear();
               next.things.clear();

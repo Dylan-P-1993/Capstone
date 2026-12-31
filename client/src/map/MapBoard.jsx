@@ -5,6 +5,8 @@ import { MAP_H, MAP_W, THINGS, cellKey, parseKey } from '../../../shared/dungeon
 export const S = 24;
 // A margin around the grid, so walls on the edge aren't cut off.
 const PAD = 8;
+// How long a finger stays still before its stroke erases.
+const HOLD_MS = 500;
 const AROUND = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 /** A view framing the squares with 2 spare all round, at least 16 by 10, so a few rooms fill the page. */
@@ -66,6 +68,7 @@ function stoneAround(floor, openings) {
  * hidden is the GM's fog (floor players can't see yet). openings are ways on into fog, on the players' map.
  * When editable, onStart/onMove/onEnd get the square under the pointer, and onHover the square it rests on.
  * On a touch screen one finger draws and two fingers scroll; onCancel takes back a stroke when a second finger lands.
+ * Holding one finger still, then dragging, erases, like dragging with the right mouse button.
  */
 export default function MapBoard({
   floor, features, openings = new Set(), hidden = null, grid = false, preview = null, numbers = new Map(), titles = new Map(),
@@ -77,6 +80,12 @@ export default function MapBoard({
   // Fingers on the map, by pointer, and whether two of them are scrolling it.
   const fingers = useRef(new Map());
   const panning = useRef(false);
+  // A finger held still for a moment turns its stroke into erasing.
+  const hold = useRef(null);
+  const stopHold = () => {
+    clearTimeout(hold.current);
+    hold.current = null;
+  };
 
   // Works out which square the pointer is over, from where it is on the scaled board.
   const cellAt = (e) => {
@@ -91,6 +100,7 @@ export default function MapBoard({
       if (e.pointerType === 'touch') {
         fingers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (fingers.current.size >= 2) {
+          stopHold();
           // A second finger means scrolling, so whatever the first finger started drawing is taken back.
           if (last.current !== null) {
             last.current = null;
@@ -108,6 +118,18 @@ export default function MapBoard({
       svg.current.setPointerCapture(e.pointerId);
       last.current = cellKey(...cell);
       onStart?.(cell, e.button === 2);
+      if (e.pointerType === 'touch') {
+        const startKey = last.current;
+        stopHold();
+        hold.current = setTimeout(() => {
+          hold.current = null;
+          if (last.current !== startKey || panning.current) return;
+          // Whatever the tap drew is taken back, and the stroke erases from here.
+          onCancel?.();
+          onStart?.(cell, true);
+          navigator.vibrate?.(15);
+        }, HOLD_MS);
+      }
     },
     onPointerMove: (e) => {
       const finger = fingers.current.get(e.pointerId);
@@ -127,10 +149,12 @@ export default function MapBoard({
       if (!cell || last.current === null) return;
       const key = cellKey(...cell);
       if (key === last.current) return;
+      stopHold();
       last.current = key;
       onMove?.(cell);
     },
     onPointerUp: (e) => {
+      stopHold();
       fingers.current.delete(e.pointerId);
       // Drawing starts again only once every finger has been lifted.
       if (panning.current) {
@@ -142,6 +166,7 @@ export default function MapBoard({
       onEnd?.();
     },
     onPointerCancel: (e) => {
+      stopHold();
       fingers.current.delete(e.pointerId);
       if (panning.current) {
         if (!fingers.current.size) panning.current = false;
