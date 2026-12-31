@@ -101,3 +101,13 @@ test('gestalt: both sets of classes gain one level each', () => {
   assert.match(levelUpProblems(g, oneSet).join(' '), /Gestalt set 2 must gain exactly one level/);
   assert.match(levelUpProblems(g, { ...both, gestalt: false }).join(' '), /gestalt on or off/);
 });
+
+test('the 4th-level increase can be saved as a pick instead of raising a base score', () => {
+  const base = { str: 10, dex: 14, con: 12, int: 12, wis: 15, cha: 10 };
+  const before = { gestalt: false, raceId: 'r', classes: [{ id: 'c', levels: 3 }], abilities: base, feats: [], skills: {}, choices: {} };
+  const after = (abilities, levelBoosts) => ({ ...before, classes: [{ id: 'c', levels: 4 }], abilities, choices: { levelBoosts } });
+  assert.deepEqual(levelUpProblems(before, after(base, ['dex'])), []);
+  assert.deepEqual(levelUpProblems(before, after({ ...base, dex: 15 }, [])), [], 'the old way still works');
+  assert.match(levelUpProblems(before, after(base, []))[0], /raises one ability score/);
+  assert.match(levelUpProblems(before, after({ ...base, dex: 15 }, ['dex']))[0], /raises one ability score/, 'not both');
+});

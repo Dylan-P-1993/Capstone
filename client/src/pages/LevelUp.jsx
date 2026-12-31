@@ -114,8 +114,10 @@ function LevelUpForm({ ch, options }) {
   const newTier = mythicTier(mythic) + 1;
   const final = useMemo(() => {
     const abilities = { ...start.abilities };
-    if (boost) abilities[boost] += 1;
     const m = build.choices.mythic;
+    // The increase is kept as its own pick, so the base scores stay as they were made.
+    const levelBoosts = Array.from({ length: Math.floor(newLevel / 4) }, (_, i) => start.choices.levelBoosts?.[i] || '');
+    if (boost) levelBoosts[newLevel / 4 - 1] = boost;
     return {
       ...build,
       classes: withPicks(start.classes, picks),
@@ -125,6 +127,7 @@ function LevelUpForm({ ch, options }) {
       choices: {
         ...build.choices,
         mythic: mythicAfter(mythic, m, tierNow, newLevel),
+        levelBoosts,
       },
     };
   }, [build, start, picks, boost, tierNow, mythic, newLevel]);
@@ -171,7 +174,7 @@ function LevelUpForm({ ch, options }) {
             <select value={boost} onChange={(e) => setBoost(e.target.value)}>
               <option value="">Choose…</option>
               {ABILITIES.map((ab) => (
-                <option key={ab} value={ab}>{ABILITY_NAMES[ab]} ({start.abilities[ab]} → {start.abilities[ab] + 1})</option>
+                <option key={ab} value={ab}>{ABILITY_NAMES[ab]} ({before?.abilities?.[ab]?.score ?? start.abilities[ab]} → {(before?.abilities?.[ab]?.score ?? start.abilities[ab]) + 1})</option>
               ))}
             </select>
           </label>

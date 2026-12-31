@@ -34,6 +34,8 @@ const mira = (extra = {}) => ({
   classes: [{ ...MAGUS, levels: 5 }],
   skills: { 'Knowledge (arcana)': 5, Perception: 4, Climb: 2, Spellcraft: 5, 'Use Magic Device': 4 },
   feats: [],
+  // Her 4th-level ability increase is already in her Intelligence.
+  choices: { levelBoosts: ['base'] },
   items: [
     { name: 'Chain shirt', category: 'armor', armorBonus: 4, maxDex: 4, armorCheck: -2 },
     { name: '+1 scimitar', category: 'weapon', enhancement: 1, damageDice: '1d6', crit: '18–20/×2', attackAbility: 'str' },
@@ -218,4 +220,13 @@ test('armor limits Dex to AC but not to CMD', () => {
     conditions: ['flat-footed'],
   }));
   assert.equal(caught.cmd, 15);
+});
+
+test('ability increases at 4th and 8th level are picks of their own, and missing ones are asked for', () => {
+  const at = (levels, levelBoosts) => computeCharacter(mira({ classes: [{ ...MAGUS, levels }], choices: { levelBoosts } }));
+  assert.equal(at(5, ['dex']).abilities.dex.score, 15);
+  assert.deepEqual(Object.fromEntries(at(5, ['dex']).abilities.dex.math.parts)['Ability score increases (every 4 levels)'], 1);
+  assert.equal(at(5, ['base']).abilities.dex.score, 14, 'already in the base score');
+  assert.match(at(8, ['dex']).warnings.join(' '), /Pick 1 more ability score increase/);
+  assert.equal(at(3, ['dex']).abilities.dex.score, 14, 'none before 4th level');
 });

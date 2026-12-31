@@ -182,6 +182,8 @@ export function AbilitiesStep({ build, update, options, npc = false }) {
     else update({ abilityMethod: method });
   };
   const rollAll = () => update({ abilities: Object.fromEntries(ABILITIES.map((ab) => [ab, rollAbility()])) });
+  // The +1s picked at 4th, 8th and later levels.
+  const raised = Object.fromEntries(ABILITIES.map((ab) => [ab, boostsOf(build).filter((x) => x === ab).length]));
 
   return (
     <div className="form">
@@ -227,7 +229,7 @@ export function AbilitiesStep({ build, update, options, npc = false }) {
             <th scope="col">Ability</th>
             <th scope="col">Base</th>
             {pointBuy && <th scope="col">Cost</th>}
-            <th scope="col">With race</th>
+            <th scope="col">{boostsOf(build).length ? 'With race and increases' : 'With race'}</th>
             <th scope="col">Modifier</th>
           </tr>
         </thead>
@@ -271,14 +273,43 @@ export function AbilitiesStep({ build, update, options, npc = false }) {
                   )}
                 </td>
                 {pointBuy && <td>{POINT_COST[base] ?? '—'}</td>}
-                <td>{final[ab]}</td>
-                <td>{signed(mod(final[ab]))}</td>
+                <td>{final[ab] + raised[ab]}</td>
+                <td>{signed(mod(final[ab] + raised[ab]))}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
+      <LevelBoosts build={build} update={update} />
     </div>
+  );
+}
+
+// Character level, for the ability increases every 4 levels.
+const levelOf = (build) => build.classes.filter((k) => (k.track ?? 1) === 1).reduce((s, k) => s + (Number(k.levels) || 0), 0);
+/** The increase picked at 4th, 8th and later levels, one per 4 levels reached. */
+const boostsOf = (build) => Array.from({ length: Math.floor(levelOf(build) / 4) }, (_, i) => build.choices.levelBoosts?.[i] || '');
+
+/** The +1 to an ability score at 4th, 8th, 12th, 16th and 20th level, for a character made above 3rd level. */
+function LevelBoosts({ build, update }) {
+  const boosts = boostsOf(build);
+  if (!boosts.length) return null;
+  const set = (i, value) => update({ choices: { ...build.choices, levelBoosts: boosts.map((x, j) => (j === i ? value : x)) } });
+  return (
+    <fieldset className="form level-boosts">
+      <legend>Ability score increases</legend>
+      <p className="muted small">Every 4th level, one ability score goes up by 1. Pick “Already in my scores” if you added it to a base score yourself.</p>
+      {boosts.map((value, i) => (
+        <label key={i} className="inline-label">
+          {4 * (i + 1)}th level
+          <select value={value} onChange={(e) => set(i, e.target.value)}>
+            <option value="">Choose…</option>
+            {ABILITIES.map((ab) => <option key={ab} value={ab}>+1 {ABILITY_NAMES[ab]}</option>)}
+            <option value="base">Already in my scores</option>
+          </select>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -315,6 +346,7 @@ export function ClassesStep({ build, update, options, classesById, optionsLoadin
         />
       ))}
       <MythicLevels build={build} update={update} />
+      <LevelBoosts build={build} update={update} />
       <FavoredClasses race={race} build={build} update={update} classesById={classesById} />
       <WeaponTraining build={build} update={update} />
     </div>

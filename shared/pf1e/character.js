@@ -399,12 +399,18 @@ function computeOnce(input) {
   }
   for (const name of race.missingTerrain || []) warnings.push(`${name}: pick the terrain its spells work in.`);
 
+  // The +1 to an ability score at 4th, 8th, 12th, 16th and 20th level. 'base' means it's already in the base score.
+  const boostsDue = Math.floor(level / 4);
+  const levelBoosts = (choices.levelBoosts || []).slice(0, boostsDue);
+  const levelUps = Object.fromEntries(ABILITIES.map((ab) => [ab, levelBoosts.filter((x) => x === ab).length]));
+  const boostsLeft = boostsDue - levelBoosts.filter(Boolean).length;
+  if (boostsLeft > 0) warnings.push(`Pick ${boostsLeft} more ability score increase${boostsLeft === 1 ? '' : 's'} (+1 each, at 4th, 8th, 12th, 16th and 20th level).`);
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
     // A score fixed by hand from its Show math popup (see handFixes.js) changes everything that uses it.
     const hand = fixBy(c.fixes, `ability:${ab}`);
-    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (features.abilities[ab] || 0) + (cond[ab] || 0) + fxBase(ab) + hand);
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + levelUps[ab] + boosts[ab] + (features.abilities[ab] || 0) + (cond[ab] || 0) + fxBase(ab) + hand);
     // Drain lowers the score itself; damage costs −1 on everything the ability does for every 2 points.
     const drain = Math.max(0, Number(c.abilityDrain?.[ab]) || 0);
     const damage = Math.max(0, Number(c.abilityDamage?.[ab]) || 0);
@@ -413,7 +419,7 @@ function computeOnce(input) {
     const modNote = `Modifier ${minus(abilities[ab].mod)}: (${drained} − 10) ÷ 2, rounded down${damage >= 2 ? `, then −${Math.floor(damage / 2)} for ${damage} ability damage` : ''}.`;
     const zeroBy = conditions.filter((n) => (CONDITIONS[String(n).toLowerCase()]?.zeroScores || []).includes(ab));
     abilities[ab].math = zeroBy.length ? shownMath(0, [], `${zeroBy.join(' and ')}: ${ABILITY_WORDS[ab]} is 0. ${modNote}`)
-      : shownMath(drained, [['Base', Number(c.abilities[ab]) || 0], [`Race (${race.name})`, racial[ab] - (Number(c.abilities[ab]) || 0)], ['Mythic tiers', boosts[ab]],
+      : shownMath(drained, [['Base', Number(c.abilities[ab]) || 0], [`Race (${race.name})`, racial[ab] - (Number(c.abilities[ab]) || 0)], ['Ability score increases (every 4 levels)', levelUps[ab]], ['Mythic tiers', boosts[ab]],
         ['Class features', features.abilities[ab] || 0], ...condParts((x) => x[ab]), ...fxBase.parts(ab), [fixLabel(c.fixes?.[`ability:${ab}`]?.why), hand], ['Drain', -drain]], modNote, 'Can’t go below 0');
     if (damage && damage >= drained) {
       warnings.push(`${ab.toUpperCase()} damage equals the score: ${ab === 'con' ? 'the character dies' : ab === 'str' || ab === 'dex' ? 'the character is helpless' : 'the character is unconscious'}.`);

@@ -232,6 +232,9 @@ export function checkBuild(build, classesById, racesById = RACES) {
       weaponTraining: groups,
       // Mythic picks still being made show in the preview; their problems are added below.
       mythic: cleanMythic(choices.mythic, totalLevels(classes, 1)),
+      // The ability raised at 4th, 8th, 12th, 16th and 20th level, in order; 'base' if it's already in the scores.
+      levelBoosts: (Array.isArray(choices.levelBoosts) ? choices.levelBoosts : []).slice(0, Math.floor(totalLevels(classes, 1) / 4))
+        .map((x) => ([...ABILITIES, 'base'].includes(x) ? x : '')),
     },
     items,
   };

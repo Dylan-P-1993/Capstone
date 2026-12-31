@@ -65,7 +65,9 @@ export function levelUpProblems(before, after) {
 
   const gained = Object.keys(before.abilities).map((ab) => (after.abilities[ab] ?? 0) - before.abilities[ab]);
   const allowed = abilityIncreaseAt(level + 1) ? 1 : 0;
-  if (gained.some((g) => g < 0 || g > 1) || gained.reduce((s, g) => s + g, 0) !== allowed) {
+  // The increase is saved as a pick (choices.levelBoosts), or raised in the base score as older versions did.
+  const picked = allowed && /^(str|dex|con|int|wis|cha)$/.test(after.choices?.levelBoosts?.[(level + 1) / 4 - 1] || '') ? 1 : 0;
+  if (gained.some((g) => g < 0 || g > 1) || gained.reduce((s, g) => s + g, 0) + picked !== allowed) {
     problems.push(allowed ? `Level ${level + 1} raises one ability score by 1. Choose which.` : 'Ability scores only go up at every 4th level.');
   }
 
