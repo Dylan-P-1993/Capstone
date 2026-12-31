@@ -3,6 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import { RULE_TARGETS, ruleUrl } from '../rules/ruleRef.js';
 
 const LONG_PRESS_MS = 550;
+// Numbers on the sheet that know their math (see sheet/math.js), and anything that's a rule.
+const TARGETS = `[data-math], ${RULE_TARGETS}`;
+
+/** "+3", "−2" or "0", with a real minus sign. */
+const withSign = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+/** A number's math as one line, like "10 + 4 + 2 − 1 = 15". */
+const equation = ({ parts, total, bonus }) => {
+  const shown = bonus ? withSign(total) : String(total).replace('-', '−');
+  if (!parts.length) return shown;
+  const terms = parts.map(([, v], i) => (i === 0 ? String(v).replace('-', '−') : v < 0 ? `− ${Math.abs(v)}` : `+ ${v}`));
+  return `${terms.join(' ')} = ${shown}`;
+};
 
 /** The rules page inside the book being read, so a campaign's rule opens under its own Rules tab. */
 const inThisBook = (url) => {
@@ -12,7 +24,8 @@ const inThisBook = (url) => {
 
 /**
  * Right-click anything that's a rule (a feat, spell, class feature, skill, condition, item or monster) and choose View
- * to read it in a new tab. On a phone, press and hold. Anything else gets the browser's own menu.
+ * to read it in a new tab, or a number on the sheet to see what adds up to it. On a phone, press and hold. Anything
+ * else, and any box being typed in, gets the browser's own menu.
  */
 export default function RuleMenu() {
   const [menu, setMenu] = useState(null);
@@ -22,6 +35,12 @@ export default function RuleMenu() {
 
   useEffect(() => {
     const open = (target, x, y) => {
+      if (target.dataset.math) {
+        const math = JSON.parse(target.dataset.math);
+        const tall = 110 + 26 * math.parts.length + (math.note ? 40 : 0);
+        setMenu({ math, x: Math.max(8, Math.min(x, window.innerWidth - 300)), y: Math.max(8, Math.min(y, window.innerHeight - tall)) });
+        return true;
+      }
       const url = ruleUrl(target);
       if (!url) return false;
       const label = target.dataset.ruleName || target.textContent.trim().slice(0, 60);
@@ -29,7 +48,8 @@ export default function RuleMenu() {
       return true;
     };
     const onContext = (e) => {
-      const target = e.target.closest?.(RULE_TARGETS);
+      if (e.target.closest?.('input, textarea, select')) return;
+      const target = e.target.closest?.(TARGETS);
       if (!target) return;
       // The keyboard's menu key has no pointer position, so the menu opens by the thing itself.
       const box = target.getBoundingClientRect();
@@ -42,7 +62,8 @@ export default function RuleMenu() {
       if (e.pointerType !== 'touch') return;
       // In the monster shelf, press and hold picks a monster up to drag it instead.
       if (e.target.closest?.('[data-draggable]')) return;
-      const target = e.target.closest?.(RULE_TARGETS);
+      if (e.target.closest?.('input, textarea, select')) return;
+      const target = e.target.closest?.(TARGETS);
       if (!target) return;
       const { clientX, clientY } = e;
       press.current = { timer: setTimeout(() => { press.current.fired = open(target, clientX, clientY); }, LONG_PRESS_MS), x: clientX, y: clientY };
@@ -101,6 +122,31 @@ export default function RuleMenu() {
   }, [menu]);
 
   if (!menu) return null;
+  if (menu.math) {
+    const { title, parts, total, bonus, note } = menu.math;
+    return (
+      <div className="rule-menu math-menu" role="dialog" aria-label={`How ${title} is worked out`} style={{ left: menu.x, top: menu.y }}>
+        <p className="rule-menu-label">{title}</p>
+        <p className="math-equation">{equation(menu.math)}</p>
+        <table className="math-lines">
+          <tbody>
+            {parts.map(([label, v], i) => (
+              <tr key={`${label}|${i}`}>
+                <td className="math-value">{i === 0 && !bonus ? String(v).replace('-', '−') : withSign(v)}</td>
+                <td>{label}</td>
+              </tr>
+            ))}
+            <tr className="math-total">
+              <td className="math-value">{bonus ? withSign(total) : String(total).replace('-', '−')}</td>
+              <td>Total</td>
+            </tr>
+          </tbody>
+        </table>
+        {note && <p className="math-note small">{note}</p>}
+        <button type="button" ref={first} className="link-button small" onClick={() => setMenu(null)}>Close</button>
+      </div>
+    );
+  }
   const view = () => {
     window.open(menu.url, '_blank', 'noopener');
     setMenu(null);

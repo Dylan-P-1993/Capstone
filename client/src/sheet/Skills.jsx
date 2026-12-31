@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 import { ruleProps } from '../rules/ruleRef.js';
+import { mathProps } from './math.js';
 import { KindSkillInput } from '../creator/choices.jsx';
 
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -53,7 +54,7 @@ export default function Skills({ ch, onCharacter }) {
       <h2>
         Skills{' '}
         <span className={`small ${spent > s.skillRanks.available ? 'error-note' : 'muted'}`}>
-          ({spent} of {s.skillRanks.available} ranks)
+          ({spent} of <span {...mathProps('Skill ranks available', s.math?.skillRanks)}>{s.skillRanks.available}</span> ranks)
         </span>
         {/* Ranks not spent yet are easy to forget, so they're called out. */}
         {spent < s.skillRanks.available && <span className="small ranks-left">{s.skillRanks.available - spent} to spend</span>}
@@ -77,7 +78,7 @@ export default function Skills({ ch, onCharacter }) {
                 {k.classSkill && <span className="class-skill" title="Class skill">●</span>}{' '}
                 <span {...ruleProps({ kind: 'skill', name: k.name })}>{k.name}</span> <span className="muted small">{k.ability}</span>
               </td>
-              <td>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
+              <td {...(k.usable ? mathProps(k.name, k.math, true) : {})}>{k.usable ? signed(k.total) : <span title="Needs at least one rank">—</span>}</td>
               <td>
                 {editing ? (
                   <input type="number" min="0" max={s.level} inputMode="numeric" className="count rank-input" aria-label={`${k.name} ranks`}

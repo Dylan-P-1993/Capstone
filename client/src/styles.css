@@ -1164,6 +1164,17 @@ body.has-ad-bar { padding-bottom: 104px; }
 .rule-menu button:hover, .rule-menu button:focus-visible { background: rgba(201, 163, 90, 0.25); outline: none; }
 [data-rule]:hover, [data-rule-name]:hover { text-decoration: underline dotted var(--rule-dark); text-underline-offset: 3px; cursor: context-menu; }
 .rule-spot { background: rgba(226, 194, 122, 0.35); scroll-margin-top: 1rem; }
+/* Right-click a number: what adds up to it. */
+[data-math] { cursor: context-menu; }
+.math-menu { max-width: 300px; padding: 0.5rem 0.6rem; }
+.math-menu .rule-menu-label { white-space: normal; max-width: none; margin: 0 0 0.2rem; }
+.math-equation { margin: 0 0 0.4rem; font-weight: bold; overflow-wrap: anywhere; }
+.math-lines { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+.math-lines td { padding: 0.1rem 0.3rem; vertical-align: top; }
+.math-lines .math-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; width: 3.2rem; }
+.math-total td { border-top: 1px solid var(--gold); font-weight: bold; }
+.math-note { margin: 0.4rem 0 0.2rem; color: var(--ink-faint); }
+.math-menu button { width: auto; margin-top: 0.2rem; }
 .class-features .feature-line { margin: 0.25rem 0; }
 .archetype-abilities h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
 .archetype-abilities details { margin: 0.2rem 0; }

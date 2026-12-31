@@ -7,6 +7,7 @@ import { api, saveCharacterRulesAhead } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
 import { ruleProps } from '../rules/ruleRef.js';
+import { mathProps } from '../sheet/math.js';
 import Conditions from '../sheet/Conditions.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -128,6 +129,8 @@ export default function CharacterSheet() {
   // If the character lives in a different book than this address, open it there.
   if ((campaignId ? Number(campaignId) : null) !== (ch.campaignId ?? ch.npcOf)) return <Navigate to={characterPath(ch)} replace />;
   const s = ch.sheet;
+  // What makes each number, for right-clicking it.
+  const m = s.math || {};
   const back = ch.npcOf ? { to: `/campaigns/${ch.npcOf}/world`, label: 'Back to the world book' }
     : ch.campaignId ? { to: `/campaigns/${ch.campaignId}/party`, label: 'Back to the party' } : { to: '/play', label: 'All your characters' };
   const update = (changes) => setData((d) => ({ character: { ...d.character, ...changes } }));
@@ -265,30 +268,31 @@ export default function CharacterSheet() {
                 onKeyDown={(e) => e.key === 'Enter' && e.target.blur()}
               />
             ) : (
-              <span className="score" title={a.score !== a.base ? `${a.base} before race, items, spells and the rest` : undefined}>{a.score}</span>
+              <span className="score" title={a.score !== a.base ? `${a.base} before race, items, spells and the rest` : undefined} {...mathProps(ABILITY_NAMES[ab], a.math)}>{a.score}</span>
             )}
-            <span className="mod">{signed(a.mod)}</span>
+            <span className="mod" {...mathProps(ABILITY_NAMES[ab], a.math)}>{signed(a.mod)}</span>
             {(a.damage || a.drain) && <span className="wear-mark small">{[a.damage && `${a.damage} dmg`, a.drain && `${a.drain} drain`].filter(Boolean).join(', ')}</span>}
           </div>
         ))}
       </section>
 
       <section className="vitals" aria-label="Health and defenses">
-        <HpBox hp={s.hp} canEdit={ch.canEdit} onChange={changeHp} onClearNonlethal={() => setWear({ nonlethal: 0 })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
+        <HpBox hp={s.hp} math={s.math?.hp} canEdit={ch.canEdit} onChange={changeHp} onClearNonlethal={() => setWear({ nonlethal: 0 })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
         <Wear wear={s.wear} canEdit={ch.canEdit} onSave={setWear} />
         {s.load && <p className="small load-line">{s.load.carried > 0 ? `Carrying ${s.load.carried} lb.` : 'Carrying nothing'}: <strong>{s.load.load === 'overloaded' ? 'overloaded' : `${s.load.load} load`}</strong> <span className="muted">(light up to {s.load.light} lb., medium up to {s.load.medium}, heavy up to {s.load.heavy})</span></p>}
         <dl className="stat-row">
-          <Stat label="AC" value={s.ac.total} sub={`touch ${s.ac.touch} · flat ${s.ac.flatFooted}`} />
-          <Stat label="Init" value={signed(s.initiative)} />
-          <Stat label="BAB" value={signed(s.bab)} />
-          <Stat label="CMB" value={signed(s.cmb)} sub={`CMD ${s.cmd}`} />
-          <Stat label="Speed" value={`${s.speed} ft`} sub={s.otherSpeeds.join(', ') || undefined} />
+          <Stat label="AC" value={s.ac.total} math={mathProps('Armor Class', m.ac?.total)}
+            sub={<><span {...mathProps('Touch AC', m.ac?.touch)}>touch {s.ac.touch}</span> · <span {...mathProps('Flat-footed AC', m.ac?.flatFooted)}>flat {s.ac.flatFooted}</span></>} />
+          <Stat label="Init" value={signed(s.initiative)} math={mathProps('Initiative', m.initiative, true)} />
+          <Stat label="BAB" value={signed(s.bab)} math={mathProps('Base attack bonus', m.bab, true)} />
+          <Stat label="CMB" value={signed(s.cmb)} math={mathProps('Combat maneuver bonus', m.cmb, true)} sub={<span {...mathProps('Combat maneuver defense', m.cmd)}>CMD {s.cmd}</span>} />
+          <Stat label="Speed" value={`${s.speed} ft`} math={mathProps('Speed (feet)', m.speed)} sub={s.otherSpeeds.join(', ') || undefined} />
         </dl>
         {s.senses?.length > 0 && <p className="small">Senses: {s.senses.join(', ')}</p>}
         <dl className="stat-row">
-          <Stat label="Fort" value={signed(s.saves.fortitude)} />
-          <Stat label="Ref" value={signed(s.saves.reflex)} />
-          <Stat label="Will" value={signed(s.saves.will)} />
+          <Stat label="Fort" value={signed(s.saves.fortitude)} math={mathProps('Fortitude save', m.saves?.fortitude, true)} />
+          <Stat label="Ref" value={signed(s.saves.reflex)} math={mathProps('Reflex save', m.saves?.reflex, true)} />
+          <Stat label="Will" value={signed(s.saves.will)} math={mathProps('Will save', m.saves?.will, true)} />
         </dl>
         <Conditions ch={ch} onCharacter={replace} />
       </section>
@@ -340,8 +344,8 @@ export default function CharacterSheet() {
                     </div>
                   )}
                 </td>
-                <td>{a.attacks}</td>
-                <td>{a.damage ?? '—'}</td>
+                <td {...mathProps(`${a.label || a.name} attack`, a.math?.attack, true)}>{a.attacks}</td>
+                <td {...mathProps(`${a.label || a.name} damage bonus`, a.math?.damage, true)}>{a.damage ?? '—'}</td>
                 <td>{a.crit ?? '—'}</td>
               </tr>
             ))}
@@ -367,7 +371,7 @@ export default function CharacterSheet() {
         <h2>
           Feats
           {s.featSlots.chosen < s.featSlots.available && (
-            <span className="small ranks-left">{s.featSlots.available - s.featSlots.chosen} to pick{ch.canEdit ? ' (change the build)' : ''}</span>
+            <span className="small ranks-left" {...mathProps('Feats available', s.math?.featSlots)}>{s.featSlots.available - s.featSlots.chosen} to pick{ch.canEdit ? ' (change the build)' : ''}</span>
           )}
         </h2>
         <ul className="feat-list">
@@ -715,13 +719,13 @@ function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {
   );
 }
 
-/** One labeled number, like AC or Init. */
-function Stat({ label, value, sub }) {
+/** One labeled number, like AC or Init. math lets a right-click show what adds up to it (see sheet/math.js). */
+function Stat({ label, value, sub, math }) {
   return (
     <div className="stat">
       <dt>{label}</dt>
       <dd>
-        {value}
+        <span {...math}>{value}</span>
         {sub && <small>{sub}</small>}
       </dd>
     </div>
@@ -729,7 +733,7 @@ function Stat({ label, value, sub }) {
 }
 
 /** Current HP with a health bar, and damage, heal and temporary HP buttons for whoever can edit. */
-function HpBox({ hp, canEdit, onChange, onClearNonlethal, deadAt, hardToKill }) {
+function HpBox({ hp, canEdit, onChange, onClearNonlethal, deadAt, hardToKill, math }) {
   const [amount, setAmount] = useState('');
   // A max of 0 would divide by zero, so the bar just shows empty.
   const pct = hp.max > 0 ? Math.max(0, Math.min(100, (hp.current / hp.max) * 100)) : 0;
@@ -744,7 +748,7 @@ function HpBox({ hp, canEdit, onChange, onClearNonlethal, deadAt, hardToKill }) 
     <div className="hp-box">
       <div className="hp-numbers">
         <span className="hp-current">{hp.current}</span>
-        <span className="muted">/ {hp.max} HP</span>
+        <span className="muted">/ <span {...mathProps('Maximum hit points', math)}>{hp.max}</span> HP</span>
         {hp.temp > 0 && <span className="chip">+{hp.temp} temp</span>}
         {hp.nonlethal > 0 && <span className="chip">{hp.nonlethal} nonlethal{hp.fromBurn ? ` (${hp.fromBurn} from burn)` : ''}</span>}
       </div>

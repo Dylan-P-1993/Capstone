@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { ActionNote, Pips, TargetChooser } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
+import { mathProps } from './math.js';
 
 const ORDINALS = ['Cantrips', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -34,12 +35,13 @@ function ClassSpells({ sp, ch, party, rulesBase, act, busy }) {
       <h3>
         {sp.className}{' '}
         <span className="muted small">
-          caster level {sp.casterLevel} · concentration {signed(sp.concentration)} · {sp.ability.toUpperCase()}
+          <span {...mathProps(`${sp.className} caster level`, sp.math?.casterLevel)}>caster level {sp.casterLevel}</span>
+          {' · '}<span {...mathProps(`${sp.className} concentration`, sp.math?.concentration, true)}>concentration {signed(sp.concentration)}</span> · {sp.ability.toUpperCase()}
         </span>
       </h3>
       {sp.noTable ? (
         <p className="muted">
-          Save DC is {sp.dcBase} + the spell’s level. Spells per day are in the{' '}
+          Save DC is <span {...mathProps(`${sp.className} save DC`, sp.math?.dc)}>{sp.dcBase}</span> + the spell’s level. Spells per day are in the{' '}
           <Link to={`${rulesBase}/entry/${sp.classId}`}>{sp.className} class table</Link>.
         </p>
       ) : sp.levels.length === 0 ? (
@@ -80,8 +82,8 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
     <div className={`spell-level${lvl.castable ? '' : ' unusable'}`}>
       <div className="spell-level-head">
         <h4>
-          {ORDINALS[lvl.level]} <span className="muted small">DC {lvl.dc}</span>
-          {lvl.bonus > 0 && <span className="muted small"> · +{lvl.bonus} bonus</span>}
+          {ORDINALS[lvl.level]} <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span>
+          {lvl.bonus > 0 && <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.perDayMath)}> · +{lvl.bonus} bonus</span>}
           {lvl.domain > 0 && <span className="muted small"> · +{lvl.domain} domain</span>}
         </h4>
         <span className="small">
