@@ -8,6 +8,7 @@ import { shownMath } from './sheetMath.js';
 import { applyCompanionFixes, fixBy, fixLabel } from './handFixes.js';
 import { eidolonTable, EIDOLON_FORMS, FORM_BY_KEY, EVOLUTION_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules, subtypeGrants, withinOneStep } from './eidolons.js';
 import { aOrAn } from './words.js';
+import { MORE_FAMILIARS } from './moreFamiliars.js';
 
 // The eidolon rules the companion pages use too.
 export { EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_FORMS, FORM_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules } from './eidolons.js';
@@ -45,7 +46,7 @@ const FAMILIAR_TABLE = [
 
 // The Core Rulebook's familiars, from the Bestiary. saves are the listed totals.
 // master: what the familiar gives its master: a bonus on one skill, a save or hit points, or a note.
-export const FAMILIARS = [
+const CORE_FAMILIARS = [
   { key: 'bat', name: 'Bat', size: 'Diminutive', speed: '5 ft., fly 40 ft. (good)', natural: 0, attacks: 'bite (1d3)', scores: [1, 15, 6, 2, 14, 5], saves: [0, 4, 2], feats: ['Weapon Finesse'], skills: { Fly: 16, Perception: 6 }, senses: 'blindsense 20 ft., low-light vision', master: { stat: 'skill:Fly', value: 3, text: '+3 on Fly checks' } },
   { key: 'cat', name: 'Cat', size: 'Tiny', speed: '30 ft.', natural: 0, attacks: '2 claws (1d2), bite (1d3)', scores: [3, 15, 8, 2, 12, 7], saves: [1, 4, 1], feats: ['Weapon Finesse'], skills: { Climb: 6, Perception: 5, Stealth: 14 }, senses: 'low-light vision, scent', master: { stat: 'skill:Stealth', value: 3, text: '+3 on Stealth checks' } },
   { key: 'hawk', name: 'Hawk', size: 'Tiny', speed: '10 ft., fly 60 ft. (average)', natural: 0, attacks: '2 talons (1d4)', scores: [6, 17, 11, 2, 14, 7], saves: [2, 5, 2], feats: ['Weapon Finesse'], skills: { Fly: 7, Perception: 14 }, senses: 'low-light vision', master: { note: '+3 on sight-based and opposed Perception checks in bright light' } },
@@ -62,6 +63,8 @@ export const FAMILIARS = [
 // Tricks an animal can learn (Core Rulebook). "Attack (any creature)" counts as two.
 export const TRICKS = ['Attack', 'Attack (any creature)', 'Come', 'Defend', 'Down', 'Fetch', 'Guard', 'Heel', 'Perform', 'Seek', 'Stay', 'Track', 'Work'];
 
+// The Core Rulebook's first, then the later books', by name.
+export const FAMILIARS = [...CORE_FAMILIARS, ...[...MORE_FAMILIARS].sort((a, b) => a.name.localeCompare(b.name))];
 export const ANIMALS = ANIMAL_LIST;
 export const ANIMAL_BY_KEY = Object.fromEntries(ANIMALS.map((a) => [a.key, a]));
 export const FAMILIAR_BY_KEY = Object.fromEntries(FAMILIARS.map((f) => [f.key, f]));
@@ -69,7 +72,7 @@ export const FAMILIAR_BY_KEY = Object.fromEntries(FAMILIARS.map((f) => [f.key, f
 /** The choices for a kind of companion: [{ key, name, book? }]. Unchained summoners' eidolons have three base forms. */
 export function companionBases(kind, unchained = false) {
   if (kind === 'animal') return ANIMALS.map(({ key, name, book }) => ({ key, name, book }));
-  if (kind === 'familiar') return FAMILIARS.map(({ key, name }) => ({ key, name, book: 'Core Rulebook' }));
+  if (kind === 'familiar') return FAMILIARS.map(({ key, name, book }) => ({ key, name, book: book || 'Core Rulebook' }));
   if (kind === 'eidolon') return EIDOLON_FORMS.filter((f) => !unchained || !f.apgOnly).map(({ key, name }) => ({ key, name }));
   return [];
 }
@@ -752,7 +755,7 @@ export function familiarGift(comp) {
   if (!f) return null;
   return {
     name: `${comp.name || f.name} (familiar)`,
-    bonuses: f.master.stat ? [{ stat: f.master.stat, type: 'untyped', value: f.master.value }] : [],
+    bonuses: f.master.stat ? [{ stat: f.master.stat, type: f.master.type || 'untyped', value: f.master.value }] : [],
     // The Alertness feat only counts while the familiar is within arm's reach.
     notes: [f.master.note, 'Alertness (+2 Perception and Sense Motive, +4 with 10 ranks) while the familiar is within arm’s reach'].filter(Boolean),
   };

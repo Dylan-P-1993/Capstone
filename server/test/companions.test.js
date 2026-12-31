@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { companionSheet, familiarGift, masterLevelFor, parseAttacks, cleanCompanionBuild, ANIMALS } from '../../shared/pf1e/companions.js';
+import { companionBases, companionSheet, familiarGift, masterLevelFor, parseAttacks, cleanCompanionBuild, ANIMALS } from '../../shared/pf1e/companions.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 
 const druid = (levels) => [{ id: 'pf1e:crb:classes/druid', name: 'Druid', levels }];
@@ -151,4 +151,29 @@ test('a companion’s speeds, damage reduction and resistances show where they c
   assert.equal(fixed.defenses.dr, '10/evil');
   assert.equal(fixed.defenses.resist, 'fire 10');
   assert.deepEqual(fixed.math.resist.fire.parts.at(-1), ['Fixed by hand: Wrong level', -5]);
+});
+
+test('familiars from later books: a rabbit gives its master +4 initiative, an armadillo +1 natural armor', () => {
+  const shaman = { classes: [{ id: 'pf1e:acg:classes/shaman', name: 'Shaman', levels: 6 }], bab: 4, hpMax: 49, baseSaves: { fortitude: 2, reflex: 2, will: 5 } };
+  const bun = companionSheet({ kind: 'familiar', base: 'rabbit', name: 'Pet' }, shaman);
+  assert.equal(bun.base.name, 'Rabbit');
+  assert.equal(bun.speed, '50 ft.');
+  assert.equal(bun.size, 'Tiny');
+  assert.equal(bun.hp.max, 24);
+  assert.deepEqual(familiarGift({ kind: 'familiar', base: 'rabbit', name: 'Pet' }).bonuses, [{ stat: 'initiative', type: 'untyped', value: 4 }]);
+  assert.deepEqual(familiarGift({ kind: 'familiar', base: 'armadillo' }).bonuses, [{ stat: 'ac', type: 'natural', value: 1 }]);
+  const human = { raceId: 'pf1e:crb:races/humans', racialBonus: 'wis', abilities: { str: 10, dex: 14, con: 12, int: 10, wis: 15, cha: 10 }, skills: {}, feats: [], items: [], choices: {},
+    classes: [{ id: 'pf1e:crb:classes/fighter', name: 'Fighter', levels: 1, hitDie: 'd10', bab: 'full', saves: { fortitude: 'good' }, skillRanksPerLevel: 2 }] };
+  const without = computeCharacter(human);
+  const withRabbit = computeCharacter({ ...human, companionGifts: [familiarGift({ kind: 'familiar', base: 'rabbit', name: 'Pet' })] });
+  assert.equal(withRabbit.initiative - without.initiative, 4);
+  const options = companionBases('familiar');
+  assert.ok(options.length > 70);
+  assert.equal(options.find((o) => o.key === 'rabbit').book, 'Ultimate Wilderness');
+  // Every familiar has scores, saves and a gift for its master.
+  for (const o of options) {
+    const c = companionSheet({ kind: 'familiar', base: o.key, name: o.name }, shaman);
+    assert.ok(c.abilities.dex > 0 && Number.isFinite(c.saves.will), o.key);
+    assert.ok(familiarGift({ kind: 'familiar', base: o.key }), o.key);
+  }
 });
