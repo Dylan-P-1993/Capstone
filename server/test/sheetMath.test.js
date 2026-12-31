@@ -77,3 +77,26 @@ test('daily uses show what makes their most: class formulas, rules text and Extr
     assert.ok(!d.math.parts.some(([label]) => label === 'Other'), JSON.stringify(d));
   }
 });
+
+test('spell slots, load, languages, leftover picks and numbers in rules text show their math too', async () => {
+  const { readFeature } = await import('../../shared/pf1e/featureEffects.js');
+  const s = computeCharacter({ ...human, abilities: { ...human.abilities, int: 18 }, classes: [WIZARD], skills: { Linguistics: 2 },
+    items: [{ name: 'Quarterstaff', category: 'weapon', damageDice: '1d6', pounds: 4 }, { name: 'Torch', category: 'gear', pounds: 1, quantity: 3 }] });
+  const first = s.spells[0].levels.find((l) => l.level === 1);
+  assert.deepEqual(first.slotsMath.parts, [['Wizard 5 table', 4], ['Bonus spells (Intelligence modifier +4)', 1]]);
+  assert.equal(first.slotsMath.total, first.slots);
+  assert.deepEqual(s.load.math.carried.parts, [['Quarterstaff', 4], ['Torch ×3', 3]]);
+  assert.equal(s.load.math.heavy.total, s.load.heavy);
+  assert.deepEqual(s.languages.math.parts, [['Intelligence modifier', 4], ['Linguistics ranks', 2]]);
+  assert.equal(s.math.featsLeft.total, s.featSlots.available - s.featSlots.chosen);
+  assert.equal(s.math.skillRanksLeft.total, s.skillRanks.available - s.skillRanks.spent);
+
+  const INQUISITOR = { id: 'pf1e:apg:classes/inquisitor', name: 'Inquisitor', levels: 7, hitDie: 'd8', bab: '3/4', saves: { fortitude: 'good', will: 'good' }, classSkills: [], skillRanksPerLevel: 6,
+    features: [{ name: 'Bane', level: 5, fx: readFeature('She can use this ability for a number of rounds per day equal to her inquisitor level.') }] };
+  const inq = computeCharacter({ ...human, classes: [INQUISITOR] });
+  const bane = inq.classAbilities.find((f) => f.name === 'Bane');
+  assert.equal(bane.numbers.length, 1);
+  const [n] = bane.numbers;
+  assert.equal(bane.text.slice(n.at, n.at + n.len), '7');
+  assert.deepEqual(n.math, { total: 7, parts: [['Class level 7', 7]] });
+});

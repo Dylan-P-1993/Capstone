@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workNote, workSituational } from '../../shared/pf1e/situational.js';
+import { workNote as workWithMath, workSituational } from '../../shared/pf1e/situational.js';
+
+// The rolls and totals without their math, which has its own test below.
+const bare = (list) => list.map(({ math, ...r }) => r);
+const workNote = (text, s) => {
+  const w = workWithMath(text, s);
+  return { ...w, rolls: bare(w.rolls), totals: bare(w.totals) };
+};
 
 // Just enough of a sheet for the notes to be worked out against.
 const sheet = {
@@ -40,4 +47,13 @@ test('immunities in notes go on the defenses', () => {
     { text: '+2 on saves against spells and spell-like abilities; immune to paralysis, phantasms and poison' },
   ], sheet);
   assert.deepEqual(immune, ['poison', 'disease', 'paralysis', 'phantasms']);
+});
+
+test('each roll shows the math of the number it starts from, with the bonus on the end', () => {
+  const withMath = { ...sheet, math: { saves: { will: { total: 4, parts: [['Cleric 3 (good save)', 3], ['Wisdom', 1]] } } } };
+  const [roll] = workWithMath('Bravery: +2 on Will saves against fear', withMath, 'Fighter').rolls;
+  assert.deepEqual(roll.math, { total: 6, parts: [['Cleric 3 (good save)', 3], ['Wisdom', 1], ['Fighter (against fear)', 2]] });
+  // Without the base number's math, it starts from the number itself.
+  const [track] = workWithMath('Track: +3 Survival to follow tracks', sheet).rolls;
+  assert.deepEqual(track.math.parts, [['Survival', 7], ['to follow tracks', 3]]);
 });

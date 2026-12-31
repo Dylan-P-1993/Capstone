@@ -57,7 +57,7 @@ export default function Skills({ ch, onCharacter }) {
           ({spent} of <span {...mathProps('Skill ranks available', s.math?.skillRanks)}>{s.skillRanks.available}</span> ranks)
         </span>
         {/* Ranks not spent yet are easy to forget, so they're called out. */}
-        {spent < s.skillRanks.available && <span className="small ranks-left">{s.skillRanks.available - spent} to spend</span>}
+        {spent < s.skillRanks.available && <span className="small ranks-left"><span {...(editing ? {} : mathProps('Skill ranks left to spend', s.math?.skillRanksLeft))}>{s.skillRanks.available - spent}</span> to spend</span>}
         {ch.canEdit && !editing && (
           <button type="button" className="link-button small" onClick={start}>Edit ranks</button>
         )}

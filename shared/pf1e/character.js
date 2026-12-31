@@ -20,7 +20,7 @@ import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
-import { shownMath } from './sheetMath.js';
+import { shownMath, textMath } from './sheetMath.js';
 import { classActions, generalActions } from './actions.js';
 import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
@@ -225,7 +225,8 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
       // Bonus spells from a high ability score (Core Rulebook, Table 1-3). None for cantrips.
       const bonus = spellLevel > 0 && abMod >= spellLevel ? Math.floor((abMod - spellLevel) / 4) + 1 : 0;
       // Some archetypes cast one fewer spell of each level (diminished spellcasting).
-      const perDay = Math.max(0, Number(m2[1]) - (fewer.has(c.id) && spellLevel > 0 ? 1 : 0)) + bonus;
+      const fewerOne = fewer.has(c.id) && spellLevel > 0 && Number(m2[1]) > 0 ? -1 : 0;
+      const perDay = Math.max(0, Number(m2[1]) + fewerOne) + bonus;
       const domain = Number(m2[2] || 0);
       const spells = spellbook.filter((s) => s.classId === c.id && s.level === spellLevel).sort((a, b) => a.name.localeCompare(b.name));
       // Spontaneous casters use up slots; prepared casters use up the copies they prepared.
@@ -244,6 +245,9 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
         dcMath: shownMath(10 + spellLevel + abMod, [['Base', 10], ['Spell level', spellLevel], [abWord, abMod]]),
         // Bonus spells from the ability score, on top of the class table.
         perDayMath: shownMath(perDay, [[`${c.name} table`, perDay - bonus], [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'})`, bonus]]),
+        // Every slot of this level, domain or school slot included.
+        slotsMath: shownMath(perDay + domain, [[`${c.name} ${c.levels} table`, Number(m2[1])], ['Diminished spellcasting', fewerOne],
+          [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'} modifier ${abMod >= 0 ? '+' : ''}${abMod})`, bonus], ['Domain or school slot', domain]]),
         // You need a score of at least 10 + the spell's level to cast it.
         castable: scores[c.spellStat] >= 10 + spellLevel,
         spells,
@@ -484,6 +488,8 @@ function computeOnce(input) {
   // What the character carries (CRB Table: Carrying Capacity): a medium or heavy load limits Dex to AC and adds a
   // check penalty, like armor; the worse of the two counts.
   const carry = carryingLoad((c.items || []).reduce((n, i) => n + (Number(i.pounds) || 0) * (i.quantity || 1), 0), scores.str, sizeName);
+  carry.math.carried = shownMath(carry.carried, (c.items || []).map((i) => [`${i.name}${(i.quantity || 1) > 1 ? ` ×${i.quantity}` : ''}`,
+    Math.round((Number(i.pounds) || 0) * (i.quantity || 1) * 100) / 100]));
   const armorMaxDex = armor?.maxDex == null || mastered ? Infinity : armor.maxDex + training;
   const maxDex = Math.min(armorMaxDex, shield?.maxDex == null ? Infinity : shield.maxDex, carry.maxDex);
   const armorCheck = Math.min((armor && !mastered ? Math.min(0, Math.min(0, armor.armorCheck || 0) + training) : 0)
@@ -901,6 +907,9 @@ function computeOnce(input) {
 
   const armorSr = Math.max(0, ...wornAbilities.map((w) => w.sr));
   const spellResistance = Math.max(race.spellResistance ? race.spellResistance + level : 0, armorSr) || null;
+  const srMath = !spellResistance ? null : armorSr >= (race.spellResistance ? race.spellResistance + level : 0)
+    ? shownMath(armorSr, [[`From ${wornAbilities.find((w) => w.sr === armorSr)?.item.name || 'armor'}`, armorSr]], 'Only the best spell resistance counts.')
+    : shownMath(spellResistance, [[`Race (${race.name})`, race.spellResistance], ['Character level', level]], 'Only the best spell resistance counts.');
   for (const w of wornAbilities) for (const n of w.notes) note('ac', n, w.item.name);
   // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
   const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
@@ -1079,7 +1088,7 @@ function computeOnce(input) {
     ...(actions.some((a) => a.key === 'studied-combat') ? ['Studied strike'] : [])];
   // Notes an action or attack line now covers (rage, smite, flurry) are left out; the rest get their rolls worked out.
   const worked = workSituational(situational.filter((n) => !covered.some((name) => n.text.startsWith(`${name}:`))),
-    { saves, ac, cmd, initiative, skills, attacks, abilities });
+    { saves, ac, cmd, initiative, skills, attacks, abilities, math: { saves: saveMath, ac: acMath, cmd: cmdMath, initiative: shownMath(initiative, initParts) } });
 
   const burnNonlethal = daily.filter((d) => d.nonlethalEach).reduce((n, d) => n + d.used * d.nonlethalEach, 0);
   return {
@@ -1128,9 +1137,10 @@ function computeOnce(input) {
     senses: [...new Set(grants.flatMap((g) => g.senses || []))],
     // Each archetype feature's rules with the numbers worked out for this character, when the server sent its text.
     // Each class's own features the same way, for classes outside the Core Rulebook.
-    classAbilities: abilityTexts.map(({ numbers, ...f }) => f),
+    // numbers: where each worked-out number sits in the text, with its math, for right-clicking it.
+    classAbilities: abilityTexts.map(({ numbers, ...f }) => ({ ...f, numbers: textMath(numbers) })),
     // The class's picked options the same way, marked choice.
-    archetypeFeatures: optionTexts.map(({ numbers, ...f }) => f),
+    archetypeFeatures: optionTexts.map(({ numbers, ...f }) => ({ ...f, numbers: textMath(numbers) })),
     // Abilities used so many times a day, with how many are spent today, for the sheet's boxes.
     daily,
     // Abilities switched on in play (rage, smite, Power Attack), with their daily uses left and the effects now on.
@@ -1155,6 +1165,13 @@ function computeOnce(input) {
       skillRanks: shownMath(ranksAvailable, [['Class skill ranks a level', sum(perLevel('ranks'))],
         ['Intelligence modifier each level (at least 1 rank a level)', sum(perLevel('ranks').map((r) => Math.max(1, r + m.int))) - sum(perLevel('ranks'))],
         [`Race (${race.name})`, (race.bonusSkillRanksPerLevel || 0) * level], ['Favored class', favoredLevels('skill')]]),
+      hpCurrent: shownMath(c.hpCurrent ?? hpMax, [['Maximum hit points', hpMax], ['Damage taken', (c.hpCurrent ?? hpMax) - hpMax]],
+        'Damage and healing change this. Temporary hit points are shown beside it.'),
+      nonlethal: shownMath(Math.max(0, Number(c.nonlethal) || 0) + burnNonlethal, [['Nonlethal damage taken', Math.max(0, Number(c.nonlethal) || 0)],
+        ...daily.filter((d) => d.nonlethalEach && d.used).map((d) => [`${d.name}: ${d.used} × ${d.nonlethalEach} a point`, d.used * d.nonlethalEach])]),
+      spellResistance: srMath,
+      featsLeft: shownMath(featSlots - chosenFeats.length, [['Feats available', featSlots], ['Feats chosen', -chosenFeats.length]]),
+      skillRanksLeft: shownMath(ranksAvailable - ranksSpent, [['Ranks available', ranksAvailable], ['Ranks spent', -ranksSpent]]),
       featSlots: shownMath(featSlots, [['1st level and every odd level', Math.ceil(level / 2)], [`Race (${race.name})`, race.bonusFeat ? 1 : 0],
         ['Class bonus feats', best('bonusFeats')], ['Mythic tiers', mythic?.featSlots || 0], ['Archetype bonus feats', archFeats]]),
     },
@@ -1180,7 +1197,8 @@ function languagesOf(race, classes, m, skills = {}, picks = [], warnings = []) {
   const picked = [...new Set((Array.isArray(picks) ? picks : []).filter((l) => options.includes(l)))];
   const slots = fromInt + linguistics;
   if (picked.length > slots) warnings.push(`${picked.length} bonus languages picked, but only ${slots} known from Intelligence and Linguistics.`);
-  return { known: [...start, ...picked.slice(0, slots)], picked, slots, options };
+  const math = shownMath(slots, [['Intelligence modifier', fromInt], ['Linguistics ranks', linguistics]]);
+  return { known: [...start, ...picked.slice(0, slots)], picked, slots, options, math };
 }
 
 /** "Simple and martial weapons, light and medium armor, shields", and the weapons named. */
@@ -1198,11 +1216,13 @@ const CARRY_SIZE = { Fine: 1 / 8, Diminutive: 1 / 4, Tiny: 1 / 2, Small: 3 / 4, 
 /** The load the character carries: { carried, light, medium, heavy, load, maxDex, check }. */
 export function carryingLoad(carried, str, size = 'Medium') {
   let heavy = 0;
+  let table = 0;
   if (str > 0) {
     let s = str;
     let times = 1;
     while (s > 29) { s -= 10; times *= 4; }
-    heavy = HEAVY[s] * times * (CARRY_SIZE[size] || 1);
+    table = HEAVY[s] * times;
+    heavy = table * (CARRY_SIZE[size] || 1);
   }
   const light = Math.floor(heavy / 3);
   const medium = Math.floor((heavy * 2) / 3);
@@ -1212,5 +1232,10 @@ export function carryingLoad(carried, str, size = 'Medium') {
     carried: lbs, light, medium, heavy: Math.floor(heavy), load,
     maxDex: load === 'light' ? Infinity : load === 'medium' ? 3 : 1,
     check: load === 'light' ? 0 : load === 'medium' ? -3 : -6,
+    math: {
+      heavy: shownMath(Math.floor(heavy), [[`Strength ${str} on the carrying capacity table`, table], [`Size (${size}, ×${CARRY_SIZE[size] || 1})`, Math.floor(heavy) - table]]),
+      medium: shownMath(medium, [['Two thirds of a heavy load, rounded down', medium]]),
+      light: shownMath(light, [['A third of a heavy load, rounded down', light]]),
+    },
   };
 }

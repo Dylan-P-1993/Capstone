@@ -24,8 +24,8 @@ const inThisBook = (url) => {
 
 /**
  * Right-click anything that's a rule (a feat, spell, class feature, skill, condition, item or monster) and choose View
- * to read it in a new tab, or a number on the sheet to see what adds up to it. On a phone, press and hold. Anything
- * else, and any box being typed in, gets the browser's own menu.
+ * to read it in a new tab, or a number on the sheet and choose Show math to see what adds up to it. On a phone, press
+ * and hold. Anything else, and any box being typed in, gets the browser's own menu.
  */
 export default function RuleMenu() {
   const [menu, setMenu] = useState(null);
@@ -35,17 +35,15 @@ export default function RuleMenu() {
   const box = useRef(null);
 
   useEffect(() => {
+    // A number can sit inside a rule (a feature's text) or be one, so the menu offers whatever applies.
     const open = (target, x, y) => {
-      if (target.dataset.math) {
-        const math = JSON.parse(target.dataset.math);
-        const tall = 110 + 26 * math.parts.length + (math.note ? 40 : 0);
-        setMenu({ math, x: Math.max(8, Math.min(x, window.innerWidth - 300)), y: Math.max(8, Math.min(y, window.innerHeight - tall)) });
-        return true;
-      }
-      const url = ruleUrl(target);
-      if (!url) return false;
-      const label = target.dataset.ruleName || target.textContent.trim().slice(0, 60);
-      setMenu({ url: inThisBook(url), label, x: Math.min(x, window.innerWidth - 200), y: Math.min(y, window.innerHeight - 110) });
+      const numberEl = target.closest('[data-math]');
+      const ruleEl = target.closest(RULE_TARGETS);
+      const math = numberEl ? JSON.parse(numberEl.dataset.math) : null;
+      const url = ruleEl ? ruleUrl(ruleEl) : null;
+      if (!math && !url) return false;
+      const label = math?.title || ruleEl.dataset.ruleName || ruleEl.textContent.trim().slice(0, 60);
+      setMenu({ math, url: url && inThisBook(url), label, x, y });
       return true;
     };
     const onContext = (e) => {
@@ -100,7 +98,7 @@ export default function RuleMenu() {
     };
   }, []);
 
-  // Closes on Escape, a click elsewhere, scrolling or resizing, and puts keyboard focus on View when it opens.
+  // Closes on Escape, a click elsewhere, scrolling or resizing, and puts keyboard focus on its first button when it opens.
   useEffect(() => {
     if (!menu) return undefined;
     first.current?.focus();
@@ -132,7 +130,7 @@ export default function RuleMenu() {
   }, [menu]);
 
   if (!menu) return null;
-  if (menu.math) {
+  if (menu.showing) {
     const { title, parts, total, bonus, note } = menu.math;
     return (
       <div ref={box} className="rule-menu math-menu" role="dialog" aria-label={`How ${title} is worked out`} style={{ left: menu.x, top: menu.y }}>
@@ -157,6 +155,7 @@ export default function RuleMenu() {
       </div>
     );
   }
+  const showMath = () => setMenu({ ...menu, showing: true });
   const view = () => {
     window.open(menu.url, '_blank', 'noopener');
     setMenu(null);
@@ -166,10 +165,15 @@ export default function RuleMenu() {
     setMenu(null);
   };
   return (
-    <div ref={box} className="rule-menu" role="menu" aria-label={`Rules for ${menu.label}`} style={{ left: menu.x, top: menu.y }}>
+    <div ref={box} className="rule-menu" role="menu" aria-label={menu.url ? `Rules for ${menu.label}` : menu.label} style={{ left: menu.x, top: menu.y }}>
       <p className="rule-menu-label">{menu.label}</p>
-      <button type="button" role="menuitem" ref={first} onClick={view}>View <span className="muted small">in a new tab</span></button>
-      <button type="button" role="menuitem" onClick={here}>Open here</button>
+      {menu.math && <button type="button" role="menuitem" ref={first} onClick={showMath}>Show math <span className="muted small">how it’s worked out</span></button>}
+      {menu.url && (
+        <>
+          <button type="button" role="menuitem" ref={menu.math ? undefined : first} onClick={view}>View <span className="muted small">in a new tab</span></button>
+          <button type="button" role="menuitem" onClick={here}>Open here</button>
+        </>
+      )}
     </div>
   );
 }

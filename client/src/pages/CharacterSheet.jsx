@@ -23,6 +23,7 @@ import Skills from '../sheet/Skills.jsx';
 import Companions from '../sheet/Companions.jsx';
 import Identity from '../sheet/Identity.jsx';
 import { npcSummary } from '../../../shared/pf1e/npc.js';
+import { shownMath } from '../../../shared/pf1e/sheetMath.js';
 
 const ABILITY_NAMES = {
   str: 'Strength',
@@ -38,15 +39,16 @@ const byName = (a, b) => a.name.localeCompare(b.name);
 
 /** The one-tap rolls for this character, with its own bonuses already added. */
 function quickRollsFor(s) {
+  const m = s.math || {};
   return [
     {
       title: 'Combat and saves',
       rolls: [
-        { label: 'Initiative', dice: d20(s.initiative) },
-        { label: 'Fort save', dice: d20(s.saves.fortitude) },
-        { label: 'Ref save', dice: d20(s.saves.reflex) },
-        { label: 'Will save', dice: d20(s.saves.will) },
-        { label: 'CMB', dice: d20(s.cmb) },
+        { label: 'Initiative', dice: d20(s.initiative), math: m.initiative },
+        { label: 'Fort save', dice: d20(s.saves.fortitude), math: m.saves?.fortitude },
+        { label: 'Ref save', dice: d20(s.saves.reflex), math: m.saves?.reflex },
+        { label: 'Will save', dice: d20(s.saves.will), math: m.saves?.will },
+        { label: 'CMB', dice: d20(s.cmb), math: m.cmb },
         // Surge is rolled after a d20 roll and added to it; it costs one use of mythic power.
         ...(s.mythic ? [{ label: 'Surge', dice: parseDice(s.mythic.surge) }] : []),
       ],
@@ -57,8 +59,8 @@ function quickRollsFor(s) {
       rolls: s.attacks.flatMap((a) => {
         const damage = parseDice(a.damage);
         return [
-          { label: `${a.name} attack`, dice: d20(a.bonus), critFrom: threatRange(a.crit) },
-          ...(damage ? [{ label: `${a.name} damage`, dice: damage }] : []),
+          { label: `${a.name} attack`, dice: d20(a.bonus), critFrom: threatRange(a.crit), math: a.math?.attack },
+          ...(damage ? [{ label: `${a.name} damage`, dice: damage, math: a.math?.damage }] : []),
         ];
       }),
     },
@@ -277,9 +279,9 @@ export default function CharacterSheet() {
       </section>
 
       <section className="vitals" aria-label="Health and defenses">
-        <HpBox hp={s.hp} math={s.math?.hp} canEdit={ch.canEdit} onChange={changeHp} onClearNonlethal={() => setWear({ nonlethal: 0 })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
+        <HpBox hp={s.hp} math={m} canEdit={ch.canEdit} onChange={changeHp} onClearNonlethal={() => setWear({ nonlethal: 0 })} deadAt={s.mythic ? s.mythic.deadAt : -s.abilities.con.score} hardToKill={Boolean(s.mythic)} />
         <Wear wear={s.wear} canEdit={ch.canEdit} onSave={setWear} />
-        {s.load && <p className="small load-line">{s.load.carried > 0 ? `Carrying ${s.load.carried} lb.` : 'Carrying nothing'}: <strong>{s.load.load === 'overloaded' ? 'overloaded' : `${s.load.load} load`}</strong> <span className="muted">(light up to {s.load.light} lb., medium up to {s.load.medium}, heavy up to {s.load.heavy})</span></p>}
+        {s.load && <LoadLine load={s.load} />}
         <dl className="stat-row">
           <Stat label="AC" value={s.ac.total} math={mathProps('Armor Class', m.ac?.total)}
             sub={<><span {...mathProps('Touch AC', m.ac?.touch)}>touch {s.ac.touch}</span> · <span {...mathProps('Flat-footed AC', m.ac?.flatFooted)}>flat {s.ac.flatFooted}</span></>} />
@@ -297,7 +299,7 @@ export default function CharacterSheet() {
         <Conditions ch={ch} onCharacter={replace} />
       </section>
       <ActiveEffects ch={ch} onCharacter={replace} />
-      <Defenses defenses={s.defenses} />
+      <Defenses defenses={s.defenses} srMath={m.spellResistance} />
 
       <Skills ch={ch} onCharacter={replace} />
     </article>
@@ -371,7 +373,7 @@ export default function CharacterSheet() {
         <h2>
           Feats
           {s.featSlots.chosen < s.featSlots.available && (
-            <span className="small ranks-left" {...mathProps('Feats available', s.math?.featSlots)}>{s.featSlots.available - s.featSlots.chosen} to pick{ch.canEdit ? ' (change the build)' : ''}</span>
+            <span className="small ranks-left"><span {...mathProps('Feats left to pick', s.math?.featsLeft)}>{s.featSlots.available - s.featSlots.chosen}</span> to pick of <span {...mathProps('Feats available', s.math?.featSlots)}>{s.featSlots.available}</span>{ch.canEdit ? ' (change the build)' : ''}</span>
           )}
         </h2>
         <ul className="feat-list">
@@ -494,7 +496,7 @@ function LevelCorner({ ch, progress }) {
         <div className="xp" aria-live="polite">
           <span className="xp-total">{p.xp.toLocaleString('en-US')} XP</span>
           {p.nextXp && <span className="muted small"> / {p.nextXp.toLocaleString('en-US')} for level {p.level + 1}</span>}
-          {p.nextXp > p.xp && <span className="muted small xp-to-go">{(p.nextXp - p.xp).toLocaleString('en-US')} XP to go</span>}
+          {p.nextXp > p.xp && <span className="muted small xp-to-go"><span {...mathProps('XP to the next level', shownMath(p.nextXp - p.xp, [[`Level ${p.level + 1} needs`, p.nextXp], ['XP you have', -p.xp]]))}>{(p.nextXp - p.xp).toLocaleString('en-US')}</span> XP to go</span>}
           <span className="xp-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
         </div>
       )}
@@ -598,11 +600,38 @@ function WorkedAbilities({ list }) {
         return (
           <details key={`${f.classId}-${f.from}-${f.name}`}>
             <summary><strong>{f.name}</strong> <span className="muted small">({f.from}, level {f.level})</span> <span className="summary-text">{first}</span></summary>
-            <p>{f.text}</p>
+            <p><WithNumbers text={f.text} numbers={f.numbers} title={f.name} /></p>
           </details>
         );
       })}
     </div>
+  );
+}
+
+/** Rules text with each worked-out number right-clickable for its math. */
+function WithNumbers({ text, numbers = [], title }) {
+  const out = [];
+  let from = 0;
+  for (const n of [...numbers].sort((a, b) => a.at - b.at)) {
+    if (n.at < from) continue;
+    out.push(text.slice(from, n.at));
+    out.push(<span key={n.at} className="text-number" {...mathProps(title, n.math, n.bonus)}>{text.slice(n.at, n.at + n.len)}</span>);
+    from = n.at + n.len;
+  }
+  out.push(text.slice(from));
+  return out;
+}
+
+/** Carrying weight and the load limits from Strength, each with its math. */
+function LoadLine({ load }) {
+  const mm = load.math || {};
+  return (
+    <p className="small load-line">
+      {load.carried > 0 ? <>Carrying <span {...mathProps('Weight carried (lb.)', mm.carried)}>{load.carried}</span> lb.</> : 'Carrying nothing'}:{' '}
+      <strong>{load.load === 'overloaded' ? 'overloaded' : `${load.load} load`}</strong>{' '}
+      <span className="muted">(light up to <span {...mathProps('Light load (lb.)', mm.light)}>{load.light}</span> lb., medium up to{' '}
+        <span {...mathProps('Medium load (lb.)', mm.medium)}>{load.medium}</span>, heavy up to <span {...mathProps('Heavy load (lb.)', mm.heavy)}>{load.heavy}</span>)</span>
+    </p>
   );
 }
 
@@ -620,7 +649,7 @@ function LanguagesAndProficiency({ s }) {
       )}
       <p className="feature-line">
         <strong>Languages:</strong> {s.languages?.known.join(', ') || 'none'}
-        {extra > 0 && <span className="muted small"> · {extra} more to pick (change the build)</span>}
+        {extra > 0 && <span className="muted small"> · <span {...mathProps('Languages left to pick', s.languages.math && shownMath(extra, [['Bonus languages', s.languages.slots], ['Picked', -(s.languages.picked?.length || 0)]]))}>{extra}</span> more to pick of <span {...mathProps('Bonus languages', s.languages.math)}>{s.languages.slots}</span> (change the build)</span>}
       </p>
       {p && (p.kinds.length > 0 || p.weapons.length > 0) && (
         <p className="feature-line">
@@ -688,14 +717,14 @@ function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {
 
       <dl className="stat-row">
         <Stat label="Surge" value={m.surge} />
-        <Stat label="Path HP" value={`+${m.hpFromTiers}`} />
-        {m.initiativeBonus > 0 && <Stat label="Init bonus" value={`+${m.initiativeBonus}`} />}
-        <Stat label="Dies at" value={signed(m.deadAt)} sub="Hard to Kill" />
+        <Stat label="Path HP" value={`+${m.hpFromTiers}`} math={mathProps('Hit points from mythic tiers', m.hpMath, true)} />
+        {m.initiativeBonus > 0 && <Stat label="Init bonus" value={`+${m.initiativeBonus}`} math={mathProps('Mythic initiative bonus', m.initiativeMath, true)} />}
+        <Stat label="Dies at" value={signed(m.deadAt)} sub="Hard to Kill" math={mathProps('Dies at (hit points)', m.deadMath)} />
       </dl>
       <p className="small muted">
         Tiers gained at {tiersByLevel(m.tierLevels)}.
         {m.boosts.length > 0 && ` Ability increases: ${m.boosts.map((ab) => `+2 ${ab.toUpperCase()}`).join(', ')}.`}
-        {' '}Mythic feats: {m.featSlots} extra feat slot{m.featSlots === 1 ? '' : 's'}.
+        {' '}Mythic feats: <span {...mathProps('Mythic feat slots', m.featMath)}>{m.featSlots}</span> extra feat slot{m.featSlots === 1 ? '' : 's'}.
       </p>
 
       <h3>{m.pathName} path</h3>
@@ -747,10 +776,10 @@ function HpBox({ hp, canEdit, onChange, onClearNonlethal, deadAt, hardToKill, ma
   return (
     <div className="hp-box">
       <div className="hp-numbers">
-        <span className="hp-current">{hp.current}</span>
-        <span className="muted">/ <span {...mathProps('Maximum hit points', math)}>{hp.max}</span> HP</span>
+        <span className="hp-current" {...mathProps('Hit points now', math.hpCurrent)}>{hp.current}</span>
+        <span className="muted">/ <span {...mathProps('Maximum hit points', math.hp)}>{hp.max}</span> HP</span>
         {hp.temp > 0 && <span className="chip">+{hp.temp} temp</span>}
-        {hp.nonlethal > 0 && <span className="chip">{hp.nonlethal} nonlethal{hp.fromBurn ? ` (${hp.fromBurn} from burn)` : ''}</span>}
+        {hp.nonlethal > 0 && <span className="chip" {...mathProps('Nonlethal damage', math.nonlethal)}>{hp.nonlethal} nonlethal{hp.fromBurn ? ` (${hp.fromBurn} from burn)` : ''}</span>}
       </div>
       {hp.nonlethal > 0 && hp.current > 0 && hp.nonlethal >= hp.current && (
         <p className="dying">{hp.nonlethal === hp.current ? 'Staggered (nonlethal damage equals hit points)' : 'Unconscious (more nonlethal damage than hit points)'}</p>
@@ -847,7 +876,7 @@ function Wear({ wear, canEdit, onSave }) {
 }
 
 /** Spell resistance, energy resistance and damage reduction, if the character has any. */
-function Defenses({ defenses }) {
+function Defenses({ defenses, srMath }) {
   if (!defenses.spellResistance && !defenses.resist && !defenses.dr && !defenses.immune?.length && !defenses.vulnerable?.length) return null;
   return (
     <section>
@@ -856,7 +885,7 @@ function Defenses({ defenses }) {
         {defenses.spellResistance && (
           <div>
             <dt>Spell resistance</dt>
-            <dd>{defenses.spellResistance}</dd>
+            <dd><span {...mathProps('Spell resistance', srMath)}>{defenses.spellResistance}</span></dd>
           </div>
         )}
         {defenses.resist && (
@@ -914,7 +943,10 @@ function Situational({ notes }) {
                 {n.text} <span className="muted small">({n.source})</span>
                 {(n.rolls || n.totals) && (
                   <div className="situational-worked small">
-                    {[...(n.rolls || []).map((r) => `${r.label} ${signed(r.total)}`), ...(n.totals || []).map((t) => `${t.label} ${t.value}`)].join(' · ')}
+                    {[...(n.rolls || []).map((r) => ({ label: r.label, shown: signed(r.total), math: r.math, bonus: true })),
+                      ...(n.totals || []).map((t) => ({ label: t.label, shown: t.value, math: t.math }))].map((r, i) => (
+                      <span key={r.label}>{i > 0 && ' · '}{r.label} <span {...mathProps(r.label, r.math, r.bonus)}>{r.shown}</span></span>
+                    ))}
                   </div>
                 )}
               </li>

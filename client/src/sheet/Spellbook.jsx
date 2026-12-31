@@ -74,20 +74,27 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
   const canEdit = ch.canEdit;
   const cantrips = lvl.level === 0;
   let count;
+  // The number of slots can be right-clicked for its math.
+  const slots = <span {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.slotsMath)}>{lvl.slots}</span>;
+  let shown;
   if (sp.spontaneous) count = cantrips ? 'at will' : `${lvl.left} of ${lvl.slots} left today`;
   else if (cantrips) count = `${lvl.prepared} of ${lvl.slots} prepared · at will`;
   else if (!lvl.prepared) count = `none prepared yet · ${lvl.slots} slot${lvl.slots === 1 ? '' : 's'}`;
   else count = `${lvl.left} of ${lvl.prepared} left · ${lvl.prepared} of ${lvl.slots} prepared`;
+  if (sp.spontaneous) shown = cantrips ? 'at will' : <>{lvl.left} of {slots} left today</>;
+  else if (cantrips) shown = <>{lvl.prepared} of {slots} prepared · at will</>;
+  else if (!lvl.prepared) shown = <>none prepared yet · {slots} slot{lvl.slots === 1 ? '' : 's'}</>;
+  else shown = <>{lvl.left} of {lvl.prepared} left · {lvl.prepared} of {slots} prepared</>;
   return (
     <div className={`spell-level${lvl.castable ? '' : ' unusable'}`}>
       <div className="spell-level-head">
         <h4>
           {ORDINALS[lvl.level]} <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span>
           {lvl.bonus > 0 && <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.perDayMath)}> · +{lvl.bonus} bonus</span>}
-          {lvl.domain > 0 && <span className="muted small"> · +{lvl.domain} domain</span>}
+          {lvl.domain > 0 && <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.slotsMath)}> · +{lvl.domain} domain</span>}
         </h4>
         <span className="small">
-          {!cantrips && <Pips total={sp.spontaneous ? lvl.slots : lvl.prepared} filled={lvl.left} label={count} />} {count}
+          {!cantrips && <Pips total={sp.spontaneous ? lvl.slots : lvl.prepared} filled={lvl.left} label={count} />} {shown}
         </span>
         {canEdit && sp.spontaneous && lvl.used > 0 && (
           <button

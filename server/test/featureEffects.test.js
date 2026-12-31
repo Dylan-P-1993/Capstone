@@ -102,8 +102,12 @@ test('the sheet uses archetype features: class skills, bonuses, feat slots and w
   assert.equal(skill(took, 'Stealth').total, skill(plain, 'Stealth').total + 3);
   assert.equal(skill(took, 'Perception').total, skill(plain, 'Perception').total + 2);
   assert.equal(took.featSlots.available, plain.featSlots.available + 1);
-  assert.deepEqual(took.archetypeFeatures.find((f) => f.name === 'Tactical Awareness'),
+  const { numbers, ...tactical } = took.archetypeFeatures.find((f) => f.name === 'Tactical Awareness');
+  assert.deepEqual(tactical,
     { classId: fighter.id, archetype: 'Tactician', name: 'Tactical Awareness', level: 2, text: 'At 2nd level, a tactician gains a +2 bonus on initiative checks.' });
+  // The +2 in the text can be right-clicked for its math.
+  assert.equal(tactical.text.slice(numbers[0].at, numbers[0].at + numbers[0].len), '+2');
+  assert.equal(numbers[0].math.total, 2);
 });
 
 test('growth read from class options: levels you possess, named levels, and each clause its own number', () => {

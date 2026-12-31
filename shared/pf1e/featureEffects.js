@@ -411,7 +411,8 @@ export function featureAt(fx, level, mods = {}) {
     let shift = 0;
     const out = t.replace(/\{(\d+)\}/g, (all, i, at) => {
       const v = show(fx.vals[i], level, mods);
-      numbers.push({ at: length + at + shift, value: valueAt(fx.vals[i], level, mods), parts: valueParts(fx.vals[i], level, mods) });
+      numbers.push({ at: length + at + shift, len: v.length, value: valueAt(fx.vals[i], level, mods), parts: valueParts(fx.vals[i], level, mods),
+        ...(fx.vals[i]?.sign && { sign: true }), ...(fx.vals[i]?.die && { die: true }) });
       shift += v.length - all.length;
       return at === 0 ? v.charAt(0).toUpperCase() + v.slice(1) : v;
     });

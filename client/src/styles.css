@@ -1166,7 +1166,9 @@ body.has-ad-bar { padding-bottom: 104px; }
 .rule-spot { background: rgba(226, 194, 122, 0.35); scroll-margin-top: 1rem; }
 /* Right-click a number: what adds up to it. */
 [data-math] { cursor: context-menu; }
-.math-menu { max-width: 300px; padding: 0.5rem 0.6rem; }
+.math-menu { max-width: 300px; padding: 0.5rem 0.6rem; max-height: 80vh; overflow-y: auto; }
+/* A worked-out number inside rules text, which can be right-clicked for its math. */
+.text-number { border-bottom: 1px dotted var(--ink-faint); }
 .math-menu .rule-menu-label { white-space: normal; max-width: none; margin: 0 0 0.2rem; }
 .math-equation { margin: 0 0 0.4rem; font-weight: bold; overflow-wrap: anywhere; }
 .math-lines { border-collapse: collapse; width: 100%; font-size: 0.95rem; }

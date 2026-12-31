@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { DICE, roll, diceText } from '../../../shared/pf1e/dice.js';
+import { mathProps } from '../sheet/math.js';
 
 const LOG_SIZE = 10;
 
@@ -23,7 +24,7 @@ function callout(r, critFrom) {
 
 /**
  * Plain dice from d4 to d100, plus one-tap quick rolls that already include a character's bonuses.
- * quickRolls is a list of groups: { title, rolls: [{ label, dice, critFrom? }] }.
+ * quickRolls is a list of groups: { title, rolls: [{ label, dice, critFrom?, math? }] }; math lets the bonus be right-clicked.
  * pickRolls is a longer list, like skills, shown in a drop-down.
  */
 export default function DiceTray({ quickRolls = [], pickRolls = [], title = 'Dice' }) {
@@ -66,7 +67,7 @@ export default function DiceTray({ quickRolls = [], pickRolls = [], title = 'Dic
                 onClick={() => add(q.label, q.dice, q.critFrom)}
                 title={`Roll ${diceText(q.dice)}`}
               >
-                {q.label} <span className="muted">{diceText(q.dice)}</span>
+                {q.label} <span className="muted" {...mathProps(q.label, q.math, true)}>{diceText(q.dice)}</span>
               </button>
             ))}
           </div>
