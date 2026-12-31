@@ -296,7 +296,7 @@ export default function CharacterSheet() {
           <Stat label="Init" value={signed(s.initiative)} math={mathProps('Initiative', m.initiative, true)} />
           <Stat label="BAB" value={signed(s.bab)} math={mathProps('Base attack bonus', m.bab, true)} />
           <Stat label="CMB" value={signed(s.cmb)} math={mathProps('Combat maneuver bonus', m.cmb, true)} sub={<span {...mathProps('Combat maneuver defense', m.cmd)}>CMD {s.cmd}</span>} />
-          <Stat label="Speed" value={`${s.speed} ft`} math={mathProps('Speed (feet)', m.speed)} sub={s.otherSpeeds.join(', ') || undefined} />
+          <Stat label="Speed" value={`${s.speed} ft`} math={mathProps('Speed (feet)', m.speed)} sub={s.otherSpeeds.length ? <Listed text={s.otherSpeeds.join(', ')} math={m.otherSpeeds} keyOf={(p) => p.split(' ')[0]} title={(k) => `${k[0].toUpperCase()}${k.slice(1)} speed (feet)`} /> : undefined} />
         </dl>
         {s.senses?.length > 0 && <p className="small">Senses: {s.senses.join(', ')}</p>}
         <dl className="stat-row">
@@ -307,7 +307,7 @@ export default function CharacterSheet() {
         <Conditions ch={ch} onCharacter={replace} />
       </section>
       <ActiveEffects ch={ch} onCharacter={replace} />
-      <Defenses defenses={s.defenses} srMath={m.spellResistance} />
+      <Defenses defenses={s.defenses} srMath={m.spellResistance} drMath={m.dr} resistMath={m.resist} />
 
       <Skills ch={ch} onCharacter={replace} />
     </article>
@@ -630,6 +630,17 @@ function WithNumbers({ text, numbers = [], title }) {
   return out;
 }
 
+/**
+ * A list like "fire 10, cold 5" or "5/—, 2/adamantine", each part right-clickable for its math. keyOf finds the part's
+ * kind (fire, —), which is how math is looked up; a part with no math stays plain.
+ */
+function Listed({ text, math = {}, keyOf, title }) {
+  return String(text).split(', ').map((p, i) => {
+    const k = keyOf(p);
+    return <span key={p}>{i > 0 && ', '}<span {...mathProps(title(k || ''), math?.[k])}>{p}</span></span>;
+  });
+}
+
 /** Carrying weight and the load limits from Strength, each with its math. */
 function LoadLine({ load }) {
   const mm = load.math || {};
@@ -884,7 +895,7 @@ function Wear({ wear, canEdit, onSave }) {
 }
 
 /** Spell resistance, energy resistance and damage reduction, if the character has any. */
-function Defenses({ defenses, srMath }) {
+function Defenses({ defenses, srMath, drMath, resistMath }) {
   if (!defenses.spellResistance && !defenses.resist && !defenses.dr && !defenses.immune?.length && !defenses.vulnerable?.length) return null;
   return (
     <section>
@@ -899,13 +910,13 @@ function Defenses({ defenses, srMath }) {
         {defenses.resist && (
           <div>
             <dt>Resistance</dt>
-            <dd>{defenses.resist}</dd>
+            <dd><Listed text={defenses.resist} math={resistMath} keyOf={(p) => p.split(' ')[0]} title={(k) => `${k[0].toUpperCase()}${k.slice(1)} resistance`} /></dd>
           </div>
         )}
         {defenses.dr && (
           <div>
             <dt>Damage reduction</dt>
-            <dd>{defenses.dr}</dd>
+            <dd><Listed text={defenses.dr} math={drMath} keyOf={(p) => p.split('/')[1]} title={(k) => `Damage reduction (${k === '—' ? 'nothing gets past it' : k})`} /></dd>
           </div>
         )}
         {defenses.immune?.length > 0 && (

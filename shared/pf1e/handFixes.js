@@ -55,6 +55,15 @@ function sheetTargets(s) {
   add('featSlots', m, 'featSlots', (by) => { s.featSlots.available += by; });
   add('spellResistance', m, 'spellResistance', (by) => { s.defenses.spellResistance = Math.max(0, (s.defenses.spellResistance || 0) + by) || null; });
   for (const k of s.skills || []) add(`skill:${k.name}`, k, 'math', (by) => { k.total += by; });
+  // Swim, climb and fly speeds, damage reduction and resistances live in text like "fly 60 ft.", "5/—" and "fire 10".
+  const listed = (text, find, total) => String(text || '').split(', ').map((p) => (find(p) ? p.replace(/\d+/, String(Math.max(0, total))) : p)).join(', ');
+  for (const kind of Object.keys(m.otherSpeeds || {})) {
+    add(`speed:${kind}`, m.otherSpeeds, kind, (by, total) => {
+      s.otherSpeeds = s.otherSpeeds.map((x) => (x.split(' ')[0] === kind ? x.replace(/\d+/, String(Math.max(0, total))) : x));
+    });
+  }
+  for (const type of Object.keys(m.dr || {})) add(`dr:${type}`, m.dr, type, (by, total) => { s.defenses.dr = listed(s.defenses.dr, (p) => p.endsWith(`/${type}`), total); });
+  for (const type of Object.keys(m.resist || {})) add(`resist:${type}`, m.resist, type, (by, total) => { s.defenses.resist = listed(s.defenses.resist, (p) => p.startsWith(`${type} `), total); });
   for (const a of s.attacks || []) {
     const name = a.label || a.name;
     add(`attack:${name}:attack`, a.math, 'attack', (by) => { a.bonus += by; a.attacks = shiftAttacks(a.attacks, by); });

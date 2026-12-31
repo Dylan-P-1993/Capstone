@@ -71,3 +71,14 @@ test('daily uses and companion numbers can be fixed too', () => {
   assert.equal(fixedWolf.math.ac.total.key, 'ac.total');
   assert.match(fixedWolf.attacks[0].text, new RegExp(`\\+${fixedWolf.attacks[0].bonus}`));
 });
+
+test('swim speeds, damage reduction and resistances can be fixed, and their text changes with them', () => {
+  const undine = { raceId: 'pf1e:arg:races/undines', abilities: { str: 14, dex: 14, con: 14, int: 10, wis: 10, cha: 10 }, classes: [FIGHTER],
+    effects: [{ name: 'Stoneskin', bonuses: [{ stat: 'dr', type: 'adamantine', value: 10 }] }] };
+  const fixes = { 'speed:swim': { by: 10 }, 'dr:adamantine': { by: -5, why: 'ran out' }, 'resist:cold': { by: 5 } };
+  const s = applyFixes(computeCharacter({ ...undine, fixes }), fixes);
+  assert.ok(s.otherSpeeds.includes('swim 40 ft.'), s.otherSpeeds.join());
+  assert.equal(s.defenses.dr, '5/adamantine');
+  assert.equal(s.defenses.resist, 'cold 10');
+  assert.deepEqual(s.math.dr.adamantine.parts.at(-1), ['Fixed by hand: ran out', -5]);
+});

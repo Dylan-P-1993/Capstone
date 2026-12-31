@@ -189,7 +189,8 @@ function allClassFeatures(classes, choices = {}) {
     f.fly = Math.max(f.fly, e.fly || 0);
     for (const [ab, n] of Object.entries(e.abilities || {})) f.abilities[ab] = (f.abilities[ab] || 0) + n;
     f.bonuses.push(...(e.bonuses || []).map((b) => ({ ...b, source: c.name })));
-    for (const key of ['dr', 'naturalAttacks', 'weaponBonus']) f[key].push(...(e[key] || []));
+    f.dr.push(...(e.dr || []).map((d) => ({ ...d, from: d.from || c.name })));
+    for (const key of ['naturalAttacks', 'weaponBonus']) f[key].push(...(e[key] || []));
     f.notes.push(...(e.notes || []).map(([target, text]) => [target, text, c.name]));
   }
   return f;
@@ -620,16 +621,29 @@ function computeOnce(input) {
     speed = Math.floor(speed / 10) * 5;
     speedParts.push([`Halved by ${conditions.filter((n) => CONDITIONS[String(n).toLowerCase()]?.halfSpeed).join(' and ')}, to a 5-foot square`, speed - before]);
   }
-  const otherSpeeds = form ? [...form.speeds] : ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
-  if (features.fly && !race.fly && !form) otherSpeeds.push(`fly ${features.fly} ft.`);
+  // Swim, climb and fly speeds, each with its math by kind (the first word: "fly 60 ft. (good)" is fly).
+  const speedMath = {};
+  const feet = (text) => Number(/(\d+)/.exec(text)?.[1]) || 0;
+  const kindOf = (text) => text.split(' ')[0];
+  const said = (text, from) => { speedMath[kindOf(text)] = shownMath(feet(text), [[from, feet(text)]]); return text; };
+  const otherSpeeds = form ? form.speeds.map((x) => said(x, `${form.creature} form`))
+    : ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => said(`${k} ${race[k]} ft.`, `Race (${race.name})`));
+  if (features.fly && !race.fly && !form) otherSpeeds.push(said(`fly ${features.fly} ft.`, 'Class feature'));
   // Speeds other abilities give (a rage power's climb speed) where the character has none of that kind.
-  for (const g of grants.filter((x) => !x.creature)) for (const sp of g.speeds || []) if (!otherSpeeds.some((x) => x.split(' ')[0] === sp.split(' ')[0])) otherSpeeds.push(sp);
+  for (const g of grants.filter((x) => !x.creature)) for (const sp of g.speeds || []) if (!otherSpeeds.some((x) => kindOf(x) === kindOf(sp))) otherSpeeds.push(said(sp, g.from || 'Ability'));
   // Climbing and Swimming Master (mythic): a speed equal to the land speed, or 30 feet more than the race's.
   for (const k of mfx.speeds) {
     const at = otherSpeeds.findIndex((x) => x.startsWith(k));
-    if (at >= 0) otherSpeeds[at] = `${k} ${race[k] + 30} ft.`; else otherSpeeds.push(`${k} ${speed} ft.`);
+    const master = k === 'climb' ? 'Climbing Master (mythic)' : 'Swimming Master (mythic)';
+    if (at >= 0) {
+      otherSpeeds[at] = `${k} ${race[k] + 30} ft.`;
+      speedMath[k] = shownMath(race[k] + 30, [[`Race (${race.name})`, race[k]], [master, 30]]);
+    } else {
+      otherSpeeds.push(`${k} ${speed} ft.`);
+      speedMath[k] = shownMath(speed, [[`${master}: your land speed`, speed]]);
+    }
   }
-  if (mfx.fly && !otherSpeeds.some((x) => x.startsWith('fly'))) otherSpeeds.push(`fly ${mfx.fly} ft.`);
+  if (mfx.fly && !otherSpeeds.some((x) => x.startsWith('fly'))) otherSpeeds.push(said(`fly ${mfx.fly} ft.`, 'Mythic'));
 
   // Weapon attacks.
   const groupBonus = (w) => {
@@ -915,27 +929,50 @@ function computeOnce(input) {
     : shownMath(spellResistance, [[`Race (${race.name})`, race.spellResistance], ['Character level', level]], 'Only the best spell resistance counts.');
   for (const w of wornAbilities) for (const n of w.notes) note('ac', n, w.item.name);
   // Damage reduction and energy resistance: the best of each kind, from armor, race and archetypes.
-  const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—' }] : []),
-    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...features.dr,
-    ...[...wornGear, ...(c.effects || [])].flatMap((g) => (g.bonuses || []).filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type }))), ...mfx.dr];
+  // Each with where it comes from, for showing the math.
+  const drs = [...(armorStuff?.dr ? [{ value: armorStuff.dr, type: '—', from: wornArmor.name }] : []),
+    ...archDone.flatMap((p) => p.r.bonuses.filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type, from: p.archetype }))), ...features.dr,
+    ...[...wornGear, ...(c.effects || [])].flatMap((g) => (g.bonuses || []).filter((b) => b.stat === 'dr').map((b) => ({ value: b.value, type: b.type, from: g.name }))),
+    ...mfx.dr.map((d) => ({ ...d, from: d.from || 'Mythic' }))];
   const drBest = {};
-  for (const d of drs) drBest[d.type] = Math.max(drBest[d.type] || 0, d.value);
+  const drFrom = {};
+  for (const d of drs) {
+    if (d.value <= (drBest[d.type] || 0)) continue;
+    drBest[d.type] = d.value;
+    drFrom[d.type] = d.from || 'Ability';
+  }
   // Increased Damage Reduction (a rage power) adds to the DR/— the character has.
-  const drMore = (c.effects || []).flatMap((e) => e.bonuses || []).filter((x) => x.stat === 'dr+').reduce((n, x) => n + x.value, 0);
+  const drMoreList = (c.effects || []).flatMap((e) => (e.bonuses || []).filter((x) => x.stat === 'dr+').map((x) => [e.name, x.value]));
+  const drMore = sum(drMoreList.map(([, v]) => v));
   if (drMore) drBest['—'] = (drBest['—'] || 0) + drMore;
-  const resistBest = {};
+  // Only the best of each kind counts; the rest are named in the note.
+  const bestNote = (list, kind, best) => {
+    const others = list.filter((d) => d.type === kind && d.from !== best).map((d) => `${d.from} ${d.value}`);
+    return others.length ? `Only the best of each kind counts, so these don’t add: ${others.join(', ')}.` : undefined;
+  };
+  const drMath = Object.fromEntries(Object.entries(drBest).filter(([, v]) => v > 0).map(([t, v]) => [t,
+    shownMath(v, [[drFrom[t] || 'Damage reduction', v - (t === '—' ? drMore : 0)], ...(t === '—' ? drMoreList : [])], bestNote(drs, t, drFrom[t]))]));
+  const resists = [];
   // A race's "cold, electricity or fire 5" (pick one) stays as written.
   const plainResist = /^\w+ \d+(, \w+ \d+)*$/.test(race.resist || '');
   if (plainResist) {
     for (const part of race.resist.split(/,\s*/)) {
       const [kind, n] = part.split(' ');
-      resistBest[kind] = Math.max(resistBest[kind] || 0, Number(n));
+      resists.push({ type: kind, value: Number(n), from: `Race (${race.name})` });
     }
   }
-  for (const p of [...archDone.map((x) => ({ bonuses: x.r.bonuses })), ...wornGear, ...(c.effects || [])]) for (const b of (p.bonuses || []).filter((x) => x.stat.startsWith('resist:'))) {
-    const kind = b.stat.slice(7);
-    resistBest[kind] = Math.max(resistBest[kind] || 0, b.value);
+  for (const p of [...archDone.map((x) => ({ bonuses: x.r.bonuses, name: x.archetype })), ...wornGear, ...(c.effects || [])]) {
+    for (const b of (p.bonuses || []).filter((x) => x.stat.startsWith('resist:'))) resists.push({ type: b.stat.slice(7), value: b.value, from: p.name || 'Ability' });
   }
+  const resistBest = {};
+  const resistFrom = {};
+  for (const r of resists) {
+    if (r.value <= (resistBest[r.type] || 0)) continue;
+    resistBest[r.type] = r.value;
+    resistFrom[r.type] = r.from;
+  }
+  const resistMath = Object.fromEntries(Object.entries(resistBest).filter(([, v]) => v > 0)
+    .map(([t, v]) => [t, shownMath(v, [[resistFrom[t], v]], bestNote(resists, t, resistFrom[t]))]));
   const drText = Object.entries(drBest).filter(([, v]) => v > 0).map(([t, v]) => `${v}/${t}`).join(', ') || null;
   const resistText = [!plainResist && race.resist, ...Object.entries(resistBest).filter(([, v]) => v > 0).map(([t, v]) => `${t} ${v}`)]
     .filter(Boolean).join(', ') || null;
@@ -1173,6 +1210,10 @@ function computeOnce(input) {
       nonlethal: shownMath(Math.max(0, Number(c.nonlethal) || 0) + burnNonlethal, [['Nonlethal damage taken', Math.max(0, Number(c.nonlethal) || 0)],
         ...daily.filter((d) => d.nonlethalEach && d.used).map((d) => [`${d.name}: ${d.used} × ${d.nonlethalEach} a point`, d.used * d.nonlethalEach])]),
       spellResistance: srMath,
+      // By kind: otherSpeeds.fly, dr['—'], resist.fire.
+      otherSpeeds: speedMath,
+      dr: drMath,
+      resist: resistMath,
       featsLeft: shownMath(featSlots - chosenFeats.length, [['Feats available', featSlots], ['Feats chosen', -chosenFeats.length]]),
       skillRanksLeft: shownMath(ranksAvailable - ranksSpent, [['Ranks available', ranksAvailable], ['Ranks spent', -ranksSpent]]),
       featSlots: shownMath(featSlots, [['1st level and every odd level', Math.ceil(level / 2)], [`Race (${race.name})`, race.bonusFeat ? 1 : 0],

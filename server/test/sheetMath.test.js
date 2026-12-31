@@ -100,3 +100,17 @@ test('spell slots, load, languages, leftover picks and numbers in rules text sho
   assert.equal(bane.text.slice(n.at, n.at + n.len), '7');
   assert.deepEqual(n.math, { total: 7, parts: [['Class level 7', 7]] });
 });
+
+test('swim and climb speeds, damage reduction and resistances show where they come from', () => {
+  const BARBARIAN = { id: 'pf1e:crb:classes/barbarian', name: 'Barbarian', levels: 7, hitDie: 'd12', bab: 'full', saves: { fortitude: 'good' }, classSkills: [], skillRanksPerLevel: 4 };
+  const s = computeCharacter({ raceId: 'pf1e:arg:races/undines', abilities: { str: 14, dex: 14, con: 14, int: 10, wis: 10, cha: 10 }, classes: [BARBARIAN],
+    effects: [{ name: 'Resist energy', bonuses: [{ stat: 'resist:fire', value: 10 }] }, { name: 'Ring of minor fire resistance', bonuses: [{ stat: 'resist:fire', value: 5 }] },
+      { name: 'Stoneskin', bonuses: [{ stat: 'dr', type: 'adamantine', value: 10 }] }] });
+  assert.deepEqual(s.math.otherSpeeds.swim, { total: 30, parts: [['Race (Undine)', 30]] });
+  assert.deepEqual(s.math.dr['—'].parts, [['Barbarian', 1]]);
+  assert.deepEqual(s.math.dr.adamantine.parts, [['Stoneskin', 10]]);
+  assert.deepEqual(s.math.resist.fire.parts, [['Resist energy', 10]]);
+  assert.match(s.math.resist.fire.note, /Ring of minor fire resistance 5/);
+  // An undine's cold resistance comes from its race.
+  assert.equal(s.math.resist.cold.parts[0][0], 'Race (Undine)');
+});
