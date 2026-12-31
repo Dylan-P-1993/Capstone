@@ -56,7 +56,16 @@ async function openPage(request) {
   const saved = await cache.match('/');
   if (!saved) return live;
   const slow = new Promise((resolve) => setTimeout(resolve, SLOW_MS, saved));
-  return Promise.race([live.catch(() => saved), slow]);
+  const shown = await Promise.race([live.catch(() => saved), slow]);
+  // The saved app opened, but the server sent a newer one after: tell the page, so it can offer to reload.
+  if (shown === saved) {
+    const old = filesIn(await saved.clone().text()).join(' ');
+    live.then(async (res) => {
+      if (!res.ok || filesIn(await res.clone().text()).join(' ') === old) return;
+      for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ type: 'grimoire-updated' });
+    }).catch(() => {});
+  }
+  return shown;
 }
 
 /** Built files have a fingerprint in their names, so a saved copy is always right. */
