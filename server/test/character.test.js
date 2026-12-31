@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { computeCharacter, babFor, saveFor, mod, isClassSkill } from '../../shared/pf1e/character.js';
 import { applyRace } from '../../shared/pf1e/races.js';
 
+// A sheet line without the math behind its numbers, which tests check on their own.
+const plain = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/math$/i.test(k)));
+
 // Sample classes, shaped like the ones in the database.
 const MAGUS = {
   name: 'Magus', hitDie: 'd8', bab: '3/4', skillRanksPerLevel: 2, bonusFeatLevels: [5, 11, 17],
@@ -74,7 +77,7 @@ test('Mira, half-elf magus 5', () => {
   assert.equal(s.initiative, 2);
   assert.equal(s.cmb, 5);
   assert.equal(s.cmd, 17);
-  assert.deepEqual(s.attacks[0], { name: '+1 scimitar', bonus: 6, attacks: '+6', damage: '1d6+3', crit: '18–20/×2' });
+  assert.deepEqual(plain(s.attacks[0]), { name: '+1 scimitar', bonus: 6, attacks: '+6', damage: '1d6+3', crit: '18–20/×2' });
   const skill = (n) => s.skills.find((k) => k.name === n);
   assert.equal(skill('Knowledge (arcana)').total, 12);
   assert.equal(skill('Perception').total, 6); // 4 ranks + Keen Senses, not a magus class skill

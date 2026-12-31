@@ -1,0 +1,60 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeCharacter, shownMath } from '../../shared/pf1e/character.js';
+
+const FIGHTER = { id: 'pf1e:crb:classes/fighter', name: 'Fighter', levels: 7, hitDie: 'd10', bab: 'full', saves: { fortitude: 'good' }, classSkills: ['Climb'], skillRanksPerLevel: 2, bonusFeatLevels: [1, 2, 4, 6] };
+const WIZARD = { id: 'pf1e:crb:classes/wizard', name: 'Wizard', levels: 5, hitDie: 'd6', bab: '1/2', saves: { will: 'good' }, classSkills: [], skillRanksPerLevel: 2, spellStat: 'int',
+  spellsPerDay: { 5: ['4', '3', '2', '1'] } };
+const human = { raceId: 'pf1e:crb:races/humans', racialBonus: 'str', abilities: { str: 16, dex: 14, con: 14, int: 10, wis: 10, cha: 10 } };
+
+// Every { total, parts } in a sheet, wherever it sits.
+const allMath = (o, out = []) => {
+  if (!o || typeof o !== 'object') return out;
+  if (Array.isArray(o.parts) && 'total' in o) out.push(o);
+  for (const v of Object.values(o)) allMath(v, out);
+  return out;
+};
+const lines = (mm) => Object.fromEntries(mm.parts);
+
+test('shownMath leaves out zeros and shows anything missing', () => {
+  assert.deepEqual(shownMath(12, [['Base', 10], ['Dex', 2], ['Size', 0]]), { total: 12, parts: [['Base', 10], ['Dex', 2]] });
+  assert.deepEqual(shownMath(5, [['Base', 3]], 'note', 'Floor'), { total: 5, parts: [['Base', 3], ['Floor', 2]], note: 'note' });
+});
+
+test('every number on a busy sheet adds up from its parts, with nothing left over', () => {
+  const sheets = [
+    computeCharacter({ ...human, classes: [FIGHTER], skills: { Climb: 7, Stealth: 3 }, feats: [{ id: 'pf1e:crb:feats/weapon-focus', choice: 'Longsword' }, 'pf1e:crb:feats/dodge', 'pf1e:crb:feats/iron-will'],
+      items: [{ name: 'Longsword', category: 'weapon', damageDice: '1d8', crit: '19–20/×2', enhancement: 1, equipped: true },
+        { name: 'Chainmail', category: 'armor', armorBonus: 6, maxDex: 2, armorCheck: -5, enhancement: 1, equipped: true },
+        { name: 'Heavy wooden shield', category: 'shield', armorBonus: 2, armorCheck: -2, equipped: true }],
+      effects: [{ name: 'Bless', bonuses: [{ stat: 'attack', type: 'morale', value: 1 }] }, { name: 'Heroism', bonuses: [{ stat: 'attack', type: 'morale', value: 2 }, { stat: 'saves', type: 'morale', value: 2 }] },
+        { name: 'Ring of protection +1', bonuses: [{ stat: 'ac', type: 'deflection', value: 1 }] }],
+      conditions: ['shaken', 'prone'], negativeLevels: 1 }),
+    computeCharacter({ ...human, abilities: { ...human.abilities, int: 18 }, classes: [WIZARD], abilityDamage: { dex: 3 }, conditions: ['entangled'] }),
+  ];
+  const found = sheets.flatMap((s) => allMath(s));
+  assert.ok(found.length > 60);
+  for (const mm of found) {
+    assert.equal(mm.parts.reduce((n, [, v]) => n + v, 0), mm.total);
+    assert.ok(!mm.parts.some(([label]) => label === 'Other'), JSON.stringify(mm));
+  }
+});
+
+test('AC, attack and save math name where each bonus comes from', () => {
+  const s = computeCharacter({ ...human, classes: [FIGHTER], feats: [{ id: 'pf1e:crb:feats/weapon-focus', choice: 'Longsword' }],
+    items: [{ name: 'Longsword', category: 'weapon', damageDice: '1d8', crit: '19–20/×2', equipped: true },
+      { name: 'Chain shirt', category: 'armor', armorBonus: 4, maxDex: 4, armorCheck: -2, equipped: true }],
+    effects: [{ name: 'Bless', bonuses: [{ stat: 'attack', type: 'morale', value: 1 }] }, { name: 'Heroism', bonuses: [{ stat: 'attack', type: 'morale', value: 2 }] }],
+    conditions: ['shaken'] });
+  assert.deepEqual(s.math.ac.total.parts, [['Base', 10], ['Chain shirt', 4], ['Dexterity', 2]]);
+  const atk = lines(s.attacks[0].math.attack);
+  assert.equal(atk['Base attack'], 7);
+  assert.equal(atk['Strength modifier'], 4);
+  assert.equal(atk['Weapon Focus'], 1);
+  assert.equal(atk.Shaken, -2);
+  // Morale bonuses don't stack, so only Heroism's counts.
+  assert.equal(atk['Heroism (morale)'], 2);
+  assert.equal(atk['Bless (morale)'], undefined);
+  assert.equal(lines(s.math.saves.fortitude)['Fighter 7 (good save)'], 5);
+  assert.match(s.abilities.str.math.note, /Modifier \+4/);
+});

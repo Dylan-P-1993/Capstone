@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCharacter, improvedCrit, iteratives } from '../../shared/pf1e/character.js';
 
+// A sheet line without the math behind its numbers, which tests check on their own.
+const plain = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/math$/i.test(k)));
+
 // Core classes, shaped like they come out of the rules library.
 const cls = (slug, extra) => ({ id: `pf1e:crb:classes/${slug}`, name: slug, skillRanksPerLevel: 2, ...extra });
 const FIGHTER = cls('fighter', { hitDie: 'd10', bab: 'full', saves: { fortitude: 'good' }, bonusFeatLevels: [1, 2, 4, 6, 8] });
@@ -42,7 +45,7 @@ test('fighter 7: armor training, weapon training, weapon feats and iterative att
   assert.equal(s.armorCheck, -4);
   assert.equal(s.speed, 30);
   // BAB 7, Str +3, Weapon Focus +1, weapon training +1. Damage: Str +3, Specialization +2, training +1.
-  assert.deepEqual(s.attacks[0], { name: 'Longsword', bonus: 12, attacks: '+12/+7', damage: '1d8+6', crit: '17–20/×2' });
+  assert.deepEqual(plain(s.attacks[0]), { name: 'Longsword', bonus: 12, attacks: '+12/+7', damage: '1d8+6', crit: '17–20/×2' });
   assert.equal(s.featSlots.available, 4 + 4 + 1); // odd levels, fighter bonus feats, human
   assert.ok(s.situational.some((n) => n.text === 'Bravery: +2 on Will saves against fear'));
 });
@@ -136,7 +139,7 @@ test('spells: slots, bonus spells, save DCs and concentration', () => {
   assert.deepEqual(wiz.levels.map((l) => [l.level, l.perDay, l.dc]), [[0, 4, 14], [1, 4, 15], [2, 3, 16], [3, 2, 17]]);
   // A cleric's "1+1" is one spell plus one domain spell.
   const [cleric] = make({ abilities: scores({ wis: 12 }), classes: [{ ...CLERIC, levels: 1 }] }).spells;
-  assert.deepEqual(cleric.levels[1], {
+  assert.deepEqual(plain(cleric.levels[1]), {
     level: 1, perDay: 2, bonus: 1, domain: 1, slots: 3, prepared: 0, used: 0, left: 0, dc: 12, castable: true, spells: [],
   });
   // Sorcerer tables start at 1st level. A low score can't cast higher spells.

@@ -5,7 +5,7 @@ import { picksWanted, raceWithOptions } from './racialTraits.js';
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
 import { classChoices, missingChoices, optionFeatures, pickedOptions, withFeatPicks } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
-import { sumConditions } from './conditions.js';
+import { CONDITIONS, sumConditions } from './conditions.js';
 import { nonlethalCondition } from './nonlethal.js';
 import { WEAPONS, armorWeight, slowedSpeed, damageForSize, weaponGroups } from './equipment.js';
 import { bodySize } from './forms.js';
@@ -53,6 +53,19 @@ export const mod = (score) => Math.floor((score - 10) / 2);
 const dieSize = (d) => Number(String(d ?? 'd8').replace(/^d/i, '')) || 8;
 const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const sum = (list) => list.reduce((s, n) => s + n, 0);
+const ABILITY_WORDS = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+
+/**
+ * A number on the sheet with what made it, for right-clicking it: { total, parts: [[label, value]], note? }.
+ * Parts worth 0 are left out, and anything the parts miss shows as rest (like a score that can't go below 0), so the sum
+ * always matches.
+ */
+export function shownMath(total, parts, note, rest = 'Other') {
+  const kept = parts.filter(([, v]) => v);
+  const off = total - sum(kept.map(([, v]) => v));
+  return { total, parts: off ? [...kept, [rest, off]] : kept, ...(note && { note }) };
+}
+const minus = (n) => signed(n).replace('-', '−');
 
 export function babFor(progression, levels) {
   if (progression === 'full') return levels;
@@ -200,6 +213,12 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
       classId: c.id, className: c.name, ability: c.spellStat, casterLevel: cl, concentration: cl + abMod,
       spontaneous, list: spellListOf(c.id), dcBase: 10 + abMod, levels: [],
     };
+    const abWord = `${ABILITY_WORDS[c.spellStat] || 'Ability'} modifier`;
+    out.math = {
+      casterLevel: shownMath(cl, [[`${c.name} caster level`, cl]]),
+      concentration: shownMath(cl + abMod, [['Caster level', cl], [abWord, abMod]]),
+      dc: shownMath(10 + abMod, [['Base', 10], [abWord, abMod]], 'Add the spell’s level for its save DC.'),
+    };
     if (!table) return { ...out, noTable: true };
     // Tables that list cantrips start at spell level 0. You can tell because level 1 already has two columns filled in.
     const first = c.spellsPerDay[1] || [];
@@ -227,6 +246,9 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
         used,
         left: Math.max(0, (spontaneous ? perDay + domain : prepared) - used),
         dc: 10 + spellLevel + abMod,
+        dcMath: shownMath(10 + spellLevel + abMod, [['Base', 10], ['Spell level', spellLevel], [abWord, abMod]]),
+        // Bonus spells from the ability score, on top of the class table.
+        perDayMath: shownMath(perDay, [[`${c.name} table`, perDay - bonus], [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'})`, bonus]]),
         // You need a score of at least 10 + the spell's level to cast it.
         castable: scores[c.spellStat] >= 10 + spellLevel,
         spells,
@@ -313,6 +335,11 @@ function computeOnce(input) {
   // Negative levels: −1 on attacks, saves, skills and ability checks each (and CMD, hit points and caster level below).
   const negativeLevels = Math.max(0, Math.min(40, Number(c.negativeLevels) || 0));
   if (negativeLevels) for (const k of ['attack', 'saves', 'skillsAll', 'abilityChecks']) cond[k] -= negativeLevels;
+  // Each condition's share of a number, for showing the math: get(condition) picks what it changes.
+  const condParts = (get, negative = false) => [
+    ...conditions.map((n) => [String(n).charAt(0).toUpperCase() + String(n).slice(1), get(CONDITIONS[String(n).toLowerCase()] || {}) || 0]),
+    ...(negative ? [[`${negativeLevels} negative level${negativeLevels === 1 ? '' : 's'}`, -negativeLevels]] : []),
+  ];
   // Bonuses from spells and potions (see magic.js).
   // Worn gear with bonuses (a ring of protection, a cloak of resistance) counts like a spell that never ends.
   // Worn armor's and shields' special abilities (shadow's Stealth, invulnerability's DR) count like the item's own bonuses.
@@ -380,6 +407,11 @@ function computeOnce(input) {
     const damage = Math.max(0, Number(c.abilityDamage?.[ab]) || 0);
     const drained = Math.max(0, score - drain);
     abilities[ab] = { base: c.abilities[ab], score: drained, mod: mod(drained) - Math.floor(damage / 2), ...(damage && { damage }), ...(drain && { drain }) };
+    const modNote = `Modifier ${minus(abilities[ab].mod)}: (${drained} − 10) ÷ 2, rounded down${damage >= 2 ? `, then −${Math.floor(damage / 2)} for ${damage} ability damage` : ''}.`;
+    const zeroBy = conditions.filter((n) => (CONDITIONS[String(n).toLowerCase()]?.zeroScores || []).includes(ab));
+    abilities[ab].math = zeroBy.length ? shownMath(0, [], `${zeroBy.join(' and ')}: ${ABILITY_WORDS[ab]} is 0. ${modNote}`)
+      : shownMath(drained, [['Base', Number(c.abilities[ab]) || 0], [`Race (${race.name})`, racial[ab] - (Number(c.abilities[ab]) || 0)], ['Mythic tiers', boosts[ab]],
+        ['Class features', features.abilities[ab] || 0], ...condParts((x) => x[ab]), ...fxBase.parts(ab), ['Drain', -drain]], modNote, 'Can’t go below 0');
     if (damage && damage >= drained) {
       warnings.push(`${ab.toUpperCase()} damage equals the score: ${ab === 'con' ? 'the character dies' : ab === 'str' || ab === 'dex' ? 'the character is helpless' : 'the character is unconscious'}.`);
     }
@@ -436,6 +468,11 @@ function computeOnce(input) {
   // Each negative level costs 5 hit points.
   const hpBase = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0) + fx('hp') - 5 * negativeLevels;
   const hpMax = level > 0 ? Math.max(1, hpBase) : hpBase;
+  const hpLevelParts = [[`Hit dice (d${hitDice[0] || 0} in full at 1st level, then half the die + 1 a level)`, dieHp], [`Constitution ${signed(m.con)} × ${level} level${level === 1 ? '' : 's'}`, m.con * level],
+    ['Toughness', toughness], ['Favored class', favoredLevels('hp')]];
+  const hpFloor = Math.max(0, level - sum(hpLevelParts.map(([, v]) => v)));
+  const hpMath = shownMath(hpMax, [...hpLevelParts, ['At least 1 a level', hpFloor], ['Mythic tiers', mythic?.hpFromTiers || 0], ...fx.parts('hp'),
+    [`${negativeLevels} negative level${negativeLevels === 1 ? '' : 's'} (−5 each)`, -5 * negativeLevels]], undefined, 'At least 1 hit point');
   if (negativeLevels && negativeLevels >= level && level > 0) warnings.push(`${negativeLevels} negative levels, as many as the character’s level: the character dies.`);
 
   // Armor and shield. Fighter armor training lowers the armor's check penalty and raises its max Dex.
@@ -473,6 +510,24 @@ function computeOnce(input) {
     flatFooted: 10 + armorBonus + shieldBonus + (keepsDexFlatFooted ? dexToAc : Math.min(0, dexToAc))
       + size.acAttack + natural + (keepsDexFlatFooted ? dodge : 0) + monkAc + acOther,
   };
+  // The same numbers, part by part, for showing the math.
+  const armorParts = armorOwn + might >= fx('ac', ['armor']) ? [[armor?.name || 'Armor', armorOwn], ['Armored Might', might]] : fx.parts('ac', ['armor']);
+  const shieldOwn = shield ? (shield.armorBonus || 0) + (shield.enhancement || 0) : 0;
+  const shieldParts = shieldOwn + shieldFocus >= fx('ac', ['shield']) ? [[shield?.name || 'Shield', shieldOwn], ['Shield Focus', shieldFocus]] : fx.parts('ac', ['shield']);
+  const dexLabel = cond.loseDexToAc ? 'Dexterity (lost while flat-footed or helpless; only a penalty counts)'
+    : m.dex > maxDex ? `Dexterity (capped at ${signed(maxDex)} by armor or load)` : 'Dexterity';
+  const dexPart = [dexLabel, dexToAc];
+  const sizePart = [`Size (${sizeName})`, size.acAttack];
+  const naturalParts = [['Natural armor (race)', race.naturalArmor || 0], ['Natural armor (class)', features.naturalArmor], ...fx.parts('ac', ['natural'])];
+  const dodgeParts = cond.loseDexToAc ? [] : [['Dodge (race)', race.dodge || 0], ...feats.filter((f) => f.info?.dodge).map((f) => [featLabel(f.id), f.info.dodge]), ...fx.parts('ac', ['dodge'])];
+  const monkParts = monkAc ? [['Wisdom', Math.max(0, m.wis)], ['Class AC bonus', features.monkAc]] : [];
+  const otherAcParts = [...condParts((x) => x.ac), ...fx.parts('ac', ['!armor', '!shield', '!natural', '!dodge'])];
+  const acMath = {
+    total: shownMath(ac.total, [['Base', 10], ...armorParts, ...shieldParts, dexPart, sizePart, ...naturalParts, ...dodgeParts, ...monkParts, ...otherAcParts]),
+    touch: shownMath(ac.touch, [['Base', 10], dexPart, sizePart, ...dodgeParts, ...monkParts, ...otherAcParts], 'Touch AC leaves out armor, shields and natural armor.'),
+    flatFooted: shownMath(ac.flatFooted, [['Base', 10], ...armorParts, ...shieldParts, keepsDexFlatFooted ? [`${dexLabel} (uncanny dodge keeps it)`, dexToAc] : [dexLabel, Math.min(0, dexToAc)],
+      sizePart, ...naturalParts, ...(keepsDexFlatFooted ? dodgeParts : []), ...monkParts, ...otherAcParts], 'Flat-footed AC leaves out Dexterity and dodge bonuses, unless they’re penalties.'),
+  };
 
   // Saves: class, ability, feats, race, divine grace and conditions.
   const raceSaves = race.saves || {};
@@ -487,6 +542,20 @@ function computeOnce(input) {
   // Initiative is a Dexterity check, so fear and sickness lower it like any ability check.
   let initiative = m.dex + sum(feats.map((f) => f.info?.initiative || 0)) + cond.initiative + cond.abilityChecks
     + (mythic?.initiativeBonus || 0) + (race.initiative || 0) + fx('initiative');
+
+  // The class levels behind base attack and saves: for gestalt, the track with the better number.
+  const trackOf = (key) => {
+    const lists = c.gestalt ? [1, 2].map((n) => classes.filter((k) => (k.track ?? 1) === n)) : [classes];
+    return lists.reduce((a, b) => (trackTotals(b)[key] > trackTotals(a)[key] ? b : a));
+  };
+  const SAVE_AB = { fortitude: 'con', reflex: 'dex', will: 'wis' };
+  const saveMath = Object.fromEntries(Object.keys(SAVE_AB).map((s) => [s, shownMath(saves[s], [
+    ...trackOf(s).map((k) => [`${k.name} ${k.levels} (${k.saves?.[s] === 'good' ? 'good' : 'poor'} save)`, saveFor(k.saves?.[s], k.levels, k.prestige)]),
+    [`${ABILITY_WORDS[SAVE_AB[s]]} modifier`, m[SAVE_AB[s]]], ...feats.filter((f) => f.info?.saves?.[s]).map((f) => [featLabel(f.id), f.info.saves[s]]),
+    [`Race (${race.name})`, raceSaves[s] || 0], ['Divine grace (Charisma)', grace], ...condParts((x) => x.saves, true), ...fx.parts('saves'), ...fx.parts(s),
+  ])]));
+  const initParts = [['Dexterity modifier', m.dex], ...feats.filter((f) => f.info?.initiative).map((f) => [featLabel(f.id), f.info.initiative]),
+    ...condParts((x) => (x.initiative || 0) + (x.abilityChecks || 0), true), ['Mythic', mythic?.initiativeBonus || 0], [`Race (${race.name})`, race.initiative || 0], ...fx.parts('initiative')];
 
   // Combat maneuvers. Monks use their monk level for CMB, and Agile Maneuvers uses Dex if it's better.
   const monkBab = features.monkLevels ? babFor('3/4', features.monkLevels) : 0;
@@ -507,6 +576,14 @@ function computeOnce(input) {
   // Armor limits Dex to AC but not to CMD.
   const cmdDex = cond.loseDexToAc ? Math.min(0, m.dex) : m.dex;
   const cmd = 10 + bab + m.str + cmdDex + size.cmb + dodge + monkAc + acOther + fx('cmd') - negativeLevels;
+  // Parts every melee attack roll shares: conditions, effects, and Power Attack's penalty.
+  const meleeRollParts = [...condParts((x) => (x.attack || 0) + (x.meleeAttack || 0), true), ...fx.parts('attack'), ...fx.parts('attack:melee'), ['Power Attack', -powerAttack]];
+  const rangedRollParts = [...condParts((x) => x.attack, true), ...fx.parts('attack'), ...fx.parts('attack:ranged'), ['Deadly Aim', -deadlyAim]];
+  const cmbMath = shownMath(cmb, [[cmbBab !== bab ? 'Base attack (monk level counts in full)' : 'Base attack', cmbBab],
+    [cmbAbility !== m.str ? 'Dexterity (Agile Maneuvers)' : 'Strength', cmbAbility], [`Size (${sizeName})`, size.cmb],
+    ...condParts((x) => x.attack, true), ...fx.parts('attack'), ...fx.parts('attack:melee'), ['Power Attack', -powerAttack], ...fx.parts('cmb')]);
+  const cmdMath = shownMath(cmd, [['Base', 10], ['Base attack', bab], ['Strength', m.str], [cond.loseDexToAc ? 'Dexterity (lost; only a penalty counts)' : 'Dexterity', cmdDex],
+    [`Size (${sizeName})`, size.cmb], ...dodgeParts, ...monkParts, ...otherAcParts, ...fx.parts('cmd'), [`${negativeLevels} negative level${negativeLevels === 1 ? '' : 's'}`, -negativeLevels]]);
 
   // Speed. Medium and heavy armor slow you down unless your race or armor training says otherwise.
   const slowed = !race.armorDoesNotSlow
@@ -514,15 +591,31 @@ function computeOnce(input) {
   // A form's base speed takes the place of the race's.
   const raceSpeed = form?.land != null ? form.land : race.speed + (race.speedBonus || 0);
   let speed = slowed ? slowedSpeed(raceSpeed) : raceSpeed;
-  if (features.fastMovement && weight !== 'heavy' && carry.load !== 'heavy' && carry.load !== 'overloaded') speed += features.fastMovement;
-  if (features.monkSpeed && !armor && !shield && carry.load === 'light') speed += features.monkSpeed;
+  const speedParts = [[form ? `${form.creature} form` : `Race (${race.name})`, raceSpeed], ['Slowed by medium or heavy armor or load', speed - raceSpeed]];
+  if (features.fastMovement && weight !== 'heavy' && carry.load !== 'heavy' && carry.load !== 'overloaded') {
+    speed += features.fastMovement;
+    speedParts.push(['Fast movement', features.fastMovement]);
+  }
+  if (features.monkSpeed && !armor && !shield && carry.load === 'light') {
+    speed += features.monkSpeed;
+    speedParts.push(['Fast movement (monk)', features.monkSpeed]);
+  }
   // Fleet stacks each time it's taken; the mythic one works in any armor and load.
   const copies = (slug) => feats.filter((f) => f.id.endsWith(`feats/${slug}`)).length;
-  if (weight === 'none' || weight === 'light') speed += 5 * copies('fleet');
+  if (weight === 'none' || weight === 'light') {
+    speed += 5 * copies('fleet');
+    speedParts.push([copies('fleet') > 1 ? `Fleet × ${copies('fleet')}` : 'Fleet', 5 * copies('fleet')]);
+  }
   speed += 5 * copies('fleet/mythic');
+  speedParts.push([copies('fleet/mythic') > 1 ? `Mythic Fleet × ${copies('fleet/mythic')}` : 'Mythic Fleet', 5 * copies('fleet/mythic')]);
   speed += fx('speed');
+  speedParts.push(...fx.parts('speed'));
   // Blinded, entangled and exhausted halve speed, rounded down to a 5-foot square.
-  if (cond.halfSpeed) speed = Math.floor(speed / 10) * 5;
+  if (cond.halfSpeed) {
+    const before = speed;
+    speed = Math.floor(speed / 10) * 5;
+    speedParts.push([`Halved by ${conditions.filter((n) => CONDITIONS[String(n).toLowerCase()]?.halfSpeed).join(' and ')}, to a 5-foot square`, speed - before]);
+  }
   const otherSpeeds = form ? [...form.speeds] : ['swim', 'climb', 'fly'].filter((k) => race[k]).map((k) => `${k} ${race[k]} ft.`);
   if (features.fly && !race.fly && !form) otherSpeeds.push(`fly ${features.fly} ft.`);
   // Speeds other abilities give (a rage power's climb speed) where the character has none of that kind.
@@ -614,7 +707,19 @@ function computeOnce(input) {
     const extra = powers.filter((p) => p.does.damage).map((p) => p.does.damage);
     const bursts = powers.filter((p) => p.does.burst).map((p) => `${p.name.toLowerCase()} adds ${p.does.burst} on a critical`);
     const powerNotes = [...bursts, ...powers.filter((p) => p.does.note).map((p) => `${p.name}: ${p.does.note}`)];
+    // The attack and damage, part by part.
+    const weaponFeats = (key) => feats.filter((f) => f.choice === w.name && f.info?.[key]).map((f) => [featLabel(f.id), f.info[key] === true ? 1 : f.info[key]]);
+    const trainedParts = [['Weapon training', groupBonus(w)], ...classWeapon.map((b) => ['Class weapon bonus', b.attack])];
+    const attackMath = shownMath(bonus, [['Base attack', bab], [`${ABILITY_WORDS[ability] || ability} modifier`, m[ability]], [`Size (${sizeName})`, size.acAttack],
+      ['Enhancement', w.enhancement || 0], ['Masterwork', made.attack], ...weaponFeats('attack'), ...trainedParts,
+      ...(w.ranged ? rangedRollParts : meleeRollParts), ['Not proficient', proficient ? 0 : -4], ['Armor or shield you aren’t proficient with', unskilledArmor]],
+    bab >= 6 ? 'Each extra attack from base attack is 5 lower than the one before.' : undefined);
+    const damageMath = dice ? shownMath(dmgMod, [[w.twoHanded && m.str > 0 ? 'Strength × 1½ (two-handed)' : 'Strength', strDmg], ['Enhancement', w.enhancement || 0], ['Material', made.damage],
+      ...weaponFeats('damage'), ...trainedParts, ...condParts((x) => x.damage), ...fx.parts('damage'),
+      ...(w.ranged ? [...fx.parts('damage:ranged'), ['Deadly Aim', 2 * deadlyAim]] : [...fx.parts('damage:melee'), [w.twoHanded ? 'Power Attack (two-handed)' : 'Power Attack', Math.floor(2 * powerAttack * (w.twoHanded ? 1.5 : 1))]])],
+    `Roll ${dice} and add this.`) : null;
     return {
+      math: { attack: attackMath, ...(damageMath && { damage: damageMath }) },
       name: w.name,
       // "Adamantine katana", and what the material does that the numbers don't show.
       ...((w.material || w.special?.length || (w.enhancement > 0 && w.entryId)) && { label: materialName(w), note: made.note }),
@@ -635,7 +740,10 @@ function computeOnce(input) {
     const bonus = bab + m.str + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack;
     const dmg = m.str + cond.damage + fxDamage + meleeDamage + 2 * powerAttack;
     const damage = `${dice}${dmg ? signed(dmg) : ''}${extraDice}`;
-    attacks.push({ name: 'Unarmed strike', bonus, attacks: iteratives(bonus, bab), damage, crit: '×2' });
+    const unarmedRest = [['Strength modifier', m.str], [`Size (${sizeName})`, size.acAttack], ...meleeRollParts];
+    const unarmedDamage = shownMath(dmg, [['Strength', m.str], ...condParts((x) => x.damage), ...fx.parts('damage'), ...fx.parts('damage:melee'), ['Power Attack', 2 * powerAttack]], `Roll ${dice} and add this.`);
+    attacks.push({ name: 'Unarmed strike', bonus, attacks: iteratives(bonus, bab), damage, crit: '×2',
+      math: { attack: shownMath(bonus, [['Base attack', bab], ...unarmedRest]), damage: unarmedDamage } });
     // Flurry of blows, on a full attack. A monk uses his monk level as his base attack, at −2, with extra attacks at
     // his best bonus (and at −5 and −10 at 8th and 15th level). An unchained monk gets one more attack (two from 11th).
     const flurry = features.notes.some(([, t]) => /^Flurry/.test(t));
@@ -648,7 +756,8 @@ function computeOnce(input) {
       const more = monk ? [top, ...(monk.levels >= 8 ? [top - 5] : []), ...(monk.levels >= 15 ? [top - 10] : [])]
         : [top, ...(unchainedMonk.levels >= 11 ? [top] : [])];
       const all = [...list, ...more].sort((a, b2) => b2 - a);
-      attacks.push({ name: 'Flurry of blows', bonus: top, attacks: all.map(signed).join('/'), damage, crit: '×2', note: 'full attack only, with unarmed strikes and monk weapons' });
+      attacks.push({ name: 'Flurry of blows', bonus: top, attacks: all.map(signed).join('/'), damage, crit: '×2', note: 'full attack only, with unarmed strikes and monk weapons',
+        math: { attack: shownMath(top, [[monk ? 'Monk level as base attack' : 'Base attack', fBab], ...unarmedRest, ['Flurry of blows', monk ? -2 : 0]], 'The first attack; the rest are listed beside it.'), damage: unarmedDamage } });
     }
   }
 
@@ -667,7 +776,8 @@ function computeOnce(input) {
     // Spirit wisps (a rage power) hit with base attack and Charisma, on their own.
     if (nat.hitWith) {
       const hit = bab + m[nat.hitWith];
-      attacks.push({ name: nat.name, bonus: hit, attacks: signed(hit), damage: `${nat.damage}${m[nat.hitWith] ? signed(m[nat.hitWith]) : ''}`, crit: '×2', note: [nat.note, nat.from].filter(Boolean).join('; ') });
+      attacks.push({ name: nat.name, bonus: hit, attacks: signed(hit), damage: `${nat.damage}${m[nat.hitWith] ? signed(m[nat.hitWith]) : ''}`, crit: '×2', note: [nat.note, nat.from].filter(Boolean).join('; '),
+        math: { attack: shownMath(hit, [['Base attack', bab], [`${ABILITY_WORDS[nat.hitWith]} modifier`, m[nat.hitWith]]]), damage: shownMath(m[nat.hitWith], [[ABILITY_WORDS[nat.hitWith], m[nat.hitWith]]], `Roll ${nat.damage} and add this.`) } });
       continue;
     }
     const secondary = withWeapons || nat.secondary;
@@ -685,6 +795,12 @@ function computeOnce(input) {
       damage: `${dice}${dmg ? signed(dmg) : ''}${extraDice}`,
       crit: nat.crit || '×2',
       ...(said && { note: said }),
+      math: {
+        attack: shownMath(bonus, [['Base attack', bab], [natHit !== m.str ? 'Dexterity (Weapon Finesse)' : 'Strength', natHit], [`Size (${sizeName})`, size.acAttack], ...meleeRollParts,
+          [hasFeat('multiattack') ? 'Secondary attack (Multiattack)' : 'Secondary attack', secondary ? -(hasFeat('multiattack') ? 2 : 5) : 0]]),
+        damage: shownMath(dmg, [[secondary && m.str > 0 ? 'Strength × ½ (secondary)' : lone && m.str > 0 ? 'Strength × 1½ (only natural attack)' : 'Strength', strDmg],
+          ...condParts((x) => x.damage), ...fx.parts('damage'), ...fx.parts('damage:melee'), ['Power Attack', pa]], `Roll ${dice} and add this.`),
+      },
     });
   }
 
@@ -695,6 +811,8 @@ function computeOnce(input) {
       const bonus = bab + m.dex + size.acAttack + cond.attack + fxAttack + rangedAttack + (overflow?.attack || 0);
       attacks.push({
         name, bonus, attacks: signed(bonus), damage: blastDamage(kind, kin.levels, m.con, overflow?.damage || 0), crit: '×2',
+        math: { attack: shownMath(bonus, [['Base attack', bab], ['Dexterity modifier', m.dex], [`Size (${sizeName})`, size.acAttack],
+          ...condParts((x) => x.attack, true), ...fx.parts('attack'), ...fx.parts('attack:ranged'), ['Deadly Aim', -deadlyAim], ['Elemental overflow', overflow?.attack || 0]]) },
         note: [kind === 'physical' ? `${type}; range 30 ft.; counts as magic` : `${type}; ranged touch, range 30 ft.; spell resistance applies`,
           overflow?.attack && `includes elemental overflow +${overflow.attack}/+${overflow.damage}`].filter(Boolean).join('; '),
       });
@@ -757,7 +875,20 @@ function computeOnce(input) {
       + fx(`skill:${name}`) + (name !== baseSkill(name) ? fx(`skill:${baseSkill(name)}`) : 0)
       + (idfx.skills[name] || 0);
     const untrained = features.allUntrained || (def.name === 'Knowledge' && features.knowledgeUntrained);
-    return { name, ability: def.ability, ranks, classSkill, total, usable: !(def.trainedOnly && ranks === 0 && !untrained) };
+    const ab = def.ability.toLowerCase();
+    const math = shownMath(total, [['Ranks', ranks], [`${ABILITY_WORDS[ab]} modifier`, m[ab]], ['Class skill (with a rank)', classSkill && ranks > 0 ? 3 : 0],
+      [`Race (${race.name})`, race.skills?.[name] || 0], [`Race (${race.name}, by level)`, Math.floor(level * (race.levelSkills?.[name] || 0))],
+      ['Race (picked skill)', raceSkillChoices.includes(name) ? race.skillChoices.bonus : 0],
+      ['Swim speed', name === 'Swim' && race.swim ? 8 : 0], ['Climb speed', name === 'Climb' && race.climb ? 8 : 0],
+      [`Size (${sizeName})`, name === 'Stealth' ? size.stealth : name === 'Fly' ? size.fly : 0], ['Intimidating Prowess (Strength)', name === 'Intimidate' && hasFeat('intimidating-prowess') ? m.str : 0],
+      ['Class features', features.skills[name] || 0], ['Class features (Knowledge)', def.name === 'Knowledge' ? features.knowledgeBonus : 0],
+      ...feats.filter((f) => f.info?.skillPair?.includes(name)).map((f) => [featLabel(f.id), atTen ? 4 : 2]),
+      ...skillFocusOn.filter((s) => s === name).map(() => ['Skill Focus', atTen ? 6 : 3]),
+      ['Armor check penalty', def.armorCheck ? armorCheck : 0],
+      ...condParts((x) => (x.skills?.all || 0) + (x.skills?.[def.ability] || 0) + (x.skillsNamed?.[name] || 0), true),
+      ...fx.parts('skills'), ...fx.parts(`skill:${name}`), ...(name !== baseSkill(name) ? fx.parts(`skill:${baseSkill(name)}`) : []),
+      ['Vigilante identity', idfx.skills[name] || 0]], atTen && (featBonus ? 'Skill feats give more from 10 ranks on.' : undefined));
+    return { name, ability: def.ability, ranks, classSkill, total, usable: !(def.trainedOnly && ranks === 0 && !untrained), math };
   });
 
   // Situational bonuses: race, feats and class features, with numbers filled in.
@@ -805,7 +936,15 @@ function computeOnce(input) {
   const languages = languagesOf(race, classes, m, c.skills, choices.languages, warnings);
   const spells = spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)));
   // Negative levels lower caster level too.
-  if (negativeLevels) for (const sp of spells) { sp.casterLevel = Math.max(0, sp.casterLevel - negativeLevels); sp.concentration -= negativeLevels; }
+  if (negativeLevels) {
+    const less = (mm, total) => shownMath(total, [...mm.parts, [`${negativeLevels} negative level${negativeLevels === 1 ? '' : 's'}`, -negativeLevels]], mm.note, 'Can’t go below 0');
+    for (const sp of spells) {
+      sp.casterLevel = Math.max(0, sp.casterLevel - negativeLevels);
+      sp.concentration -= negativeLevels;
+      sp.math.casterLevel = less(sp.math.casterLevel, sp.casterLevel);
+      sp.math.concentration = less(sp.math.concentration, sp.concentration);
+    }
+  }
   // Classes that need an alignment: a paladin is lawful good, a barbarian can't be lawful.
   // Beyond Morality (mythic) means no alignment, so none of this applies.
   for (const k of mfx.beyondMorality ? [] : classes) {
@@ -841,6 +980,7 @@ function computeOnce(input) {
     }
     for (const k of d.keep) {
       initiative += k.initiative || 0;
+      initParts.push([k.name, k.initiative || 0]);
       if (k.saves) note('saves', k.saves, k.name);
       else if (!k.precise && !k.initiative) note('other', `${k.name}: ${k.note}`, d.className);
       // Precise strike: the swashbuckler level as precision damage with light or one-handed piercing melee weapons.
@@ -850,6 +990,8 @@ function computeOnce(input) {
           if (!w || !PIERCING.includes(w.name) || !at.damage) continue;
           at.damage = at.damage.replace(/^(\d+d\d+)([+−-]\d+)?/, (all, dice, mod) => `${dice}${signed(Number((mod || '0').replace('−', '-')) + k.precise)}`);
           at.note = [at.note, `includes precise strike +${k.precise}`].filter(Boolean).join('; ');
+          const dm = at.math?.damage;
+          if (dm) at.math.damage = shownMath(dm.total + k.precise, [...dm.parts, ['Precise strike', k.precise]], dm.note);
         }
       }
     }
@@ -1004,6 +1146,23 @@ function computeOnce(input) {
     warnings,
     // A vigilante's identities and the one they're in, or null (see identity.js).
     identity,
+    // What makes each number, for right-clicking it on the sheet (skills, attacks and spells carry their own).
+    math: {
+      hp: hpMath,
+      ac: acMath,
+      saves: saveMath,
+      initiative: shownMath(initiative, initParts),
+      bab: shownMath(bab, trackOf('bab').map((k) => [`${k.name} ${k.levels} (${{ full: 'full', '3/4': '¾' }[k.bab] || '½'} base attack)`, babFor(k.bab, k.levels)]),
+        bab >= 6 ? 'At +6 and up, a full attack adds another attack 5 lower for each 5 points.' : undefined),
+      cmb: cmbMath,
+      cmd: cmdMath,
+      speed: shownMath(speed, speedParts),
+      skillRanks: shownMath(ranksAvailable, [['Class skill ranks a level', sum(perLevel('ranks'))],
+        ['Intelligence modifier each level (at least 1 rank a level)', sum(perLevel('ranks').map((r) => Math.max(1, r + m.int))) - sum(perLevel('ranks'))],
+        [`Race (${race.name})`, (race.bonusSkillRanksPerLevel || 0) * level], ['Favored class', favoredLevels('skill')]]),
+      featSlots: shownMath(featSlots, [['1st level and every odd level', Math.ceil(level / 2)], [`Race (${race.name})`, race.bonusFeat ? 1 : 0],
+        ['Class bonus feats', best('bonusFeats')], ['Mythic tiers', mythic?.featSlots || 0], ['Archetype bonus feats', archFeats]]),
+    },
   };
 }
 

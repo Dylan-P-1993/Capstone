@@ -198,27 +198,35 @@ const STACKS = new Set(['dodge', 'untyped', 'circumstance']);
 /**
  * Adds up the bonuses of every active effect. Returns a function: total(stat) is everything for that stat,
  * and total(stat, types) only counts those bonus types (types starting with ! are left out instead).
+ * total.parts(stat, types) lists what made that total: [[name, value]], with only the biggest of a type that doesn't stack.
  */
 export function sumEffects(effects = []) {
   const byStat = {};
+  const from = {};
   for (const e of effects) {
     for (const b of e.bonuses || []) {
       const types = (byStat[b.stat] ||= {});
+      const names = (from[b.stat] ||= {});
       const type = b.value < 0 ? 'penalty' : b.type;
-      types[type] = STACKS.has(type) || type === 'penalty' ? (types[type] || 0) + b.value : Math.max(types[type] || 0, b.value);
+      const label = [e.name || 'Effect', b.value >= 0 && type && type !== 'untyped' ? `(${type})` : ''].filter(Boolean).join(' ');
+      if (STACKS.has(type) || type === 'penalty') {
+        types[type] = (types[type] || 0) + b.value;
+        (names[type] ||= []).push([label, b.value]);
+      } else if (!(type in types) || b.value > types[type]) {
+        types[type] = Math.max(types[type] || 0, b.value);
+        names[type] = [[label, b.value]];
+      }
     }
   }
-  return (stat, only) => {
-    const types = byStat[stat] || {};
-    return Object.entries(types).reduce((s, [type, n]) => {
-      if (only?.length) {
-        const leaveOut = only.filter((t) => t.startsWith('!')).map((t) => t.slice(1));
-        const keep = only.filter((t) => !t.startsWith('!'));
-        if (leaveOut.includes(type) || (keep.length && !keep.includes(type))) return s;
-      }
-      return s + n;
-    }, 0);
+  const counts = (type, only) => {
+    if (!only?.length) return true;
+    const leaveOut = only.filter((t) => t.startsWith('!')).map((t) => t.slice(1));
+    const keep = only.filter((t) => !t.startsWith('!'));
+    return !(leaveOut.includes(type) || (keep.length && !keep.includes(type)));
   };
+  const total = (stat, only) => Object.entries(byStat[stat] || {}).reduce((s, [type, n]) => (counts(type, only) ? s + n : s), 0);
+  total.parts = (stat, only) => Object.entries(from[stat] || {}).filter(([type]) => counts(type, only)).flatMap(([, list]) => list).filter(([, n]) => n);
+  return total;
 }
 
 /** Bonuses written out, like "+4 armor AC, +1 attack". */
