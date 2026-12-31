@@ -1,4 +1,5 @@
 // Rows of boxes for abilities used so many times a day, on a character's sheet and a companion's.
+import { mathProps } from './math.js';
 
 // Pools bigger than this show a count with buttons instead of a box for each use.
 const MOST_BOXES = 30;
@@ -44,7 +45,7 @@ export default function DailyUses({ list, canEdit, onUsed }) {
                   </span>
                 )
               )}
-              <span className="daily-left small">{left}/{amount(a.max, a.unit)}{a.stored && ` stored${a.lasting ? ', kept through Rest' : ''}`}</span>
+              <span className="daily-left small">{left}/<span {...mathProps(`${a.name}: most a day`, a.math)}>{amount(a.max, a.unit)}</span>{a.stored && ` stored${a.lasting ? ', kept through Rest' : ''}`}</span>
             </li>
           );
         })}

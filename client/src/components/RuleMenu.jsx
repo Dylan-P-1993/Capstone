@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RULE_TARGETS, ruleUrl } from '../rules/ruleRef.js';
 
@@ -32,6 +32,7 @@ export default function RuleMenu() {
   const navigate = useNavigate();
   const first = useRef(null);
   const press = useRef(null);
+  const box = useRef(null);
 
   useEffect(() => {
     const open = (target, x, y) => {
@@ -121,11 +122,20 @@ export default function RuleMenu() {
     };
   }, [menu]);
 
+  // Moves the menu up or left when it would run off the window.
+  useLayoutEffect(() => {
+    const r = menu && box.current?.getBoundingClientRect();
+    if (!r) return;
+    const x = Math.max(8, Math.min(menu.x, window.innerWidth - r.width - 8));
+    const y = Math.max(8, Math.min(menu.y, window.innerHeight - r.height - 8));
+    if (x !== menu.x || y !== menu.y) setMenu({ ...menu, x, y });
+  }, [menu]);
+
   if (!menu) return null;
   if (menu.math) {
     const { title, parts, total, bonus, note } = menu.math;
     return (
-      <div className="rule-menu math-menu" role="dialog" aria-label={`How ${title} is worked out`} style={{ left: menu.x, top: menu.y }}>
+      <div ref={box} className="rule-menu math-menu" role="dialog" aria-label={`How ${title} is worked out`} style={{ left: menu.x, top: menu.y }}>
         <p className="rule-menu-label">{title}</p>
         <p className="math-equation">{equation(menu.math)}</p>
         <table className="math-lines">
@@ -156,7 +166,7 @@ export default function RuleMenu() {
     setMenu(null);
   };
   return (
-    <div className="rule-menu" role="menu" aria-label={`Rules for ${menu.label}`} style={{ left: menu.x, top: menu.y }}>
+    <div ref={box} className="rule-menu" role="menu" aria-label={`Rules for ${menu.label}`} style={{ left: menu.x, top: menu.y }}>
       <p className="rule-menu-label">{menu.label}</p>
       <button type="button" role="menuitem" ref={first} onClick={view}>View <span className="muted small">in a new tab</span></button>
       <button type="button" role="menuitem" onClick={here}>Open here</button>

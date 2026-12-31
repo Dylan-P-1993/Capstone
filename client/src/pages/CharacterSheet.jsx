@@ -666,7 +666,7 @@ function Mythic({ mythic: m, names, canEdit, onPower, rulesBase }) {
 
       <div className="mythic-power">
         <div>
-          <span className="power-left">{left}</span> <span className="muted">/ {m.powerMax} mythic power left today</span>
+          <span className="power-left">{left}</span> <span className="muted">/ <span {...mathProps('Mythic power a day', m.powerMath)}>{m.powerMax}</span> mythic power left today</span>
           <span className="power-pips" aria-hidden="true">
             {Array.from({ length: m.powerMax }, (_, i) => <span key={i} className={i < left ? 'pip full' : 'pip'} />)}
           </span>
