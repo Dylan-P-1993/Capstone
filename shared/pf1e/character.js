@@ -3,7 +3,7 @@
 import { RACES, SIZE, applyRace } from './races.js';
 import { picksWanted, raceWithOptions } from './racialTraits.js';
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
-import { missingChoices, optionFeatures, pickedOptions } from './classOptions.js';
+import { classChoices, missingChoices, optionFeatures, pickedOptions, withFeatPicks } from './classOptions.js';
 import { materialArmor, materialName, materialWeapon } from './materials.js';
 import { sumConditions } from './conditions.js';
 import { nonlethalCondition } from './nonlethal.js';
@@ -269,7 +269,9 @@ export function computeCharacter(c) {
   return { ...computeOnce({ ...c, conditions: [...(c.conditions || []), auto] }), autoConditions: [{ name: auto, why: 'nonlethal damage' }] };
 }
 
-function computeOnce(c) {
+function computeOnce(input) {
+  // Feats like Extra Hex add a pick to a class's choices (see classOptions.js).
+  const c = { ...input, classes: withFeatPicks(input.classes || [], input.feats || []) };
   const choices = c.choices || {};
   // The race with any heritage and alternate racial traits worked in (see racialTraits.js).
   const race = raceWithOptions(c.race || RACES[c.raceId] || { name: 'Unknown', size: 'Medium', speed: 30 }, c.raceId, choices);
@@ -330,6 +332,8 @@ function computeOnce(c) {
   for (const g of gifts) for (const n of g.notes || []) note('skills', n, g.name);
   // A kineticist's elemental overflow: with burn, size bonuses to her physical scores (see kineticist.js).
   const kin = classes.find((k) => /classes\/kineticist$/.test(k.id) && k.levels > 0);
+  // Infusions picked with Extra Wild Talent count as infusions too.
+  const infusionIds = new Set(kin ? classChoices(kin, choices).find((g) => g.key === 'infusion')?.options.map((o) => o.id) || [] : []);
   const kinBurn = kin ? Math.max(0, Number(c.dailyUsed?.[`${kin.id}:burn`]) || 0) : 0;
   const overflowOrder = [...new Set([...(Array.isArray(choices.overflow) ? choices.overflow : []).filter((a) => ['str', 'dex', 'con'].includes(a)), 'dex', 'con', 'str'])];
   const overflow = kin && !replacedBy(pickedArchetypes(kin, choices)).some((r) => r.base === 'elemental overflow') ? overflowOf(kin.levels, kinBurn, overflowOrder) : null;
@@ -899,7 +903,7 @@ function computeOnce(c) {
     // A kinetic blast with an infusion picked: it adds the infusion's burn (less infusion specialization).
     ...(kin ? [{
       key: 'kinetic-blast', name: 'Kinetic blast', from: kin.name, classId: kin.id, daily: 'Burn', instant: true, burnCost: true, gather: gatherOptions(kin.levels),
-      options: infusionOptions(pickedOptions(kin, choices).filter((o) => o.group.key === 'infusion')
+      options: infusionOptions(pickedOptions(kin, choices).filter((o) => o.group.key === 'infusion' || (o.group.mixed && infusionIds.has(o.option.id)))
         .map(({ option }) => ({ name: option.name, text: option.features.map((f) => featureAt(f.fx, kin.levels, m)?.text || '').join(' ') })), kin.levels),
       note: 'pick an infusion and how you gathered power, and the burn left is added for you; gathering needs both hands free, and damage before the blast means a concentration check (DC 10 + damage + the blast’s level) or that burn anyway',
       ...(bufferRow && { buffer: { key: bufferRow.key, left: bufferRow.max - bufferRow.used } }),

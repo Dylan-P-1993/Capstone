@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCharacter } from '../../shared/pf1e/character.js';
-import { classChoices, classOptionProblems, missingChoices, optionFeatures, pickedOptions } from '../../shared/pf1e/classOptions.js';
+import { classChoices, classOptionProblems, missingChoices, optionFeatures, pickedOptions, withFeatPicks } from '../../shared/pf1e/classOptions.js';
 import { checkBuild } from '../../shared/pf1e/build.js';
 import { RACES } from '../../shared/pf1e/races.js';
 import { classOptionGroups, htmlTree } from '../src/lib/classOptions.js';
@@ -133,6 +133,42 @@ test('talents fill one slot each at the levels they come, and some need a level 
   // Picks for a class the character no longer has, and classes whose options haven't loaded, are left alone.
   assert.deepEqual(classOptionProblems([{ ...r4, optionGroups: undefined }], { classOptions: { [ROGUE]: { talent: ['talent/nope'] } } }), []);
   assert.deepEqual(classOptionProblems([r4], { classOptions: 'bad' }), ['The class choices aren’t valid.']);
+});
+
+test('Extra Hex and other Extra feats add a pick each time they are taken', () => {
+  const WITCH = 'pf1e:apg:classes/witch';
+  const witch = {
+    id: WITCH, name: 'Witch', levels: 1, hitDie: 'd6', bab: '1/2', saves: { will: 'good' }, classSkills: [], skillRanksPerLevel: 2,
+    optionGroups: [{ key: 'hex', label: 'Hexes', path: false, slots: [1, 2, 4].map((level) => ({ level, feature: 'Hex' })),
+      options: ['evil-eye', 'slumber', 'cackle'].map((n) => ({ id: `hex/${n}`, name: n, features: [{ name: n, level: 1, fx: { lines: [], vals: [] } }] })) }],
+  };
+  const EXTRA_HEX = 'pf1e:apg:feats/extra-hex';
+  const [one] = withFeatPicks([witch], [EXTRA_HEX]);
+  assert.deepEqual(classChoices(one, {})[0].slots, [{ level: 1, feature: 'Hex' }, { level: 1, feat: 'Extra Hex' }]);
+  const [two] = withFeatPicks([witch], [{ id: EXTRA_HEX, choice: '' }, { id: EXTRA_HEX, choice: '' }]);
+  assert.equal(classChoices(two, {})[0].slots.length, 3);
+  const choices = { classOptions: { [WITCH]: { hex: ['hex/evil-eye', 'hex/slumber'] } } };
+  assert.deepEqual(pickedOptions(one, choices).map((p) => p.option.name), ['evil-eye', 'slumber']);
+  assert.deepEqual(missingChoices(one, {}), ['Witch: choose 2 more hexes.']);
+  // A feat for another class's choice adds nothing.
+  assert.equal(withFeatPicks([witch], ['pf1e:apg:feats/extra-rage-power'])[0].extraPicks, undefined);
+
+  // On the sheet: the second hex counts, and an unfilled one is asked for.
+  const human = { raceId: 'pf1e:crb:races/humans', racialBonus: 'int', abilities: { str: 10, dex: 14, con: 12, int: 16, wis: 12, cha: 10 } };
+  const sheet = computeCharacter({ ...human, classes: [witch], feats: [EXTRA_HEX], choices: { classOptions: { [WITCH]: { hex: ['hex/evil-eye'] } } } });
+  assert.ok(sheet.warnings.includes('Witch: choose 1 more hex.'));
+  const full = computeCharacter({ ...human, classes: [witch], feats: [EXTRA_HEX], choices });
+  assert.ok(!full.warnings.some((w) => /hex/i.test(w)));
+
+  // Builds may list Extra Hex twice, but not a feat taken only once.
+  const build = { name: 'Hag', ...human, classes: [{ id: WITCH, levels: 1 }], skills: {}, items: [], choices: {} };
+  const byId = { [WITCH]: witch };
+  const races = { 'pf1e:crb:races/humans': { id: 'pf1e:crb:races/humans', ...RACES['pf1e:crb:races/humans'] } };
+  const once = /only be chosen once/;
+  assert.ok(!checkBuild({ ...build, feats: [EXTRA_HEX, EXTRA_HEX] }, byId, races).problems.some((p) => once.test(p)));
+  assert.ok(checkBuild({ ...build, feats: ['pf1e:crb:feats/dodge', 'pf1e:crb:feats/dodge'] }, byId, races).problems.some((p) => once.test(p)));
+  const picked = checkBuild({ ...build, feats: [EXTRA_HEX], choices: { classOptions: { [WITCH]: { hex: ['hex/evil-eye', 'hex/evil-eye'] } } } }, byId, races);
+  assert.ok(picked.problems.includes('Witch: each of the hexes can only be picked once.'));
 });
 
 test('picked options change the sheet: class skills, bonus feats and the abilities list', () => {

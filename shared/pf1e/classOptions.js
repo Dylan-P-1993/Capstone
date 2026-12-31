@@ -19,6 +19,62 @@ function limited(cls, g, picks) {
   return g.options.filter((o) => (listed.has(nameKey(o.name)) ? mine.has(nameKey(o.name)) : !g.limit.only));
 }
 
+// Feats that give one more pick of a class's choice each time they're taken: feat -> [[class, group], ...].
+// A feat goes to the first class the character has that offers the choice.
+export const FEAT_PICKS = {
+  'extra-hex': [['witch', 'hex'], ['shaman', 'hex']],
+  'extra-rage-power': [['barbarian', 'ragePower'], ['barbarian-unchained', 'ragePower'], ['skald', 'ragePower']],
+  'extra-rogue-talent': [['rogue', 'talent'], ['rogue-unchained', 'talent'], ['shadowdancer', 'talent']],
+  'extra-unchained-rogue-talent': [['rogue-unchained', 'talent']],
+  'extra-ninja-trick': [['ninja', 'trick']],
+  'extra-discovery': [['alchemist', 'discovery']],
+  'extra-revelation': [['oracle', 'revelation']],
+  'extra-arcana': [['magus', 'arcana']],
+  'extra-mercy': [['paladin', 'mercy']],
+  'extra-investigator-talent': [['investigator', 'talent']],
+  'extra-slayer-talent': [['slayer', 'talent']],
+  'extra-arcanist-exploit': [['arcanist', 'exploit']],
+  'extra-amplification': [['psychic', 'amplification']],
+  'extra-focus-power': [['occultist', 'focusPower']],
+  // An infusion or a utility wild talent, so it gets its own list of both.
+  'extra-wild-talent': [['kineticist', 'wildTalent']],
+};
+// Picks a feat gives that can come from more than one of the class's lists.
+const MIXED = { wildTalent: { label: 'Extra wild talents', from: ['infusion', 'utility'] } };
+
+const slugOf = (id) => String(id || '').split('/').pop();
+const featName = (slug) => slug.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+/** Whether a class offers a choice at its level, counting an oracle's revelations under its mystery. */
+function offers(cls, key) {
+  if (MIXED[key]) return MIXED[key].from.some((k) => offers(cls, k));
+  return (cls.optionGroups || []).some((g) => (g.key === key ? g.slots : g.sub?.key === key ? g.sub.slots : []).some((s) => s.level <= cls.levels));
+}
+
+/**
+ * The classes with the picks their feats add: each gets extraPicks { groupKey: [feat name, ...] }. feats are ids or
+ * { id }, like a build's feats.
+ */
+export function withFeatPicks(classes = [], feats = []) {
+  const extra = new Map();
+  for (const f of feats) {
+    const slug = slugOf(typeof f === 'string' ? f : f?.id);
+    if (!String(typeof f === 'string' ? f : f?.id).includes('feats/') || !FEAT_PICKS[slug]) continue;
+    for (const [name, key] of FEAT_PICKS[slug]) {
+      const cls = classes.find((k) => slugOf(k?.id) === name && offers(k, key));
+      if (!cls) continue;
+      const mine = extra.get(cls.id) || {};
+      mine[key] = [...(mine[key] || []), featName(slug)];
+      extra.set(cls.id, mine);
+      break;
+    }
+  }
+  return classes.map((k) => (extra.has(k?.id) ? { ...k, extraPicks: extra.get(k.id) } : k));
+}
+
+/** One slot per feat, after the class's own: { level, feat }, at the level the choice first came. */
+const featSlots = (cls, key, slots) => (cls.extraPicks?.[key] || []).map((feat) => ({ level: slots[0]?.level || 1, feat }));
+
 /** The picks saved for one class: { groupKey: [ids] }. */
 const picksFor = (cls, choices = {}) => choices.classOptions?.[cls?.id] || {};
 
@@ -35,14 +91,20 @@ export function classChoices(cls, choices = {}) {
   for (const g of cls.optionGroups) {
     const slots = g.slots.filter((s) => s.level <= cls.levels && !(g.path && replaced.some((r) => covers(r, s.feature))));
     if (!slots.length) continue;
-    out.push({ key: g.key, label: g.label, path: g.path, slots, options: g.limit ? limited(cls, g, picks) : g.options });
+    out.push({ key: g.key, label: g.label, path: g.path, slots: [...slots, ...(g.path ? [] : featSlots(cls, g.key, slots))], options: g.limit ? limited(cls, g, picks) : g.options });
     if (!g.sub) continue;
     // The sub-choice's options are the picked option's own list, like the revelations of the mystery picked.
     const parent = g.options.find((o) => o.id === picks[g.key]?.[0]);
     const subSlots = g.sub.slots.filter((s) => s.level <= cls.levels);
     if (parent?.sub?.[g.sub.key]?.length && subSlots.length) {
-      out.push({ key: g.sub.key, label: g.sub.label, path: false, slots: subSlots, options: parent.sub[g.sub.key], of: parent.name });
+      out.push({ key: g.sub.key, label: g.sub.label, path: false, slots: [...subSlots, ...featSlots(cls, g.sub.key, subSlots)], options: parent.sub[g.sub.key], of: parent.name });
     }
+  }
+  // A feat's pick from more than one list, like Extra Wild Talent's infusion or utility talent.
+  for (const [key, mix] of Object.entries(MIXED)) {
+    const lists = out.filter((g) => mix.from.includes(g.key));
+    const slots = featSlots(cls, key, lists[0]?.slots || []);
+    if (lists.length && slots.length) out.push({ key, label: mix.label, path: false, slots, options: lists.flatMap((g) => g.options), mixed: true });
   }
   return out;
 }

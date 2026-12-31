@@ -2,7 +2,7 @@
 import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
 import { racesById, borrowedTables, withSpellTable, classesWithOptions } from './characterBuild.js';
-import { pickedOptions } from '../../../shared/pf1e/classOptions.js';
+import { pickedOptions, withFeatPicks } from '../../../shared/pf1e/classOptions.js';
 import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
@@ -148,7 +148,7 @@ export async function loadCharacter(db, id) {
     unidentified: items.rows.filter((i) => !i.identified).map(itemFromRow),
     // What each class has given so far, from its class table, like Bonus feat at 1st and Bravery +1 at 2nd,
     // with any archetype's features in place of the ones they replace.
-    classFeatures: input.classes.map((c) => {
+    classFeatures: withFeatPicks(input.classes, input.feats).map((c) => {
       const picked = pickedArchetypes(c, ch.choices || {});
       const table = classes.rows.find((r) => r.class_id === c.id)?.data?.progression?.features || [];
       // The options picked for each choice, like "Bloodline: Draconic".

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { classChoices } from '../../../shared/pf1e/classOptions.js';
+import { classChoices, withFeatPicks } from '../../../shared/pf1e/classOptions.js';
 
 const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 // Options read from a heading in a class's page have ids like "pf1e:crb:classes/sorcerer#draconic": the page is the entry.
@@ -11,7 +11,10 @@ const entryOf = (id) => id.split('#')[0];
  */
 export default function ClassChoices({ cls, levels, build, update, fresh = null, loading = false }) {
   if (loading && !cls.optionGroups) return <p className="muted small">Reading {cls.name.toLowerCase()} choices…</p>;
-  const groups = classChoices({ ...cls, levels }, build.choices);
+  // Feats like Extra Hex add picks, so the class is looked at alongside the build's other classes and feats.
+  const others = (build.classes || []).filter((k) => k.id !== cls.id);
+  const [me] = withFeatPicks([{ ...cls, levels }, ...others], build.feats || []);
+  const groups = classChoices(me, build.choices);
   if (!groups.length) return null;
   const mine = build.choices.classOptions?.[cls.id] || {};
   const setPick = (group, i, id) => {
@@ -36,7 +39,7 @@ export default function ClassChoices({ cls, levels, build, update, fresh = null,
             return (
               <div key={i} className={`choice-slot ${fresh === slot.level ? 'fresh' : ''}`}>
                 <label className="inline-label">
-                  {g.slots.length > 1 || slot.level > 1 ? `${ordinal(slot.level)} level` : 'Pick'}
+                  {slot.feat || (g.slots.length > 1 || slot.level > 1 ? `${ordinal(slot.level)} level` : 'Pick')}
                   <select value={id} onChange={(e) => setPick(g, i, e.target.value)} aria-label={`${cls.name} ${g.label.toLowerCase()} ${i + 1}`}>
                     <option value="">Choose…</option>
                     {open.map((o) => (
