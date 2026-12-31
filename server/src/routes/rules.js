@@ -203,6 +203,18 @@ async function classFeature(name, classId) {
   return any.rows[0] ? { id: any.rows[0].id } : null;
 }
 
+// GET /api/rules/spell-list?list=psychic&level=0  ->  { spells: [{ id, name }] }, A to Z
+// The spells one class's list has at one level, for a feat like Psychic Adept that picks one.
+router.get('/spell-list', wrap(async (req, res) => {
+  const list = textFilter(req.query.list, 'List', 40);
+  if (!list) throw new HttpError(400, 'Say which spell list');
+  const level = numberFilter(req.query.level, 0, 0, 9);
+  const { rows } = await query(
+    `SELECT id, name FROM rule_entries WHERE kind = 'spell' AND owner_id IS NULL AND data->'levels' @> $1::jsonb ORDER BY name LIMIT 500`,
+    [JSON.stringify([{ list, level }])]);
+  res.json({ spells: rows });
+}));
+
 // GET /api/rules/find?kind=skill|condition|spell|class-feature|any&name=...&classId=...  ->  { id, anchor? }
 // Finds the entry for something named on a sheet or in a fight, so "View" can open its rules. 404 if there's none.
 router.get('/find', wrap(async (req, res) => {

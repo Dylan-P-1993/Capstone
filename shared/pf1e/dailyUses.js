@@ -124,7 +124,7 @@ export function usesByPower(name, text, x = {}) {
  * so uses spent are kept by it. used is how many are spent today (from usedToday, { key: n }).
  */
 export function dailyUses({ classes = [], replacedFor = () => [], covers = () => false, m, scores = {}, raceName = '', level = 1,
-  raceTraits = [], traitSpells = [], featIds = [], worked = [], spells = [], usedToday = {}, buffer = null }) {
+  raceTraits = [], traitSpells = [], featIds = [], featSpells = [], worked = [], spells = [], usedToday = {}, buffer = null }) {
   const out = [];
   const push = (key, name, from, max, unit) => {
     if (!(max > 0)) return;
@@ -188,6 +188,9 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
     if (!a && feat === 'extra-lay-on-hands') { const t = out.find((x) => /touch of corruption/i.test(x.name)); if (t) t.max += by * times; }
     if (a) a.max += by * times;
   }
+
+  // A spell a feat lets the character cast so many times a day, like Psychic Adept's knack.
+  for (const s of featSpells) push(`feat:${slug(s.feat)}:${slug(s.name)}`, s.name, `${s.from}, DC ${s.dc}, caster level ${level}`, s.perDay, 'uses');
 
   // An alternate racial trait or heritage can replace the race's spell-like abilities, ferocity or luck.
   const gone = raceTraits.flatMap((t) => t.replaces || []).join('|').toLowerCase();

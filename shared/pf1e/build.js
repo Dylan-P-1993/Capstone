@@ -159,6 +159,7 @@ export function checkBuild(build, classesById, racesById = RACES) {
       if (kind === 'skill' && choice && !isKnownSkill(choice)) problems.push(`${featLabel(f.id)}: unknown skill ${choice}.`);
       if (kind === 'weapon' && choice.length > 60) problems.push(`${featLabel(f.id)}: that weapon name is too long.`);
       if (kind === 'school' && choice && !SPELL_SCHOOLS.includes(choice)) problems.push(`${featLabel(f.id)}: unknown school.`);
+      if (kind === 'spell' && choice.length > 60) problems.push(`${featLabel(f.id)}: that spell name is too long.`);
       if (!kind && choice) problems.push(`${featLabel(f.id)} doesn’t take a choice.`);
     }
   }

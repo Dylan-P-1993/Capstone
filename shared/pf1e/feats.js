@@ -1,5 +1,6 @@
 // Core Rulebook feats that change numbers on the sheet, matched by the last part of the feat's id.
-// `choice` says what the player picks when taking the feat: a skill, a weapon or a spell school.
+// `choice` says what the player picks when taking the feat: a skill, a weapon, a spell school or a spell.
+// A `spell` feat names the list and level it's picked from, and how many times a day it's cast.
 // Effects that only apply sometimes have a `note`, which can use {bab}, {pa} and other numbers the sheet fills in.
 
 // Feats that give +2 on two skills, rising to +4 once that skill has 10 ranks.
@@ -83,6 +84,10 @@ export const FEATS = {
   'greater-trip': { note: ['cmd', 'Greater Trip: another +2 to trip'] },
   'stand-still': { note: ['cmd', 'Stand Still: stop a foe’s movement with a combat maneuver check'] },
   'lunge': { note: ['attack', 'Lunge: +5 ft. reach until your next turn, −2 AC'] },
+
+  // A psychic spell cast as a spell-like ability, a different one each time the feat is taken.
+  'psychic-adept': { choice: 'spell', spell: { list: 'psychic', level: 0, perDay: 3, dc: 10 } },
+  'psychic-disciple': { choice: 'spell', spell: { list: 'psychic', level: 1, perDay: 2, dc: 11 } },
 };
 
 /** The feat's numbers from its rules library id, or null if it doesn't change the sheet. */
@@ -91,7 +96,7 @@ export function featInfo(featId) {
   return String(featId).includes('feats/') ? FEATS[slug] || null : null;
 }
 
-/** What a feat asks the player to choose ('skill', 'weapon' or 'school'), or null. */
+/** What a feat asks the player to choose ('skill', 'weapon', 'school' or 'spell'), or null. */
 export const featChoice = (featId) => featInfo(featId)?.choice || null;
 
 export const SPELL_SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation'];

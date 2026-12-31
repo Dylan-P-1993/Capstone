@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useApi } from '../hooks/useApi.js';
 import { KNOWLEDGES, SKILLS } from '../../../shared/pf1e/character.js';
 import { GEAR_GROUPS, WEAPON_GROUP_NAMES } from '../../../shared/pf1e/equipment.js';
-import { SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
+import { featInfo, SPELL_SCHOOLS } from '../../../shared/pf1e/feats.js';
 import { TERRAINS, needsTerrain, raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { classFeatures } from '../../../shared/pf1e/classFeatures.js';
 import { signed } from './format.js';
@@ -227,8 +227,9 @@ export function WeaponTraining({ build, update }) {
   );
 }
 
-/** The choice a feat needs: a skill, a weapon or a school of magic. */
-export function FeatChoiceInput({ kind, build, value, onChange, label }) {
+/** The choice a feat needs: a skill, a weapon, a school of magic or a spell. taken: spells other copies of the feat picked. */
+export function FeatChoiceInput({ kind, featId, build, value, onChange, label, taken = [] }) {
+  if (kind === 'spell') return <FeatSpellInput spell={featInfo(featId)?.spell} value={value} onChange={onChange} label={label} taken={taken} />;
   const option = (n) => (
     <option key={n} value={n}>
       {n}
@@ -255,6 +256,19 @@ export function FeatChoiceInput({ kind, build, value, onChange, label }) {
     <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
       <option value="">Choose a {kind}…</option>
       {list.map(option)}
+    </select>
+  );
+}
+
+/** A spell from one list and level, like Psychic Adept's knack, leaving out ones other copies took. */
+function FeatSpellInput({ spell, value, onChange, label, taken }) {
+  const { data } = useApi(spell ? `/rules/spell-list?${new URLSearchParams({ list: spell.list, level: spell.level })}` : null);
+  const names = (data?.spells || []).map((s) => s.name).filter((n) => n === value || !taken.includes(n));
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+      <option value="">{spell?.level ? `Choose a ${ORDINALS[spell.level]}-level ${spell.list} spell…` : `Choose a 0-level ${spell?.list || ''} spell…`}</option>
+      {value && !names.includes(value) && <option value={value}>{value}</option>}
+      {names.map((n) => <option key={n} value={n}>{n}</option>)}
     </select>
   );
 }

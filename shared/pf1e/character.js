@@ -825,7 +825,10 @@ function computeOnce(input) {
     classes, m: mDaily, scores, level, raceName: race.name, raceTraits: race.chosenTraits || [], usedToday: c.dailyUsed || {},
     traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
     replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
-    featIds: feats.map((f) => f.id), spells, buffer: buffer && { classId: kin.id, from: kin.name, ...buffer },
+    featIds: feats.map((f) => f.id), spells,
+    // Psychic Adept and the like: the spell picked, its uses a day and its save DC (from Intelligence).
+    featSpells: feats.filter((f) => f.info?.spell && f.choice).map((f) => ({ feat: f.id.split('/').pop(), name: f.choice, from: featLabel(f.id), perDay: f.info.spell.perDay, dc: f.info.spell.dc + m.int })),
+    buffer: buffer && { classId: kin.id, from: kin.name, ...buffer },
     worked: [...dailyTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
   });
   // Panache and grit deeds: the ones that work with a point left go into the numbers; the rest spend points (see deeds.js).

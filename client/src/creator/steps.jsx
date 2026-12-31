@@ -595,7 +595,8 @@ export function FeatsStep({ build, update, sheet }) {
                 {name}
               </Link>
               {kind && (
-                <FeatChoiceInput kind={kind} build={build} value={choice} onChange={(v) => setChoice(i, v)} label={`${name}: choose ${aOrAn(kind)} ${kind}`} />
+                <FeatChoiceInput kind={kind} featId={id} build={build} value={choice} onChange={(v) => setChoice(i, v)} label={`${name}: choose ${aOrAn(kind)} ${kind}`}
+                  taken={build.feats.filter((f, n) => n !== i && f.id === id).map((f) => f.choice)} />
               )}
               <button type="button" className="link-button" onClick={() => remove(i)} aria-label={`Remove ${name}${choice ? ` (${choice})` : ''}`}>
                 Remove

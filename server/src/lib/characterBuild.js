@@ -12,6 +12,8 @@ import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES, SPELL_STATS } from '../../../shared/pf1e/magic.js';
 import { spellTableFromHtml } from '../../../shared/pf1e/spellTable.js';
+import { featInfo } from '../../../shared/pf1e/feats.js';
+import { featLabel } from '../../../shared/pf1e/words.js';
 import { HttpError } from './http.js';
 
 // The classes never change while the server runs, so they're loaded once.
@@ -201,6 +203,15 @@ export async function validateBuild(db, build) {
     const ids = [...new Set(input.feats.map((f) => f.id))];
     const { rows } = await db.query("SELECT id FROM rule_entries WHERE kind = 'feat' AND id = ANY($1)", [ids]);
     if (rows.length !== ids.length) problems.push('One of the feats isn’t in the rules library.');
+  }
+  // A feat like Psychic Adept picks a spell from one list at one level.
+  for (const f of problems.length ? [] : input.feats) {
+    const spell = featInfo(f.id)?.spell;
+    if (!spell || !f.choice) continue;
+    const { rows } = await db.query(
+      "SELECT 1 FROM rule_entries WHERE kind = 'spell' AND lower(name) = lower($1) AND data->'levels' @> $2::jsonb LIMIT 1",
+      [f.choice, JSON.stringify([{ list: spell.list, level: spell.level }])]);
+    if (!rows[0]) problems.push(`${featLabel(f.id)}: ${f.choice} isn’t a ${spell.level ? `${['0', '1st', '2nd', '3rd'][spell.level]}-level` : '0-level'} ${spell.list} spell.`);
   }
   const mythic = input?.choices.mythic;
   if (!problems.length && mythic) {
