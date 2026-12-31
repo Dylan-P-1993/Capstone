@@ -4,6 +4,7 @@
 import { pool } from './index.js';
 import { migrate } from './migrate.js';
 import { seedArchetypes, seedClassOptions, seedExtras, seedRules } from './seedRules.js';
+import { addSpellLevels } from './spellLists.js';
 
 const command = process.argv[2];
 const commands = {
@@ -13,6 +14,7 @@ const commands = {
     await seedExtras(client);
     await seedClassOptions(client);
     await seedArchetypes(client);
+    await addSpellLevels(client);
   },
   reset: async (client) => {
     if (process.env.NODE_ENV === 'production') throw new Error('Refusing to reset a production database');
@@ -23,6 +25,7 @@ const commands = {
     await seedExtras(client);
     await seedClassOptions(client);
     await seedArchetypes(client);
+    await addSpellLevels(client);
   },
 };
 

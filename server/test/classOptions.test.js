@@ -387,3 +387,32 @@ test('hunter animal foci and shifter aspects read with their numbers', async () 
   const removed = JSON.parse((await import('node:fs')).readFileSync(new URL('../data/pf1e-removed.json', import.meta.url), 'utf8'));
   assert.ok(removed.includes('pf1e:pu:abilities/certainty/acrobatics') && removed.includes('pf1e:uw:abilities/favored-class-bonus-output/movement-bonus'));
 });
+
+test('a shaman’s hexes come at 2nd, 4th and 8th level; an unsworn shaman’s wandering spirits at 2nd and 6th, and minor spirit hexes', () => {
+  const hexes = [{ id: 'h/ward', name: 'Ward', features: [{ name: 'Ward', fx: {} }] }, { id: 'h/evil-eye', name: 'Evil Eye', features: [{ name: 'Evil Eye', fx: {} }] }];
+  const spirit = { id: 's/heavens', name: 'Heavens', hexes: ['Starburn'], features: [{ name: 'Stardust', level: 4, part: 'spirit', fx: {} }, { name: 'Void Adaptation', level: 12, part: 'greater', fx: {} }] };
+  const bones = { ...spirit, id: 's/bones', name: 'Bones' };
+  const slots = (levels, feature) => levels.map((level) => ({ level, feature }));
+  const shaman = (archetypes = []) => ({
+    id: 'pf1e:acg:classes/shaman', name: 'Shaman', levels: 6,
+    archetypes: [{ id: 'pf1e:acg:archetypes/shaman/unsworn-shaman', name: 'Unsworn Shaman', features: [{ name: 'Minor Spirit', replaces: ['spirit'] }, { name: 'Wandering Spirit', replaces: ['wandering hex'] }] }],
+    optionGroups: [
+      { key: 'spirit', label: 'Spirit', path: true, slots: slots([1], 'spirit'), options: [spirit, bones] },
+      { key: 'wanderingSpirit', label: 'Wandering spirit', path: true, slots: slots([4], 'wandering spirit'), options: [spirit, bones] },
+      { key: 'hex', label: 'Hexes', path: false, slots: slots([2, 4, 8, 10], 'Hexes'), options: hexes },
+      { key: 'wanderingHex', label: 'Wandering hexes', path: false, slots: slots([6, 14], 'wandering hex'), options: hexes },
+      { key: 'minorSpirit', label: 'Minor spirit hexes', path: false, archetype: 'unsworn-shaman', slots: slots([1, 4, 8], 'minor spirit'), options: hexes },
+    ],
+    ...(archetypes.length && { picked: archetypes }),
+  });
+  const plain = classChoices(shaman(), {});
+  assert.deepEqual(plain.map((g) => `${g.key}:${g.slots.map((s) => s.level)}`), ['spirit:1', 'wanderingSpirit:4', 'hex:2,4', 'wanderingHex:6']);
+  const choices = { archetypes: { 'pf1e:acg:classes/shaman': ['pf1e:acg:archetypes/shaman/unsworn-shaman'] },
+    classOptions: { 'pf1e:acg:classes/shaman': { wanderingSpirit: ['s/heavens', 's/bones'], minorSpirit: ['h/ward', 'h/evil-eye'] } } };
+  const unsworn = classChoices(shaman(), choices);
+  assert.deepEqual(unsworn.map((g) => `${g.key}:${g.slots.map((s) => s.level)}`), ['wanderingSpirit:2,6', 'hex:2,4', 'minorSpirit:1,4']);
+  // The first wandering spirit's ability comes 2 levels early, the second's 2 levels late.
+  const feats = optionFeatures(shaman(), choices).filter((f) => f.name === 'Stardust');
+  assert.deepEqual(feats.map((f) => `${f.from} ${f.level}`), ['Heavens 2', 'Bones 6']);
+  assert.deepEqual(missingChoices(shaman(), choices), ['Shaman: choose 2 more hexes.']);
+});

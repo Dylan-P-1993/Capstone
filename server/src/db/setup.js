@@ -3,6 +3,7 @@ import { pool } from './index.js';
 import { migrate } from './migrate.js';
 import { seedArchetypes, seedClassOptions, seedExtras, seedRules } from './seedRules.js';
 import { forgetClasses } from '../lib/characterBuild.js';
+import { addSpellLevels } from './spellLists.js';
 
 const log = (message) => console.log(`[setup] ${message.trim()}`);
 
@@ -25,6 +26,7 @@ export const loadData = () => withClient(async (client) => {
   await seedExtras(client, { log });
   await seedClassOptions(client, { log });
   await seedArchetypes(client, { log });
+  await addSpellLevels(client, { log });
   // A request may have read the classes before the archetypes were in.
   forgetClasses();
 });

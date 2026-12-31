@@ -81,6 +81,14 @@ const featSlots = (cls, key, slots) => (cls.extraPicks?.[key] || []).map((p) => 
 /** Whether an option can go in a slot: a feat's slot can cap how high a level the option needs. */
 export const fitsSlot = (option, slot) => slot?.cap == null || (option?.minLevel || 0) <= slot.cap;
 
+// Archetypes that change when a class's choices come: archetype id ending -> { groupKey: slots }. No slots takes the choice
+// away; a slot's shift moves the levels of the abilities its pick gives. A group marked with an archetype only comes with it.
+const ARCHETYPE_SLOTS = {
+  // Its wandering spirit comes at 2nd level (greater at 10th, true at 18th) and a second at 6th (greater at 14th, true at
+  // 20th), in place of the wandering hex.
+  'unsworn-shaman': { wanderingSpirit: [{ level: 2, shift: -2 }, { level: 6, shift: 2 }], wanderingHex: [] },
+};
+
 /** The picks saved for one class: { groupKey: [ids] }. */
 const picksFor = (cls, choices = {}) => choices.classOptions?.[cls?.id] || {};
 
@@ -91,11 +99,16 @@ const picksFor = (cls, choices = {}) => choices.classOptions?.[cls?.id] || {};
  */
 export function classChoices(cls, choices = {}) {
   if (!cls?.optionGroups) return [];
-  const replaced = replacedBy(pickedArchetypes(cls, choices));
+  const archetypes = pickedArchetypes(cls, choices);
+  const replaced = replacedBy(archetypes);
+  const mine = archetypes.map((a) => slugOf(a.id));
   const picks = picksFor(cls, choices);
   const out = [];
   for (const g of cls.optionGroups) {
-    const slots = g.slots.filter((s) => s.level <= cls.levels && !(g.path && replaced.some((r) => covers(r, s.feature))));
+    if (g.archetype && !mine.includes(g.archetype)) continue;
+    const moved = mine.map((a) => ARCHETYPE_SLOTS[a]?.[g.key]).find(Boolean);
+    const slots = moved ? moved.map((s) => ({ ...s, feature: g.slots[0]?.feature })).filter((s) => s.level <= cls.levels)
+      : g.slots.filter((s) => s.level <= cls.levels && !(g.path && replaced.some((r) => covers(r, s.feature))));
     if (!slots.length) continue;
     out.push({ key: g.key, label: g.label, path: g.path, slots: [...slots, ...(g.path ? [] : featSlots(cls, g.key, slots))], options: g.limit ? limited(cls, g, picks) : g.options });
     if (!g.sub) continue;
@@ -122,8 +135,11 @@ export function classChoices(cls, choices = {}) {
 export function pickedOptions(cls, choices = {}) {
   const picks = picksFor(cls, choices);
   return classChoices(cls, choices).flatMap((g) => (picks[g.key] || []).slice(0, g.slots.length).flatMap((id, i) => {
-    const option = g.options.find((o) => o.id === id);
-    if (!option || (option.minLevel || 0) > cls.levels || !fitsSlot(option, g.slots[i])) return [];
+    const found = g.options.find((o) => o.id === id);
+    if (!found || (found.minLevel || 0) > cls.levels || !fitsSlot(found, g.slots[i])) return [];
+    // A slot an archetype moved moves the levels of what its pick gives too.
+    const shift = g.slots[i].shift || 0;
+    const option = shift ? { ...found, features: found.features.map((x) => ({ ...x, level: Math.min(20, (x.level || 1) + shift) })) } : found;
     return [{ group: g, option, level: g.slots[i].level }];
   }));
 }

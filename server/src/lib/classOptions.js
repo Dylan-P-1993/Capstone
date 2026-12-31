@@ -119,10 +119,17 @@ export const OPTION_GROUPS = {
       from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')] },
     // Picked again each day: a second spirit's abilities at 4th, 12th and 20th level, but not its hexes.
     { key: 'wanderingSpirit', label: 'Wandering spirit', path: true, slots: [4], feature: 'wandering spirit', copyOf: 'spirit', parts: { spirit: 4, greater: 12, true: 20 } },
-    { key: 'hex', label: 'Hexes', slots: every(2, 2), limit: { groups: ['spirit'], field: 'hexes' },
+    // Hexes at 2nd, 4th, 8th, 10th, 12th, 16th, 18th and 20th level.
+    { key: 'hex', label: 'Hexes', slots: [2, 4, 8, 10, 12, 16, 18, 20], limit: { groups: ['spirit'], field: 'hexes' },
       from: [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }, { under: 'pf1e:uw:class-features/shaman-spirit-hex' }, extra('shaman-hexes')] },
     // Also picked each day: a hex of either spirit, two from 14th level.
     { key: 'wanderingHex', label: 'Wandering hexes', slots: [6, 14], feature: 'wandering hex', copyOf: 'hex', limit: { groups: ['spirit', 'wanderingSpirit'], field: 'hexes', only: true } },
+    // Unsworn shaman: a shaman or witch hex (not a major or grand one) from a minor spirit each day, or one of her wandering
+    // spirit's hexes; one at 1st level, two at 4th and another every 4 levels after.
+    { key: 'minorSpirit', label: 'Minor spirit hexes', slots: [1, 4, 8, 12, 16, 20], feature: 'minor spirit', archetype: 'unsworn-shaman',
+      limit: { groups: ['spirit', 'wanderingSpirit'], field: 'hexes' },
+      from: [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }, { under: 'pf1e:uw:class-features/shaman-spirit-hex' }, extra('shaman-hexes'),
+        { page: ['Hex'], of: 'pf1e:apg:classes/witch' }, { under: `${UM}/witch/hexes` }, extra('witch-hexes')] },
   ],
   kineticist: [
     { key: 'element', label: 'Element', path: true, slots: [1], feature: 'elemental focus', from: [{ under: 'pf1e:oa:class-features/kineticist-primary-element' }, extra('kineticist-elements')] },
@@ -400,7 +407,7 @@ export function classOptionGroups(cls, pages, entries) {
     // The spirits' hex texts were only needed to build the hex list.
     const sent = options.map(({ hexOptions: _hexOptions, ...o }) => o);
     return {
-      key: g.key, label: g.label, path: Boolean(g.path), slots, options: sent, ...(g.limit && { limit: g.limit }),
+      key: g.key, label: g.label, path: Boolean(g.path), slots, options: sent, ...(g.limit && { limit: g.limit }), ...(g.archetype && { archetype: g.archetype }),
       ...(g.sub && { sub: { key: g.sub.key, label: g.sub.label, slots: slotsOf(g.sub, cls) } }),
     };
   }).filter((g) => g.options.length && g.slots.length);
