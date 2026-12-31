@@ -99,3 +99,36 @@ test('a companion’s picks are checked before they’re saved', () => {
   assert.match(cleanCompanionBuild({ skills: { Perception: 1.5 } }).problem, /whole numbers/);
   assert.match(cleanCompanionBuild({ evolutions: [{ key: 'laser-eyes' }] }).problem, /evolution/);
 });
+
+test('every number on a companion’s sheet shows parts that add up to it', () => {
+  const allMath = (o, out = []) => {
+    if (!o || typeof o !== 'object') return out;
+    if (Array.isArray(o.parts) && 'total' in o) out.push(o);
+    for (const v of Object.values(o)) allMath(v, out);
+    return out;
+  };
+  const wizard = { classes: [{ id: 'pf1e:crb:classes/wizard', name: 'Wizard', levels: 11 }], bab: 5, hpMax: 50, baseSaves: { fortitude: 3, reflex: 3, will: 7 }, skills: { Stealth: 5 } };
+  const summoner = { classes: [{ id: 'pf1e:apg:classes/summoner', name: 'Summoner', levels: 5 }] };
+  const sheets = [
+    companionSheet({ kind: 'animal', base: 'wolf', name: 'Fang', increases: ['str'], feats: ['Dodge', 'Toughness', 'Weapon Focus (bite)'], skills: { Perception: 3 }, conditions: ['shaken'] }, { classes: druid(7) }),
+    companionSheet({ kind: 'familiar', base: 'cat', name: 'Tom' }, wizard),
+    companionSheet({ kind: 'eidolon', base: 'biped', name: 'Zed', increases: ['str'],
+      evolutions: [{ key: 'bite' }, { key: 'ability-increase', choice: 'str' }, { key: 'skilled', choice: 'Perception' }], skills: { Perception: 2 } }, summoner),
+  ];
+  for (const c of sheets) {
+    const found = allMath(c);
+    assert.ok(found.length > 15, c.name);
+    for (const mm of found) {
+      assert.equal(mm.parts.reduce((n, [, v]) => n + v, 0), mm.total, JSON.stringify(mm));
+      assert.ok(!mm.parts.some(([label]) => label === 'Other'), `${c.name}: ${JSON.stringify(mm)}`);
+    }
+    assert.equal(c.math.ac.total.total, c.ac.total);
+    assert.equal(c.math.saves.will.total, c.saves.will);
+    assert.equal(c.attacks[0].math.attack.total, c.attacks[0].bonus);
+  }
+  const [wolf, cat, zed] = sheets;
+  assert.deepEqual(Object.fromEntries(zed.math.abilities.str.parts), { 'Base form (Biped)': 16, 'Eidolon table': 2, 'Ability increase': 2, 'Ability score increase': 1 });
+  assert.equal(Object.fromEntries(wolf.math.ac.total.parts).Dodge, 1);
+  assert.equal(cat.math.hp.total, 25);
+  assert.deepEqual(cat.math.sr.parts, [['Its master’s level', 11], ['Familiar', 5]]);
+});

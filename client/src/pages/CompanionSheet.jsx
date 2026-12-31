@@ -13,6 +13,7 @@ import { CONDITIONS, CONDITION_NAMES, addingCondition } from '../../../shared/pf
 import { ASPECT_NAMES } from '../../../shared/pf1e/animalFocus.js';
 import { SKILLS } from '../../../shared/pf1e/skillNames.js';
 import DailyUses from '../sheet/DailyUses.jsx';
+import { mathProps } from '../sheet/math.js';
 
 const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -30,12 +31,13 @@ const SPECIAL_TEXT = {
 };
 const specialText = (s, kind) => (typeof SPECIAL_TEXT[s] === 'object' ? SPECIAL_TEXT[s][kind] : SPECIAL_TEXT[s]);
 
-function Stat({ label, value, sub }) {
+/** One labeled number; math lets a right-click show what adds up to it (see sheet/math.js). */
+function Stat({ label, value, sub, math }) {
   return (
     <div className="stat">
       <dt>{label}</dt>
       <dd>
-        {value}
+        <span {...math}>{value}</span>
         {sub && <small>{sub}</small>}
       </dd>
     </div>
@@ -80,22 +82,24 @@ export default function CompanionSheet() {
     }
   };
 
+  // What makes each number, for right-clicking it.
+  const cm = c.math || {};
   const quickRolls = [
     {
       title: 'Combat and saves',
       rolls: [
-        { label: 'Initiative', dice: d20(c.initiative) },
-        { label: 'Fort save', dice: d20(c.saves.fortitude) },
-        { label: 'Ref save', dice: d20(c.saves.reflex) },
-        { label: 'Will save', dice: d20(c.saves.will) },
-        { label: 'CMB', dice: d20(c.cmb) },
+        { label: 'Initiative', dice: d20(c.initiative), math: cm.initiative },
+        { label: 'Fort save', dice: d20(c.saves.fortitude), math: cm.saves?.fortitude },
+        { label: 'Ref save', dice: d20(c.saves.reflex), math: cm.saves?.reflex },
+        { label: 'Will save', dice: d20(c.saves.will), math: cm.saves?.will },
+        { label: 'CMB', dice: d20(c.cmb), math: cm.cmb },
       ],
     },
     {
       title: 'Attacks',
       rolls: c.attacks.flatMap((a) => {
         const damage = parseDice(a.damage);
-        return [{ label: `${a.name} attack`, dice: d20(a.bonus) }, ...(damage ? [{ label: `${a.name} damage`, dice: damage }] : [])];
+        return [{ label: `${a.name} attack`, dice: d20(a.bonus), math: a.math?.attack }, ...(damage ? [{ label: `${a.name} damage`, dice: damage, math: a.math?.damage }] : [])];
       }),
     },
   ];
@@ -128,27 +132,28 @@ export default function CompanionSheet() {
         {Object.entries(c.abilities).map(([ab, score]) => (
           <div className="ability" key={ab}>
             <abbr title={ABILITY_NAMES[ab]}>{ab.toUpperCase()}</abbr>
-            <span className="score">{score ?? '—'}</span>
-            <span className="mod">{signed(c.mods[ab])}</span>
+            <span className="score" {...mathProps(ABILITY_NAMES[ab], cm.abilities?.[ab])}>{score ?? '—'}</span>
+            <span className="mod" {...mathProps(ABILITY_NAMES[ab], cm.abilities?.[ab])}>{signed(c.mods[ab])}</span>
           </div>
         ))}
       </section>
       <section className="vitals" aria-label="Health and defenses">
-        <CompanionHp hp={c.hp} canEdit={canEdit} onChange={save} />
+        <CompanionHp hp={c.hp} math={cm.hp} canEdit={canEdit} onChange={save} />
         <dl className="stat-row">
-          <Stat label="AC" value={c.ac.total} sub={`touch ${c.ac.touch} · flat ${c.ac.flatFooted}`} />
-          <Stat label="Init" value={signed(c.initiative)} />
-          <Stat label="BAB" value={signed(c.bab)} />
-          <Stat label="CMB" value={signed(c.cmb)} sub={`CMD ${c.cmd}`} />
+          <Stat label="AC" value={c.ac.total} math={mathProps('Armor Class', cm.ac?.total)}
+            sub={<><span {...mathProps('Touch AC', cm.ac?.touch)}>touch {c.ac.touch}</span> · <span {...mathProps('Flat-footed AC', cm.ac?.flatFooted)}>flat {c.ac.flatFooted}</span></>} />
+          <Stat label="Init" value={signed(c.initiative)} math={mathProps('Initiative', cm.initiative, true)} />
+          <Stat label="BAB" value={signed(c.bab)} math={mathProps('Base attack bonus', cm.bab, true)} />
+          <Stat label="CMB" value={signed(c.cmb)} math={mathProps('Combat maneuver bonus', cm.cmb, true)} sub={<span {...mathProps('Combat maneuver defense', cm.cmd)}>CMD {c.cmd}</span>} />
           <Stat label="HD" value={c.hd} sub={c.kind === 'eidolon' ? 'd10' : 'd8'} />
         </dl>
         <dl className="stat-row">
-          <Stat label="Fort" value={signed(c.saves.fortitude)} />
-          <Stat label="Ref" value={signed(c.saves.reflex)} />
-          <Stat label="Will" value={signed(c.saves.will)} />
+          <Stat label="Fort" value={signed(c.saves.fortitude)} math={mathProps('Fortitude save', cm.saves?.fortitude, true)} />
+          <Stat label="Ref" value={signed(c.saves.reflex)} math={mathProps('Reflex save', cm.saves?.reflex, true)} />
+          <Stat label="Will" value={signed(c.saves.will)} math={mathProps('Will save', cm.saves?.will, true)} />
         </dl>
         <p className="small"><strong>Speed</strong> {c.speed}{c.reach && <> · <strong>Reach</strong> {c.reach} ft.</>} · <strong>Senses</strong> {c.senses.join(', ') || '—'}</p>
-        <Defenses d={c.defenses} />
+        <Defenses d={c.defenses} srMath={cm.sr} />
         <CompanionConditions c={c} canEdit={canEdit} onSave={(conditions) => saveBuild({ conditions })} />
         <DailyUses list={c.daily} canEdit={canEdit} onUsed={(a, used) => save({ daily: { key: a.key, used } })} />
         {c.focus?.most > 0 && <AnimalFocus c={c} canEdit={canEdit} onSave={(focus) => saveBuild({ focus })} />}
@@ -177,8 +182,8 @@ export default function CompanionSheet() {
             {c.attacks.map((a) => (
               <tr key={a.name}>
                 <td>{a.name}{a.secondary && <span className="muted small"> · secondary</span>}{a.or && <div className="muted small">or {a.or}</div>}{a.note && <div className="muted small">{a.note}</div>}</td>
-                <td>{signed(a.bonus)}</td>
-                <td>{a.damage || '—'}{a.rider && <div className="muted small">plus {a.rider}</div>}</td>
+                <td {...mathProps(`${a.name} attack`, a.math?.attack, true)}>{signed(a.bonus)}</td>
+                <td><span {...mathProps(`${a.name} damage bonus`, a.math?.damage, true)}>{a.damage || '—'}</span>{a.rider && <div className="muted small">plus {a.rider}</div>}</td>
               </tr>
             ))}
             {!c.attacks.length && <tr><td colSpan="3" className="muted">No attacks.</td></tr>}
@@ -204,7 +209,7 @@ export default function CompanionSheet() {
 }
 
 /** Hit points, with damage and heal buttons. */
-function CompanionHp({ hp, canEdit, onChange }) {
+function CompanionHp({ hp, math, canEdit, onChange }) {
   const [amount, setAmount] = useState('');
   const n = Number.parseInt(amount, 10);
   const go = (key) => {
@@ -214,7 +219,7 @@ function CompanionHp({ hp, canEdit, onChange }) {
   };
   return (
     <div className="hp-box">
-      <p className="hp-line"><strong>HP</strong> <span aria-label="Current hit points">{hp.current}</span> / {hp.max}{hp.status && <span className="warn-text"> {hp.status}</span>}</p>
+      <p className="hp-line"><strong>HP</strong> <span aria-label="Current hit points">{hp.current}</span> / <span {...mathProps('Maximum hit points', math)}>{hp.max}</span>{hp.status && <span className="warn-text"> {hp.status}</span>}</p>
       {canEdit && (
         <div className="hp-controls">
           <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount of damage or healing" placeholder="Amount" />
@@ -237,7 +242,7 @@ function CompanionSkills({ c, canEdit, onSave }) {
   return (
     <section>
       <h2>Skills</h2>
-      {c.skillRanks.available !== null && <p className="small muted">{spent} of {c.skillRanks.available} ranks spent · no more than {c.hd} in one skill</p>}
+      {c.skillRanks.available !== null && <p className="small muted">{spent} of <span {...mathProps('Skill ranks available', c.math?.skillRanks)}>{c.skillRanks.available}</span> ranks spent · no more than {c.hd} in one skill</p>}
       {c.kind === 'familiar' && <p className="small muted">A familiar uses its master’s ranks when they’re better than its own.</p>}
       <table className="table compact">
         <thead><tr><th>Skill</th><th>Ranks</th><th>Total</th></tr></thead>
@@ -253,7 +258,7 @@ function CompanionSkills({ c, canEdit, onSave }) {
                       onChange={(e) => setRanks({ ...ranks, [name]: e.target.value === '' ? '' : Math.max(0, Math.min(c.hd, Number.parseInt(e.target.value, 10) || 0)) })} />
                   ) : k?.ranks || '—'}
                 </td>
-                <td>{k ? signed(k.total) : '—'}</td>
+                <td {...(k && !editing ? mathProps(name, k.math, true) : {})}>{k ? signed(k.total) : '—'}</td>
               </tr>
             );
           })}
@@ -357,10 +362,10 @@ function Tricks({ c, canEdit, onSave }) {
 }
 
 /** Resistances, immunities, damage reduction and spell resistance. */
-function Defenses({ d }) {
+function Defenses({ d, srMath }) {
   const parts = [['Resist', d.resist], ['Immune', d.immune], ['DR', d.dr], ['SR', d.sr]].filter(([, v]) => v);
   if (!parts.length) return null;
-  return <p className="small">{parts.map(([label, v], i) => <span key={label}>{i > 0 && ' · '}<strong>{label}</strong> {v}</span>)}</p>;
+  return <p className="small">{parts.map(([label, v], i) => <span key={label}>{i > 0 && ' · '}<strong>{label}</strong> <span {...(label === 'SR' ? mathProps('Spell resistance', srMath) : {})}>{v}</span></span>)}</p>;
 }
 
 /** Conditions on the companion, with what they add up to. Shaken twice becomes frightened, fatigued twice exhausted. */

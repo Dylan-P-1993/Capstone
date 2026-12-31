@@ -4,6 +4,7 @@ import { aspect, ASPECT_NAMES, focusLevel } from './animalFocus.js';
 import { SKILLS } from './skillNames.js';
 import { FEATS } from './feats.js';
 import { sumConditions, describeConditions, CONDITION_NAMES } from './conditions.js';
+import { shownMath } from './sheetMath.js';
 import { eidolonTable, EIDOLON_FORMS, FORM_BY_KEY, EVOLUTION_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules, subtypeGrants, withinOneStep } from './eidolons.js';
 import { aOrAn } from './words.js';
 
@@ -178,6 +179,8 @@ export function companionSheet(comp, master = {}) {
   const cond = sumConditions(comp.conditions || []);
 
   let base; let size; let speed; let natural; let attacks; let scores; let hd; let bab; let saves; let special = [];
+  // What makes each ability score, for showing its math.
+  let scoreParts = [];
   let senses = []; let skillRanks = 0; let featCount = 0; let classSkills = []; let increasesAt = []; let tableRow;
   const extra = { skills: {}, resist: {}, immune: [], dr: [], sr: null, pool: null, riders: [], reach: null, subtype: null, maneuver: null, daily: [] };
 
@@ -191,6 +194,7 @@ export function companionSheet(comp, master = {}) {
     attacks = parseAttacks(adv.attacks || base.attacks);
     natural = base.natural + (adv.natural || 0) + row[6];
     scores = base.scores.map((n, i) => (n == null ? null : n + (adv.scores?.[ABILITIES[i]] || 0) + (i < 2 ? row[7] : 0)));
+    scoreParts = base.scores.map((n, i) => [[`Base (${base.name})`, n || 0], [`${base.at}th-level advancement`, adv.scores?.[ABILITIES[i]] || 0], ['Animal companion table', i < 2 ? row[7] : 0]]);
     hd = row[0]; bab = row[1];
     saves = { fortitude: row[2], reflex: row[2], will: row[3] };
     skillRanks = row[4]; featCount = row[5];
@@ -208,6 +212,7 @@ export function companionSheet(comp, master = {}) {
     size = base.size; speed = base.speed; attacks = parseAttacks(base.attacks);
     natural = base.natural + row[0];
     scores = base.scores.map((n, i) => (i === 3 ? Math.max(n, row[1]) : n));
+    scoreParts = base.scores.map((n, i) => [[`Base (${base.name})`, n], [`Familiar table (at least ${row[1]})`, i === 3 ? Math.max(n, row[1]) - n : 0]]);
     hd = lv; bab = master.bab || 0;
     // Saves: the familiar's own base saves or its master's, whichever is better.
     const own = { fortitude: base.saves[0] - mod(base.scores[2]), reflex: base.saves[1] - mod(base.scores[1]), will: base.saves[2] - mod(base.scores[4]) };
@@ -221,7 +226,7 @@ export function companionSheet(comp, master = {}) {
     notes.push(`Master gains: ${base.master.text || base.master.note}`);
   } else {
     const e = eidolonParts(comp, lv, unchained, master, warnings, notes);
-    ({ base, size, speed, natural, attacks, scores } = e);
+    ({ base, size, speed, natural, attacks, scores, scoreParts } = e);
     tableRow = e.row;
     hd = e.row[0]; bab = e.row[1];
     saves = Object.fromEntries(['fortitude', 'reflex', 'will'].map((s) => [s, base.good.includes(s) ? e.row[2] : e.row[3]]));
@@ -237,13 +242,20 @@ export function companionSheet(comp, master = {}) {
   if (special.includes('improved evasion')) special = special.filter((x) => x !== 'evasion');
   // Ability score increases (+1 each) at the table's levels.
   const increases = (comp.increases || []).filter((a) => ABILITIES.includes(a)).slice(0, increasesAt.length);
-  for (const a of increases) if (scores[ABILITIES.indexOf(a)] != null) scores[ABILITIES.indexOf(a)] += 1;
+  for (const a of increases) {
+    if (scores[ABILITIES.indexOf(a)] == null) continue;
+    scores[ABILITIES.indexOf(a)] += 1;
+    scoreParts[ABILITIES.indexOf(a)].push(['Ability score increase', 1]);
+  }
   // A hunter's animal focus on her companion: it keeps the aspect until she changes it (two from 8th level).
   const focusLv = kind === 'animal' ? focusLevel(master.classes) : 0;
   const aspects = focusLv ? [...new Set(comp.focus || [])].filter((k) => ASPECT_NAMES[k]).slice(0, focusLv >= 8 ? 2 : 1).map((k) => aspect(k, focusLv)) : [];
   for (const asp of aspects) {
     for (const x of asp.bonuses) {
-      if (ABILITIES.includes(x.stat) && scores[ABILITIES.indexOf(x.stat)] != null) scores[ABILITIES.indexOf(x.stat)] += x.value;
+      if (ABILITIES.includes(x.stat) && scores[ABILITIES.indexOf(x.stat)] != null) {
+        scores[ABILITIES.indexOf(x.stat)] += x.value;
+        scoreParts[ABILITIES.indexOf(x.stat)].push([`Animal focus (${asp.label.toLowerCase()})`, x.value]);
+      }
       else if (x.stat.startsWith('skill:')) extra.skills[x.stat.slice(6)] = (extra.skills[x.stat.slice(6)] || 0) + x.value;
       else if (x.stat === 'speed') speed = String(speed).replace(/^(\d+)/, (n) => String(Number(n) + x.value));
     }
@@ -253,6 +265,7 @@ export function companionSheet(comp, master = {}) {
   if (focusLv && !aspects.length) warnings.push('Pick its animal focus aspect.');
   if (increases.length < increasesAt.length) warnings.push(`Pick ${increasesAt.length - increases.length} more ability score increase${increasesAt.length - increases.length === 1 ? '' : 's'} (+1 each).`);
   // Conditions: fatigue and the like lower Strength and Dexterity; helpless drops Dex to 0.
+  for (const [i, ab] of ABILITIES.entries()) if (scores[i] != null && cond[ab]) scoreParts[i].push(['Conditions', cond[ab]]);
   scores = scores.map((n, i) => (n == null ? null : cond.zeroScores.includes(ABILITIES[i]) ? 0 : Math.max(0, n + (cond[ABILITIES[i]] || 0))));
   const m = Object.fromEntries(ABILITIES.map((a, i) => [a, mod(scores[i])]));
   const abilities = Object.fromEntries(ABILITIES.map((a, i) => [a, scores[i]]));
@@ -269,6 +282,9 @@ export function companionSheet(comp, master = {}) {
     ? Math.max(1, Math.floor((master.hpMax || 2) / 2))
     : Math.max(hd, Math.floor(hd * (die + 1) / 2) + m.con * hd + toughness);
   const hp = { max: hpMax, current: Math.min(hpMax, comp.hpCurrent ?? hpMax) };
+  const avg = Math.floor(hd * (die + 1) / 2);
+  const hpMath = kind === 'familiar' ? shownMath(hpMax, [[`Half its master’s ${master.hpMax || 2}, rounded down`, hpMax]])
+    : shownMath(hpMax, [[`${hd} Hit Dice at the average of a d${die}`, avg], [`Constitution modifier × ${hd} Hit Dice`, m.con * hd], ['Toughness', toughness]], undefined, 'At least 1 a Hit Die');
   hp.status = STATUS(hp, abilities.con ?? 10, kind);
 
   const sizeMod = SIZE_MOD[size] ?? 0;
@@ -297,6 +313,32 @@ export function companionSheet(comp, master = {}) {
   const cmd = 10 + bab + m.str + dexAc + special2 + dodge + cond.ac;
   const initiative = m.dex + featHas('initiative').reduce((s, f) => s + f.info.initiative, 0) + cond.initiative;
 
+  // What makes each number, for right-clicking it on the companion's sheet.
+  const sizeWord = `Size (${size})`;
+  const dexWord = loseDex ? 'Dexterity (lost; only a penalty counts)' : dex < m.dex ? `Dexterity (capped at +${maxDex} by armor)` : 'Dexterity';
+  const featParts = (key, get) => featHas(key).map((f) => [f.name, get(f)]);
+  const armorPart = [armor?.name || 'Armor', armorBonus];
+  const acParts = [['Base', 10], armorPart, [dexWord, dexAc], ['Natural armor', natural], [sizeWord, sizeMod], ...featParts('dodge', (f) => f.info.dodge).map(([n, v]) => [n, loseDex ? 0 : v]), ['Conditions', cond.ac]];
+  const baseSaveWord = kind === 'familiar' ? 'Base save (its own or its master’s, whichever is better)' : `Base save (${hd} Hit Dice)`;
+  const SAVE_AB = { fortitude: ['Constitution', 'con'], reflex: ['Dexterity', 'dex'], will: ['Wisdom', 'wis'] };
+  const cmbWord = cmbAbility === m.dex && cmbAbility !== m.str ? 'Dexterity (Tiny or smaller, or Agile Maneuvers)' : 'Strength';
+  const math = {
+    abilities: Object.fromEntries(ABILITIES.map((a, i) => [a, scores[i] == null ? null
+      : shownMath(scores[i], scoreParts[i] || [], `Modifier ${m[a] >= 0 ? '+' : ''}${m[a]}.`, cond.zeroScores.includes(a) ? 'A condition makes it 0' : 'Can’t go below 0')])),
+    hp: hpMath,
+    ac: {
+      total: shownMath(ac.total, acParts),
+      touch: shownMath(ac.touch, acParts.filter((p) => p !== armorPart && p[0] !== 'Natural armor'), 'Touch AC leaves out armor and natural armor.'),
+      flatFooted: shownMath(ac.flatFooted, [['Base', 10], armorPart, ['Dexterity (only a penalty counts)', Math.min(0, dex)], ['Natural armor', natural], [sizeWord, sizeMod], ['Conditions', cond.ac]]),
+    },
+    bab: shownMath(bab, [[kind === 'familiar' ? 'Its master’s base attack bonus' : `${hd} Hit Dice on the table`, bab]]),
+    saves: Object.fromEntries(Object.entries(SAVE_AB).map(([sv, [word, ab]]) => [sv, shownMath(savesOut[sv],
+      [[baseSaveWord, saves[sv]], [`${word} modifier`, m[ab]], ...featHas('saves').map((f) => [f.name, f.info.saves[sv] || 0]), ['Conditions', cond.saves]])])),
+    cmb: shownMath(cmb, [['Base attack', bab], [cmbWord, cmbAbility], [sizeWord, special2], ['Conditions', cond.attack]]),
+    cmd: shownMath(cmd, [['Base', 10], ['Base attack', bab], ['Strength', m.str], [dexWord, dexAc], [sizeWord, special2], ...featParts('dodge', (f) => f.info.dodge).map(([n, v]) => [n, loseDex ? 0 : v]), ['Conditions', cond.ac]]),
+    initiative: shownMath(initiative, [['Dexterity modifier', m.dex], ...featParts('initiative', (f) => f.info.initiative), ['Conditions', cond.initiative]]),
+  };
+
   // Natural attacks: primary at full bonus, secondary at −5 (−2 with Multiattack) and half Strength.
   const list = attacks;
   for (const f of featHas('stepUp')) {
@@ -318,8 +360,12 @@ export function companionSheet(comp, master = {}) {
     const riders = [a.rider, ...extra.riders].filter(Boolean).join(' plus ') || null;
     const dmg = a.dice ? `${a.dice}${dmgBonus ? plus(dmgBonus) : ''}` : '';
     const name = `${a.count > 1 ? `${a.count} ` : ''}${a.name}`;
+    const attackMath = shownMath(bonus, [['Base attack', bab], [finesse && m.dex > m.str ? 'Dexterity (Weapon Finesse)' : 'Strength', atkMod], [`Size (${size})`, sizeMod],
+      [multi ? 'Secondary attack (with Multiattack)' : 'Secondary attack', secondary ? -(multi ? 2 : 5) : 0], ['Weapon Focus', focus(a, 'attack')], ['Conditions', cond.attack + cond.meleeAttack]]);
+    const strWord = m.str < 0 ? 'Strength' : (total === 1 && !a.rake) || a.strong ? 'Strength × 1½ (only natural attack, or a strong one)' : secondary ? 'Strength × ½ (secondary)' : 'Strength';
+    const damageMath = a.dice ? shownMath(dmgBonus, [[strWord, strDmg], ['Feats', focus(a, 'damage')], ['Conditions', cond.damage]], `Roll ${a.dice} and add this.`) : null;
     return {
-      name, bonus, damage: dmg, rider: riders, secondary,
+      name, bonus, damage: dmg, rider: riders, secondary, math: { attack: attackMath, ...(damageMath && { damage: damageMath }) },
       text: `${name} ${plus(bonus)}${dmg ? ` (${dmg}${riders ? ` plus ${riders}` : ''})` : riders ? ` (${riders})` : ''}${secondary ? ' secondary' : ''}`,
       ...(a.or && { or: a.or }), ...((a.rake || a.reach > (extra.reach || 5)) && { note: [a.rake && 'only against a foe it’s grappling', a.reach > (extra.reach || 5) && `reach ${a.reach} ft.`].filter(Boolean).join('; ') }),
     };
@@ -353,12 +399,20 @@ export function companionSheet(comp, master = {}) {
     const condBonus = cond.skillsAll + (cond.skillsByAbility[ab] || 0) + (cond.skillsNamed[name] || 0);
     const armorPen = ARMOR_SKILLS.includes(name) ? armorCheck : 0;
     let totalSkill = r + m[ab] + cls + featBonus + sizeBonus + (extra.skills[name] || 0) + condBonus + armorPen;
+    const AB_WORD = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+    const tail = [['Conditions', condBonus], ['Armor check penalty', armorPen]];
+    let skillMath = shownMath(totalSkill, [[kind === 'familiar' && r > (ranks[name] || 0) ? 'Ranks (its master’s)' : 'Ranks', r], [`${AB_WORD[ab]} modifier`, m[ab]], ['Class skill (with a rank)', cls],
+      ['Feats', featBonus], [name === 'Fly' ? 'Size and flying' : 'Size', sizeBonus], ['Racial, evolution and focus bonuses', extra.skills[name] || 0], ...tail]);
     // The Bestiary's own totals for a familiar already count its size and racial bonuses.
     if (kind === 'familiar' && base.skills[name] != null) {
       const listed = base.skills[name] - mod(base.scores[ABILITIES.indexOf(ab)]) + m[ab] + condBonus + armorPen;
-      totalSkill = Math.max(totalSkill, listed);
+      if (listed > totalSkill) {
+        totalSkill = listed;
+        skillMath = shownMath(listed, [['Bestiary listing, less its ability modifier', base.skills[name] - mod(base.scores[ABILITIES.indexOf(ab)])], [`${AB_WORD[ab]} modifier`, m[ab]], ...tail],
+          'The Bestiary’s total counts its size and racial bonuses, and is higher than working it out from ranks.');
+      }
     }
-    return { name, ranks: r, total: totalSkill, classSkill: classSkills.includes(name) };
+    return { name, ranks: r, total: totalSkill, classSkill: classSkills.includes(name), math: skillMath };
   });
 
   // Feats: as many as the table gives (a familiar keeps its own). Notes for the ones used in a fight.
@@ -398,6 +452,8 @@ export function companionSheet(comp, master = {}) {
     level: lv, from, unchained: kind === 'eidolon' ? unchained : false, subtype: extra.subtype,
     type: kind === 'animal' ? (/\(vermin\)/.test(base.name) ? 'vermin' : /\(plant\)/.test(base.name) ? 'plant' : 'animal') : kind === 'familiar' ? 'magical beast' : 'outsider',
     size, speed, senses: [...new Set(senses)], abilities, mods: m, hd, hp, ac, bab, cmb, cmd, initiative, saves: savesOut,
+    math: { ...math, skillRanks: kind === 'familiar' ? null : shownMath(ranksAvailable, [['Companion table', skillRanks], [`Intelligence modifier × ${hd} Hit Dice`, intBonus]]),
+      ...(kind === 'familiar' && extra.sr && { sr: shownMath(extra.sr, [['Its master’s level', lv], ['Familiar', 5]]) }) },
     attacks: attackList, reach: extra.reach, skills, skillRanks: { available: kind === 'familiar' ? null : ranksAvailable, spent },
     feats: feats.map((f) => f.name), featSlots: kind === 'familiar' ? null : featCount, special,
     // Its special attacks and qualities, evolutions' notes and the like, as lines of text
@@ -522,6 +578,8 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
 
   // Now what they do.
   const scores = base.scores.map((n, i) => n + (i < 2 ? row[7] : 0));
+  // What makes each score, for showing its math.
+  const scoreParts = base.scores.map((n, i) => [[`Base form (${base.name})`, n], ['Eidolon table', i < 2 ? row[7] : 0]]);
   let natural = base.natural + row[6];
   // An unchained subtype's base-form evolutions give its starting attacks instead.
   const list = baseEvo.length ? [] : parseAttacks(base.attacks);
@@ -551,7 +609,10 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
       else list.push({ ...att, rake: Boolean(ev.rake) });
     }
     if (ev.natural) natural += ev.natural;
-    if (ev.ability && ABILITIES.includes(e.choice)) scores[ABILITIES.indexOf(e.choice)] += ev.ability;
+    if (ev.ability && ABILITIES.includes(e.choice)) {
+      scores[ABILITIES.indexOf(e.choice)] += ev.ability;
+      scoreParts[ABILITIES.indexOf(e.choice)].push([ev.name, ev.ability]);
+    }
     if (ev.skill && SKILLS.includes(e.choice)) skills[e.choice] = Math.max(skills[e.choice] || 0, ev.skill);
     if (ev.speed === 'climb' || ev.speed === 'swim') speeds[ev.speed] = speeds[ev.speed] ? speeds[ev.speed] + 20 : speeds.land;
     if (ev.sense) senses.push(ev.sense);
@@ -619,7 +680,7 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   const speed = [`${speeds.land} ft.`, ...['climb', 'swim', 'burrow'].filter((k) => speeds[k]).map((k) => `${k} ${speeds[k]} ft.`),
     ...(speeds.fly ? [`fly ${speeds.fly} ft. (${maneuver})`] : [])].join(', ');
   return {
-    base, row, size, speed, natural, attacks: list, scores, senses, skills, resist, immune, dr, sr, riders, maneuver,
+    base, row, size, speed, natural, attacks: list, scores, scoreParts, senses, skills, resist, immune, dr, sr, riders, maneuver,
     reach: reach > 5 ? reach : null, subtype: st ? { key: comp.subtype, name: st.name } : null, pool: { size: pool, spent },
     daily: [
       ...(keys.includes('breath-weapon') ? [{ key: 'breath-weapon', name: 'Breath weapon', max: 1 + count('breath-extra'), unit: 'uses' }] : []),
