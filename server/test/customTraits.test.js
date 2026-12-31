@@ -48,3 +48,13 @@ test('maximum hit points gives the full die every level', () => {
   assert.equal(max.hp.max, 8 * 6 + 2 * 6);
   assert.match(max.math.hp.parts[0][0], /in full every level/);
 });
+
+test('natural attacks next to a weapon show a second line for attacking without weapons', () => {
+  const changeling = (items) => computeCharacter(ember({ raceId: 'pf1e:arg:races/changelings', racialBonus: null, abilities: { str: 12, dex: 14, con: 14, int: 12, wis: 15, cha: 10 }, items }));
+  const spear = { name: 'Longspear', category: 'weapon', damageDice: '1d8', crit: '×3', twoHanded: true, equipped: true };
+  const armed = changeling([spear]).attacks.filter((a) => /Claw/.test(a.name));
+  assert.deepEqual(armed.map((a) => `${a.name} ${a.attacks} ${a.damage}`), ['2 × Claw (secondary) +0 1d4', '2 × Claw (without weapons) +5 1d4+1']);
+  assert.match(armed[1].note, /only with natural attacks/);
+  const bare = changeling([]).attacks.filter((a) => /Claw/.test(a.name));
+  assert.deepEqual(bare.map((a) => `${a.name} ${a.attacks}`), ['2 × Claw +5'], 'one line when no weapon is held');
+});

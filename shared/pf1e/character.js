@@ -809,16 +809,21 @@ function computeOnce(input) {
         math: { attack: shownMath(hit, [['Base attack', bab], [`${ABILITY_WORDS[nat.hitWith]} modifier`, m[nat.hitWith]]]), damage: shownMath(m[nat.hitWith], [[ABILITY_WORDS[nat.hitWith], m[nat.hitWith]]], `Roll ${nat.damage} and add this.`) } });
       continue;
     }
-    const secondary = withWeapons || nat.secondary;
+    // Next to a weapon they're all secondary; without one they're at full bonus, so both lines are shown.
+    pushNatural(nat, withWeapons || nat.secondary, lone, withWeapons ? ' (secondary)' : nat.secondary ? ' (secondary)' : '', withWeapons ? 'alongside weapon attacks' : null);
+    if (withWeapons && !nat.secondary) pushNatural(nat, false, naturals.length === 1 && (nat.count || 1) === 1, ' (without weapons)', 'when you attack only with natural attacks');
+  }
+  /** One natural attack's line: secondary or not, and whether it's the only natural attack (1½ × Strength). */
+  function pushNatural(nat, secondary, lone, suffix, when) {
     // Dice the form lists are for its own size; the rest are a Medium creature's.
     const dice = nat.atSize ? damageForSize(nat.damage, sizeName, nat.atSize) : damageForSize(nat.damage, sizeName);
     const strDmg = m.str < 0 ? m.str : secondary ? Math.floor(m.str / 2) : lone ? Math.floor(m.str * 1.5) : m.str;
     const pa = Math.floor(2 * powerAttack * (secondary ? 0.5 : lone ? 1.5 : 1));
     const bonus = bab + natHit + size.acAttack + cond.attack + cond.meleeAttack + fxAttack + meleeAttack - (secondary ? (hasFeat('multiattack') ? 2 : 5) : 0);
     const dmg = strDmg + cond.damage + fxDamage + meleeDamage + pa;
-    const said = [nat.plus?.length && `plus ${nat.plus.join(' and ')}`, nat.note, nat.from].filter(Boolean).join('; ');
+    const said = [nat.plus?.length && `plus ${nat.plus.join(' and ')}`, when, nat.note, nat.from].filter(Boolean).join('; ');
     attacks.push({
-      name: `${(nat.count || 1) > 1 ? `${nat.count} × ` : ''}${nat.name}${secondary ? ' (secondary)' : ''}`,
+      name: `${(nat.count || 1) > 1 ? `${nat.count} × ` : ''}${nat.name}${suffix}`,
       bonus,
       attacks: signed(bonus),
       damage: `${dice}${dmg ? signed(dmg) : ''}${extraDice}`,
