@@ -114,3 +114,24 @@ test('swim and climb speeds, damage reduction and resistances show where they co
   // An undine's cold resistance comes from its race.
   assert.equal(s.math.resist.cold.parts[0][0], 'Race (Undine)');
 });
+
+test('each bonus of an active effect shows what it really adds, after bonuses of one type don’t add up', () => {
+  const s = computeCharacter({ ...human, classes: [FIGHTER],
+    items: [{ name: 'Belt of giant strength +4', category: 'wondrous', bonuses: [{ stat: 'str', type: 'enhancement', value: 4 }], equipped: true },
+      { name: 'Chainmail', category: 'armor', armorBonus: 6, maxDex: 2, armorCheck: -5, equipped: true }],
+    effects: [{ id: 1, name: 'Bull’s Strength', bonuses: [{ stat: 'str', type: 'enhancement', value: 4, cl: 5 }] },
+      { id: 2, name: 'Shield of Faith', bonuses: [{ stat: 'ac', type: 'deflection', value: 3, cl: 6 }] },
+      { id: 3, name: 'Mage Armor', bonuses: [{ stat: 'ac', type: 'armor', value: 4 }] },
+      { id: 4, name: 'Haste', bonuses: [{ stat: 'ac', type: 'dodge', value: 1 }, { stat: 'extra-attack', type: 'untyped', value: 1 }] },
+      { id: 5, name: 'Fire shield', bonuses: [{ stat: 'resist:cold', value: 20 }] }] });
+  const fx = s.math.effects;
+  // An effect comes first, so it wins a tie with the belt; the belt adds nothing to it then.
+  assert.deepEqual(fx[1][0], { total: 4, parts: [['Bull’s Strength (enhancement)', 4]], note: 'The biggest enhancement bonus to it, so it counts. Cast at caster level 5.' });
+  assert.equal(fx[2][0].total, 3);
+  assert.deepEqual(fx[3][0].parts, [['Mage Armor (armor)', 4], ['Chainmail is as good or better', -4]]);
+  assert.equal(fx[3][0].total, 0);
+  assert.match(fx[4][0].note, /Dodge bonuses add up/);
+  assert.equal(fx[4][1].total, 1);
+  assert.equal(fx[5][0].total, 20);
+  for (const list of Object.values(fx)) for (const mm of list) assert.equal(mm.parts.reduce((n, [, v]) => n + v, 0), mm.total);
+});

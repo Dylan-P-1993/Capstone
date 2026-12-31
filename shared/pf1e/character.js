@@ -977,6 +977,30 @@ function computeOnce(input) {
   const resistText = [!plainResist && race.resist, ...Object.entries(resistBest).filter(([, v]) => v > 0).map(([t, v]) => `${t} ${v}`)]
     .filter(Boolean).join(', ') || null;
 
+  // What each bonus of an active effect really adds: bonuses of one type don't add up, so a smaller one adds nothing.
+  // In the same order as each effect's bonuses, by effect id.
+  const ADDS_UP = new Set(['dodge', 'untyped', 'circumstance']);
+  const effectMath = Object.fromEntries((c.effects || []).filter((e) => e.id != null).map((e) => [e.id, (e.bonuses || []).map((b) => {
+    const label = `${e.name}${b.value >= 0 && b.type && b.type !== 'untyped' ? ` (${b.type})` : ''}`;
+    const cast = b.cl ? ` Cast at caster level ${b.cl}.` : '';
+    const counts = (why) => shownMath(b.value, [[label, b.value]], `${why}${cast}`);
+    const beaten = (by) => shownMath(0, [[label, b.value], [`${by} is as good or better`, -b.value]],
+      `Bonuses of one type don’t add up: only the biggest counts.${cast}`);
+    if (!Number.isFinite(b.value)) return null;
+    if (b.stat === 'dr') return drFrom[b.type] === e.name ? counts('The best damage reduction of its kind, so it counts.') : beaten(drFrom[b.type] || 'Another');
+    if (b.stat.startsWith('resist:')) {
+      const t = b.stat.slice(7);
+      return resistFrom[t] === e.name ? counts('The best resistance of its kind, so it counts.') : beaten(resistFrom[t] || 'Another');
+    }
+    if (b.value < 0) return counts('Penalties always add up.');
+    if (b.stat === 'dr+' || ADDS_UP.has(b.type) || !b.type) return counts(`${b.stat === 'dr+' ? 'It adds to your DR/—.' : `${b.type ? `${b.type[0].toUpperCase()}${b.type.slice(1)}` : 'Untyped'} bonuses add up.`}`);
+    // Worn armor or a shield counts instead of mage armor or the shield spell when it's as good.
+    if (b.stat === 'ac' && b.type === 'armor' && armor && armorOwn + might >= b.value) return beaten(armor.name);
+    if (b.stat === 'ac' && b.type === 'shield' && shield && shieldOwn + shieldFocus >= b.value) return beaten(shield.name);
+    const [best] = (ABILITIES.includes(b.stat) ? fxBase : fx).parts(b.stat, [b.type]);
+    return !best || best[0] === label ? counts(`The biggest ${b.type} bonus to it, so it counts.`) : beaten(best[0].replace(/ \(\w+\)$/, ''));
+  })]));
+
   const languages = languagesOf(race, classes, m, c.skills, choices.languages, warnings);
   const spells = spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)));
   // Negative levels lower caster level too.
@@ -1214,6 +1238,8 @@ function computeOnce(input) {
       otherSpeeds: speedMath,
       dr: drMath,
       resist: resistMath,
+      // effects[id][i]: what bonus i of that active effect really adds.
+      effects: effectMath,
       featsLeft: shownMath(featSlots - chosenFeats.length, [['Feats available', featSlots], ['Feats chosen', -chosenFeats.length]]),
       skillRanksLeft: shownMath(ranksAvailable - ranksSpent, [['Ranks available', ranksAvailable], ['Ranks spent', -ranksSpent]]),
       featSlots: shownMath(featSlots, [['1st level and every odd level', Math.ceil(level / 2)], [`Race (${race.name})`, race.bonusFeat ? 1 : 0],

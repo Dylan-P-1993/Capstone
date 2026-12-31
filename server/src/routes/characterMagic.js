@@ -52,7 +52,8 @@ async function applyEffect(client, target, effect, cl, name, source) {
       await client.query(
         `INSERT INTO character_effects (character_id, name, source, bonuses, note, duration, rounds_left, ability)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [target.id, name, source, JSON.stringify(bonuses), note, duration, roundsIn(duration), sizeStep ? JSON.stringify({ sizeStep }) : null]);
+        // Each bonus keeps the caster level it was cast at, to show in its math.
+        [target.id, name, source, JSON.stringify(bonuses.map((b) => ({ ...b, cl }))), note, duration, roundsIn(duration), sizeStep ? JSON.stringify({ sizeStep }) : null]);
     });
     const what = [describeBonuses(bonuses), note].filter(Boolean).join('; ');
     if (what) parts.push(`${what}${duration ? ` for ${duration}` : ''}`);

@@ -2,6 +2,7 @@ import { describeBonuses } from '../../../shared/pf1e/magic.js';
 import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
 import { ruleProps } from '../rules/ruleRef.js';
+import { mathProps } from './math.js';
 
 /**
  * Spells and potions working on the character right now, already added into the numbers above,
@@ -33,7 +34,8 @@ export default function ActiveEffects({ ch, onCharacter }) {
               <li key={e.id}>
                 <strong {...ruleProps(e.ability?.key ? { kind: 'any', name: e.name.split(':')[0] } : { kind: 'spell', name: e.name })}>{e.name}</strong>{' '}
                 <span className="small">
-                  {[describeBonuses(e.bonuses), e.note].filter(Boolean).join('; ')}
+                  <EffectBonuses e={e} math={ch.sheet.math?.effects?.[e.id]} />
+                  {e.note && `${describeBonuses(e.bonuses) ? '; ' : ''}${e.note}`}
                 </span>
                 <span className="muted small">
                   {e.duration && ` · ${e.duration}`}
@@ -73,4 +75,16 @@ export default function ActiveEffects({ ch, onCharacter }) {
       <ActionNote note={note} />
     </section>
   );
+}
+
+/** An effect's bonuses, each right-clickable for what it really adds; one that adds nothing says so. */
+function EffectBonuses({ e, math = [] }) {
+  const shown = (e.bonuses || []).map((b, i) => ({ text: describeBonuses([b]), m: math[i] })).filter((x) => x.text);
+  return shown.map(({ text, m }, i) => (
+    <span key={i}>
+      {i > 0 && ', '}
+      <span {...mathProps(`${e.name}: ${text}`, m)}>{text}</span>
+      {m && m.total === 0 && <span className="muted"> (adds nothing)</span>}
+    </span>
+  ));
 }
