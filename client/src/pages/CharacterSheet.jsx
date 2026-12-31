@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { usePoll } from '../hooks/usePoll.js';
 import { ruleProps } from '../rules/ruleRef.js';
 import { mathProps } from '../sheet/math.js';
+import { Listed } from '../sheet/parts.jsx';
 import Conditions from '../sheet/Conditions.jsx';
 import { useApi } from '../hooks/useApi.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
@@ -628,17 +629,6 @@ function WithNumbers({ text, numbers = [], title }) {
   }
   out.push(text.slice(from));
   return out;
-}
-
-/**
- * A list like "fire 10, cold 5" or "5/—, 2/adamantine", each part right-clickable for its math. keyOf finds the part's
- * kind (fire, —), which is how math is looked up; a part with no math stays plain.
- */
-function Listed({ text, math = {}, keyOf, title }) {
-  return String(text).split(', ').map((p, i) => {
-    const k = keyOf(p);
-    return <span key={p}>{i > 0 && ', '}<span {...mathProps(title(k || ''), math?.[k])}>{p}</span></span>;
-  });
 }
 
 /** Carrying weight and the load limits from Strength, each with its math. */

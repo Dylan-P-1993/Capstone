@@ -1,4 +1,5 @@
 import { ErrorNote } from '../components/Loading.jsx';
+import { mathProps } from './math.js';
 
 /** What the last spell, potion or rest did, read out to screen readers too. */
 export function ActionNote({ note }) {
@@ -38,4 +39,15 @@ export function Pips({ total, filled, label }) {
       {Array.from({ length: Math.min(total, 20) }, (_, i) => <span key={i} className={i < filled ? 'pip full' : 'pip'} />)}
     </span>
   );
+}
+
+/**
+ * A list like "fire 10, cold 5" or "5/—, 2/adamantine", each part right-clickable for its math. keyOf finds the part's
+ * kind (fire, —), which is how math is looked up; a part with no math stays plain.
+ */
+export function Listed({ text, math = {}, keyOf, title }) {
+  return String(text).split(', ').map((p, i) => {
+    const k = keyOf(p);
+    return <span key={p}>{i > 0 && ', '}<span {...mathProps(title(k || ''), math?.[k])}>{p}</span></span>;
+  });
 }

@@ -132,3 +132,23 @@ test('every number on a companion’s sheet shows parts that add up to it', () =
   assert.equal(cat.math.hp.total, 25);
   assert.deepEqual(cat.math.sr.parts, [['Its master’s level', 11], ['Familiar', 5]]);
 });
+
+test('a companion’s speeds, damage reduction and resistances show where they come from, and can be fixed by hand', () => {
+  const summoner = (levels) => ({ classes: [{ id: 'pf1e:apg:classes/summoner', name: 'Summoner', levels }] });
+  const e = companionSheet({ kind: 'eidolon', base: 'quadruped', name: 'Apg', evolutions: [{ key: 'climb' }, { key: 'climb' }, { key: 'limbs', choice: 'legs' },
+    { key: 'flight' }, { key: 'flight-speed' }, { key: 'resistance', choice: 'fire' }, { key: 'damage-reduction', choice: 'evil' }] }, summoner(12));
+  assert.equal(e.speed, '50 ft., climb 70 ft., fly 70 ft. (good)');
+  assert.deepEqual(e.math.speeds.land.parts, [['Base form (Quadruped)', 40], ['Limbs (legs)', 10]]);
+  assert.deepEqual(e.math.speeds.climb.parts, [['Climb: as fast as it walks', 50], ['Climb', 20]]);
+  assert.deepEqual(e.math.speeds.fly.parts, [['Flight: as fast as it walks', 50], ['Faster flight', 20]]);
+  assert.deepEqual(e.math.dr.evil.parts, [['Damage reduction', 5]]);
+  assert.equal(e.math.resist.fire.total, 15);
+  const stag = companionSheet({ kind: 'animal', base: 'wolf', name: 'Fang', focus: ['stag'] }, { classes: [{ id: 'pf1e:acg:classes/hunter', name: 'Hunter', levels: 5 }] });
+  assert.deepEqual(stag.math.speeds.land.parts, [['Base (Wolf)', 50], ['Animal focus (stag)', 5]]);
+  const fixed = companionSheet({ kind: 'eidolon', base: 'quadruped', name: 'Apg', evolutions: [{ key: 'climb' }, { key: 'resistance', choice: 'fire' }, { key: 'damage-reduction', choice: 'evil' }],
+    fixes: { 'speed:land': { by: 10 }, 'speed:climb': { by: -10 }, 'dr:evil': { by: 5 }, 'resist:fire': { by: -5, why: 'Wrong level' } } }, summoner(12));
+  assert.equal(fixed.speed, '50 ft., climb 30 ft.');
+  assert.equal(fixed.defenses.dr, '10/evil');
+  assert.equal(fixed.defenses.resist, 'fire 10');
+  assert.deepEqual(fixed.math.resist.fire.parts.at(-1), ['Fixed by hand: Wrong level', -5]);
+});

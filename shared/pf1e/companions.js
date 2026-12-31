@@ -184,6 +184,8 @@ export function companionSheet(comp, master = {}) {
   let scoreParts = [];
   let senses = []; let skillRanks = 0; let featCount = 0; let classSkills = []; let increasesAt = []; let tableRow;
   const extra = { skills: {}, resist: {}, immune: [], dr: [], sr: null, pool: null, riders: [], reach: null, subtype: null, maneuver: null, daily: [] };
+  // Where each speed, resistance and damage reduction comes from, for showing its math.
+  let speedParts = {}; let resistFrom = []; let drParts = {};
 
   if (kind === 'animal') {
     base = ANIMAL_BY_KEY[comp.base] || ANIMALS[0];
@@ -192,6 +194,7 @@ export function companionSheet(comp, master = {}) {
     const adv = lv >= base.at ? base.adv : {};
     size = adv.size || base.size;
     speed = base.speed;
+    speedParts = speedsOf(speed, `Base (${base.name})`);
     attacks = parseAttacks(adv.attacks || base.attacks);
     natural = base.natural + (adv.natural || 0) + row[6];
     scores = base.scores.map((n, i) => (n == null ? null : n + (adv.scores?.[ABILITIES[i]] || 0) + (i < 2 ? row[7] : 0)));
@@ -211,6 +214,7 @@ export function companionSheet(comp, master = {}) {
     base = FAMILIAR_BY_KEY[comp.base] || FAMILIARS[0];
     const row = FAMILIAR_TABLE[Math.min(9, Math.floor((lv - 1) / 2))];
     size = base.size; speed = base.speed; attacks = parseAttacks(base.attacks);
+    speedParts = speedsOf(speed, `Base (${base.name})`);
     natural = base.natural + row[0];
     scores = base.scores.map((n, i) => (i === 3 ? Math.max(n, row[1]) : n));
     scoreParts = base.scores.map((n, i) => [[`Base (${base.name})`, n], [`Familiar table (at least ${row[1]})`, i === 3 ? Math.max(n, row[1]) - n : 0]]);
@@ -227,7 +231,7 @@ export function companionSheet(comp, master = {}) {
     notes.push(`Master gains: ${base.master.text || base.master.note}`);
   } else {
     const e = eidolonParts(comp, lv, unchained, master, warnings, notes);
-    ({ base, size, speed, natural, attacks, scores, scoreParts } = e);
+    ({ base, size, speed, natural, attacks, scores, scoreParts, speedParts, resistFrom, drParts } = e);
     tableRow = e.row;
     hd = e.row[0]; bab = e.row[1];
     saves = Object.fromEntries(['fortitude', 'reflex', 'will'].map((s) => [s, base.good.includes(s) ? e.row[2] : e.row[3]]));
@@ -258,7 +262,10 @@ export function companionSheet(comp, master = {}) {
         scoreParts[ABILITIES.indexOf(x.stat)].push([`Animal focus (${asp.label.toLowerCase()})`, x.value]);
       }
       else if (x.stat.startsWith('skill:')) extra.skills[x.stat.slice(6)] = (extra.skills[x.stat.slice(6)] || 0) + x.value;
-      else if (x.stat === 'speed') speed = String(speed).replace(/^(\d+)/, (n) => String(Number(n) + x.value));
+      else if (x.stat === 'speed') {
+        speed = String(speed).replace(/^(\d+)/, (n) => String(Number(n) + x.value));
+        (speedParts.land ||= []).push([`Animal focus (${asp.label.toLowerCase()})`, x.value]);
+      }
     }
     senses.push(...asp.senses);
     for (const [, text] of asp.situational) notes.push(text);
@@ -345,6 +352,15 @@ export function companionSheet(comp, master = {}) {
     cmb: shownMath(cmb, [['Base attack', bab], [cmbWord, cmbAbility], [sizeWord, special2], ['Conditions', cond.attack]]),
     cmd: shownMath(cmd, [['Base', 10], ['Base attack', bab], ['Strength', m.str], [dexWord, dexAc], [sizeWord, special2], ...featParts('dodge', (f) => f.info.dodge).map(([n, v]) => [n, loseDex ? 0 : v]), ['Conditions', cond.ac]]),
     initiative: shownMath(initiative, [['Dexterity modifier', m.dex], ...featParts('initiative', (f) => f.info.initiative), ['Conditions', cond.initiative]]),
+    // By kind: speeds.land, speeds.fly, dr.evil, resist.fire.
+    speeds: Object.fromEntries(String(speed).split(', ').map((p) => [speedKind(p), shownMath(Number(/\d+/.exec(p)?.[0]) || 0, speedParts[speedKind(p)] || [],
+      cond.halfSpeed ? 'A condition halves it while it lasts.' : undefined)])),
+    dr: Object.fromEntries(extra.dr.map((d) => [d.split('/')[1], shownMath(Number(/\d+/.exec(d)?.[0]) || 0, drParts[d.split('/')[1]] || [])])),
+    resist: Object.fromEntries(Object.entries(extra.resist).map(([t, n]) => {
+      const best = resistFrom.find((r) => r.type === t && r.value === n);
+      const others = resistFrom.filter((r) => r.type === t && r !== best).map((r) => `${r.from} ${r.value}`);
+      return [t, shownMath(n, [[best?.from || 'Resistance', n]], others.length ? `Only the best of each kind counts, so these don’t add: ${others.join(', ')}.` : undefined)];
+    })),
   };
 
   // Natural attacks: primary at full bonus, secondary at −5 (−2 with Multiattack) and half Strength.
@@ -480,6 +496,13 @@ export function companionSheet(comp, master = {}) {
   }, comp.fixes);
 }
 
+// "30 ft." is its land speed; "fly 60 ft. (good)" is a fly speed.
+const speedKind = (part) => (/^\d/.test(part) ? 'land' : part.split(' ')[0]);
+/** Each speed in a speed line, as math parts from where it's listed: { land: [[from, 30]], fly: [[from, 60]] }. */
+function speedsOf(text, from) {
+  return Object.fromEntries(String(text).split(', ').map((p) => [speedKind(p), [[from, Number(/\d+/.exec(p)?.[0]) || 0]]]));
+}
+
 /** The eidolon's form, size, attacks and the rest after its subtype's and its own evolutions (see eidolons.js). */
 function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   const row = eidolonTable(unchained)[lv - 1];
@@ -596,18 +619,25 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
     const [, kindWord, n] = /^(?:(climb|swim|fly|burrow) )?(\d+)/.exec(part) || [];
     if (n) speeds[kindWord || 'land'] = Number(n);
   }
+  const speedParts = speedsOf(base.speed, `Base form (${base.name})`);
   // Legs it gets free with its base form are already in its speed.
-  speeds.land += 10 * all.filter((e) => e.key === 'limbs' && e.choice === 'legs' && !e.base).length;
+  const legs10 = 10 * all.filter((e) => e.key === 'limbs' && e.choice === 'legs' && !e.base).length;
+  speeds.land += legs10;
+  if (legs10) speedParts.land.push(['Limbs (legs)', legs10]);
   const skills = {};
   const resist = { ...grants.resist };
+  const resistFrom = Object.entries(grants.resist).map(([type, value]) => ({ type, value, from: `${st.name} subtype` }));
   const immune = [...grants.immune];
   const dr = grants.dr ? [grants.dr] : [];
+  const drParts = grants.dr ? { [grants.dr.split('/')[1]]: [[`${st.name} subtype`, Number(/\d+/.exec(grants.dr)[0])]] } : {};
   const senses = [];
   const riders = [];
   let sr = null;
   let drUp = false;
   for (const e of all) {
     const ev = EVOLUTION_BY_KEY[e.key];
+    // Free ones from its subtype say so in its math.
+    const evWord = e.from && st ? `${ev.name} (${st.name} subtype)` : ev.name;
     if (ev.attack) {
       const [att] = parseAttacks(ev.attack);
       const had = list.find((a) => single(a.name) === single(att.name));
@@ -622,19 +652,35 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
       scoreParts[ABILITIES.indexOf(e.choice)].push([ev.name, ev.ability]);
     }
     if (ev.skill && SKILLS.includes(e.choice)) skills[e.choice] = Math.max(skills[e.choice] || 0, ev.skill);
-    if (ev.speed === 'climb' || ev.speed === 'swim') speeds[ev.speed] = speeds[ev.speed] ? speeds[ev.speed] + 20 : speeds.land;
+    if (ev.speed === 'climb' || ev.speed === 'swim') {
+      if (speeds[ev.speed]) speedParts[ev.speed].push([evWord, 20]);
+      else speedParts[ev.speed] = [[`${evWord}: as fast as it walks`, speeds.land]];
+      speeds[ev.speed] = speeds[ev.speed] ? speeds[ev.speed] + 20 : speeds.land;
+    }
     if (ev.sense) senses.push(ev.sense);
-    if (ev.resist && e.choice) resist[e.choice] = Math.max(resist[e.choice] || 0, Math.min(15, 5 + 5 * Math.floor(lv / 5)));
+    if (ev.resist && e.choice) {
+      resist[e.choice] = Math.max(resist[e.choice] || 0, Math.min(15, 5 + 5 * Math.floor(lv / 5)));
+      resistFrom.push({ type: e.choice, value: Math.min(15, 5 + 5 * Math.floor(lv / 5)), from: `${evWord}: 5, +5 at 5th and 10th level` });
+    }
     if (ev.immune && e.choice) { immune.push(e.choice); delete resist[e.choice]; }
     if (ev.energyAttack && e.choice) riders.push(`1d6 ${e.choice}`);
     // Unchained: adds 5 to the subtype's damage reduction.
-    if (ev.dr && unchained && dr[0] && !drUp) { dr[0] = dr[0].replace(/^\d+/, (n) => Number(n) + 5); drUp = true; }
-    if (ev.dr && !unchained && e.choice) dr.push(`${keys.includes('dr-10') ? 10 : 5}/${e.choice}`);
+    if (ev.dr && unchained && dr[0] && !drUp) { dr[0] = dr[0].replace(/^\d+/, (n) => Number(n) + 5); drUp = true; drParts[dr[0].split('/')[1]]?.push([ev.name, 5]); }
+    if (ev.dr && !unchained && e.choice) {
+      dr.push(`${keys.includes('dr-10') ? 10 : 5}/${e.choice}`);
+      drParts[e.choice] = [[ev.name, keys.includes('dr-10') ? 10 : 5]];
+    }
     if (ev.sr) sr = 11 + lv;
     if (ev.note) notes.push(`${ev.name}${e.choice ? ` (${e.choice})` : ''}: ${ev.note}`);
   }
-  if (keys.includes('flight')) speeds.fly = speeds.land + 20 * count('flight-speed');
-  if (keys.includes('burrow')) speeds.burrow = Math.floor(speeds.land / 10) * 5;
+  if (keys.includes('flight')) {
+    speeds.fly = speeds.land + 20 * count('flight-speed');
+    speedParts.fly = [['Flight: as fast as it walks', speeds.land], [EVOLUTION_BY_KEY['flight-speed'].name, 20 * count('flight-speed')]];
+  }
+  if (keys.includes('burrow')) {
+    speeds.burrow = Math.floor(speeds.land / 10) * 5;
+    speedParts.burrow = [['Burrow: half as fast as it walks (rounded down to 5 ft.)', speeds.burrow]];
+  }
   const con = mod(scores[2]);
   const half = Math.floor(row[0] / 2);
   if (keys.includes('breath-weapon')) {
@@ -688,7 +734,7 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   const speed = [`${speeds.land} ft.`, ...['climb', 'swim', 'burrow'].filter((k) => speeds[k]).map((k) => `${k} ${speeds[k]} ft.`),
     ...(speeds.fly ? [`fly ${speeds.fly} ft. (${maneuver})`] : [])].join(', ');
   return {
-    base, row, size, speed, natural, attacks: list, scores, scoreParts, senses, skills, resist, immune, dr, sr, riders, maneuver,
+    base, row, size, speed, natural, attacks: list, scores, scoreParts, speedParts, resistFrom, drParts, senses, skills, resist, immune, dr, sr, riders, maneuver,
     reach: reach > 5 ? reach : null, subtype: st ? { key: comp.subtype, name: st.name } : null, pool: { size: pool, spent },
     daily: [
       ...(keys.includes('breath-weapon') ? [{ key: 'breath-weapon', name: 'Breath weapon', max: 1 + count('breath-extra'), unit: 'uses' }] : []),

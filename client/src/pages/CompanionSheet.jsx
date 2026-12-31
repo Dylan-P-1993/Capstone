@@ -14,6 +14,7 @@ import { ASPECT_NAMES } from '../../../shared/pf1e/animalFocus.js';
 import { SKILLS } from '../../../shared/pf1e/skillNames.js';
 import DailyUses from '../sheet/DailyUses.jsx';
 import { mathProps } from '../sheet/math.js';
+import { Listed } from '../sheet/parts.jsx';
 
 const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
@@ -160,8 +161,8 @@ export default function CompanionSheet() {
           <Stat label="Ref" value={signed(c.saves.reflex)} math={mathProps('Reflex save', cm.saves?.reflex, true)} />
           <Stat label="Will" value={signed(c.saves.will)} math={mathProps('Will save', cm.saves?.will, true)} />
         </dl>
-        <p className="small"><strong>Speed</strong> {c.speed}{c.reach && <> · <strong>Reach</strong> {c.reach} ft.</>} · <strong>Senses</strong> {c.senses.join(', ') || '—'}</p>
-        <Defenses d={c.defenses} srMath={cm.sr} />
+        <p className="small"><strong>Speed</strong> <Listed text={c.speed} math={cm.speeds} keyOf={(p) => (/^\d/.test(p) ? 'land' : p.split(' ')[0])} title={(k) => (k === 'land' ? 'Speed (feet)' : `${k[0].toUpperCase()}${k.slice(1)} speed (feet)`)} />{c.reach && <> · <strong>Reach</strong> {c.reach} ft.</>} · <strong>Senses</strong> {c.senses.join(', ') || '—'}</p>
+        <Defenses d={c.defenses} cm={cm} />
         <CompanionConditions c={c} canEdit={canEdit} onSave={(conditions) => saveBuild({ conditions })} />
         <DailyUses list={c.daily} canEdit={canEdit} onUsed={(a, used) => save({ daily: { key: a.key, used } })} />
         {c.focus?.most > 0 && <AnimalFocus c={c} canEdit={canEdit} onSave={(focus) => saveBuild({ focus })} />}
@@ -370,10 +371,15 @@ function Tricks({ c, canEdit, onSave }) {
 }
 
 /** Resistances, immunities, damage reduction and spell resistance. */
-function Defenses({ d, srMath }) {
+function Defenses({ d, cm = {} }) {
   const parts = [['Resist', d.resist], ['Immune', d.immune], ['DR', d.dr], ['SR', d.sr]].filter(([, v]) => v);
   if (!parts.length) return null;
-  return <p className="small">{parts.map(([label, v], i) => <span key={label}>{i > 0 && ' · '}<strong>{label}</strong> <span {...(label === 'SR' ? mathProps('Spell resistance', srMath) : {})}>{v}</span></span>)}</p>;
+  const shown = {
+    Resist: (v) => <Listed text={v} math={cm.resist} keyOf={(p) => p.split(' ')[0]} title={(k) => `${k[0].toUpperCase()}${k.slice(1)} resistance`} />,
+    DR: (v) => <Listed text={v} math={cm.dr} keyOf={(p) => p.split('/')[1]} title={(k) => `Damage reduction (${k === '—' ? 'nothing gets past it' : k})`} />,
+    SR: (v) => <span {...mathProps('Spell resistance', cm.sr)}>{v}</span>,
+  };
+  return <p className="small">{parts.map(([label, v], i) => <span key={label}>{i > 0 && ' · '}<strong>{label}</strong> {shown[label] ? shown[label](v) : v}</span>)}</p>;
 }
 
 /** Conditions on the companion, with what they add up to. Shaken twice becomes frightened, fatigued twice exhausted. */

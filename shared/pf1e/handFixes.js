@@ -13,6 +13,8 @@ const signed = (n) => (n >= 0 ? `+${n}` : `${n}`);
 // "+8/+3" moves every attack in the list; "1d8+4" gets a new number after its dice.
 const shiftAttacks = (text, by) => String(text).replace(/([+-]\d+)/g, (n) => signed(Number(n) + by));
 const shiftDamage = (text, total) => (text ? String(text).replace(/^(\d*d\d+)([+-]\d+)?/, (all, dice) => `${dice}${total ? signed(total) : ''}`) : text);
+// Swim, climb and fly speeds, damage reduction and resistances live in text like "fly 60 ft.", "5/—" and "fire 10".
+const listed = (text, find, total) => String(text || '').split(', ').map((p) => (find(p) ? p.replace(/\d+/, String(Math.max(0, total))) : p)).join(', ');
 
 /**
  * Marks each target's math with its key, and applies the fix saved for it. A target is { key, holder, prop, add, pre }:
@@ -55,8 +57,6 @@ function sheetTargets(s) {
   add('featSlots', m, 'featSlots', (by) => { s.featSlots.available += by; });
   add('spellResistance', m, 'spellResistance', (by) => { s.defenses.spellResistance = Math.max(0, (s.defenses.spellResistance || 0) + by) || null; });
   for (const k of s.skills || []) add(`skill:${k.name}`, k, 'math', (by) => { k.total += by; });
-  // Swim, climb and fly speeds, damage reduction and resistances live in text like "fly 60 ft.", "5/—" and "fire 10".
-  const listed = (text, find, total) => String(text || '').split(', ').map((p) => (find(p) ? p.replace(/\d+/, String(Math.max(0, total))) : p)).join(', ');
   for (const kind of Object.keys(m.otherSpeeds || {})) {
     add(`speed:${kind}`, m.otherSpeeds, kind, (by, total) => {
       s.otherSpeeds = s.otherSpeeds.map((x) => (x.split(' ')[0] === kind ? x.replace(/\d+/, String(Math.max(0, total))) : x));
@@ -136,6 +136,12 @@ export function applyCompanionFixes(c, fixes = {}) {
   add('skillRanks', m, 'skillRanks', (by) => { c.skillRanks.available += by; });
   add('sr', m, 'sr', (by) => { c.defenses.sr = Math.max(0, (c.defenses.sr || 0) + by) || null; });
   for (const k of c.skills || []) add(`skill:${k.name}`, k, 'math', (by) => { k.total += by; });
+  // Its land speed is the bare "30 ft." at the front of its speed line.
+  for (const kind of Object.keys(m.speeds || {})) {
+    add(`speed:${kind}`, m.speeds, kind, (by, total) => { c.speed = listed(c.speed, (p) => (kind === 'land' ? /^\d/.test(p) : p.split(' ')[0] === kind), total); });
+  }
+  for (const type of Object.keys(m.dr || {})) add(`dr:${type}`, m.dr, type, (by, total) => { c.defenses.dr = listed(c.defenses.dr, (p) => p.endsWith(`/${type}`), total); });
+  for (const type of Object.keys(m.resist || {})) add(`resist:${type}`, m.resist, type, (by, total) => { c.defenses.resist = listed(c.defenses.resist, (p) => p.startsWith(`${type} `), total); });
   for (const a of c.attacks || []) {
     add(`attack:${a.name}:attack`, a.math, 'attack', (by) => { a.bonus += by; a.text = a.text.replace(/ ([+-]\d+)/, (all, n) => ` ${signed(Number(n) + by)}`); });
     add(`attack:${a.name}:damage`, a.math, 'damage', (by, total) => {
