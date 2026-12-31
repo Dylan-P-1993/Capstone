@@ -9,7 +9,7 @@ import { isMaterialFor } from './materials.js';
 import { READY, SLOT_KINDS, spotsFor } from './slots.js';
 import { archetypeProblems } from './archetypes.js';
 import { classOptionProblems, withFeatPicks } from './classOptions.js';
-import { featChoice, repeatable, SPELL_SCHOOLS } from './feats.js';
+import { featChoice, featLimitProblems, repeatable, SPELL_SCHOOLS } from './feats.js';
 import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
@@ -150,6 +150,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
     // Feats the rules let you take again, like Extra Hex, can be in the list more than once.
     const keys = feats.filter((f) => !(repeatable(f.id) && !featChoice(f.id))).map((f) => `${f.id}|${f.choice || ''}`);
     if (new Set(keys).size !== keys.length) problems.push('Each feat can only be chosen once (or once per choice).');
+    // Some can be taken again only so often, like Extra Summons once every 5 summoner levels.
+    problems.push(...featLimitProblems(feats, classes));
     for (const f of feats) {
       const kind = featChoice(f.id);
       const choice = f.choice || '';

@@ -161,7 +161,7 @@ const STATUS = (hp, con, kind) => {
  * @param {object} comp   { kind, name, base, levelBonus, increases: ['str'], feats: ['Power Attack'], skills: { Perception: 2 },
  *                          evolutions: [{ key, choice }], tricks: ['Attack'], classSkills: ['Fly'], subtype, subtypePicks,
  *                          conditions: ['shaken'], armor: { name, bonus, maxDex, check }, hpCurrent }
- * @param {object} master { name, alignment, classes: [{ id, name, levels }], bab, hpMax, baseSaves, skills: { name: ranks } }
+ * @param {object} master { name, alignment, classes: [{ id, name, levels }], bab, hpMax, baseSaves, skills: { name: ranks }, featIds }
  */
 export function companionSheet(comp, master = {}) {
   const kind = comp.kind;
@@ -516,7 +516,8 @@ function eidolonParts(comp, lv, unchained, master, warnings, notes) {
   for (const k of ['sting', 'tail-slap']) if (have(k) > tails) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken once for each tail (${tails} here).`);
   for (const k of ['breath-extra', 'fast-healing-more']) if (count(k) > EVOLUTION_BY_KEY[k].max()) warnings.push(`${EVOLUTION_BY_KEY[k].name} can be taken ${EVOLUTION_BY_KEY[k].max()} times at most.`);
   if (count('huge') && lv < 13) warnings.push('Huge needs a summoner of 13th level or higher.');
-  const pool = row[8] + grants.pool;
+  // Extra Evolution adds a point each time the summoner takes it.
+  const pool = row[8] + grants.pool + (master.featIds || []).filter((id) => /feats\/extra-evolution$/.test(id)).length;
   if (spent > pool) warnings.push(`${spent} evolution points spent, but the pool has ${pool}.`);
 
   // Now what they do.

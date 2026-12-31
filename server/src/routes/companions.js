@@ -8,6 +8,7 @@ const BASES = { animal: ANIMAL_BY_KEY, familiar: FAMILIAR_BY_KEY, eidolon: FORM_
 /** What companionSheet needs to know about the master. */
 export const masterOf = (c) => ({
   name: c.name, alignment: c.alignment, classes: c.classes, bab: c.sheet.bab, hpMax: c.sheet.hp.max, baseSaves: c.sheet.baseSaves, skills: c.skills,
+  featIds: (c.feats || []).map((f) => f.id),
 });
 
 /** A companion row's sheet, with what the page needs to change it. */

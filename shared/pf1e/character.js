@@ -9,7 +9,7 @@ import { sumConditions } from './conditions.js';
 import { nonlethalCondition } from './nonlethal.js';
 import { WEAPONS, armorWeight, slowedSpeed, damageForSize, weaponGroups } from './equipment.js';
 import { bodySize } from './forms.js';
-import { featInfo } from './feats.js';
+import { featInfo, featLimitProblems } from './feats.js';
 import { classFeatures, PIERCING } from './classFeatures.js';
 import { deedsOf } from './deeds.js';
 import { blastsOf, blastDamage, overflowOf, infusionOptions, gatherOptions, internalBuffer } from './kineticist.js';
@@ -427,6 +427,7 @@ function computeOnce(input) {
   const archFeats = sum(archDone.map((p) => p.r.bonusFeats));
   const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0) + archFeats;
   if (chosenFeats.length > featSlots) warnings.push(`${chosenFeats.length} feats chosen, but only ${featSlots} available.`);
+  warnings.push(...featLimitProblems(chosenFeats, classes));
 
   // Hit points: max die at 1st level, average (rounded up) after that, plus Con, Toughness and favored class.
   const hitDice = perLevel('hitDice');
@@ -515,7 +516,10 @@ function computeOnce(input) {
   let speed = slowed ? slowedSpeed(raceSpeed) : raceSpeed;
   if (features.fastMovement && weight !== 'heavy' && carry.load !== 'heavy' && carry.load !== 'overloaded') speed += features.fastMovement;
   if (features.monkSpeed && !armor && !shield && carry.load === 'light') speed += features.monkSpeed;
-  if (hasFeat('fleet') && (weight === 'none' || weight === 'light')) speed += 5;
+  // Fleet stacks each time it's taken; the mythic one works in any armor and load.
+  const copies = (slug) => feats.filter((f) => f.id.endsWith(`feats/${slug}`)).length;
+  if (weight === 'none' || weight === 'light') speed += 5 * copies('fleet');
+  speed += 5 * copies('fleet/mythic');
   speed += fx('speed');
   // Blinded, entangled and exhausted halve speed, rounded down to a 5-foot square.
   if (cond.halfSpeed) speed = Math.floor(speed / 10) * 5;

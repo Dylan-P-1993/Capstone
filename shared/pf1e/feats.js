@@ -137,7 +137,7 @@ const REPEATABLE = new Set([
   'um:feats/evolved-familiar', 'um:feats/extra-arcana', 'um:feats/extra-arcane-pool',
   'um:feats/extra-cantrips-or-orisons', 'um:feats/extra-summons', 'um:feats/favored-judgment',
   'um:feats/greater-wild-empathy', 'um:feats/improved-eldritch-heritage', 'um:feats/prodigy',
-  'um:feats/spell-specialization', 'um:feats/spontaneous-metafocus',
+  'um:feats/spell-specialization', 'um:feats/spontaneous-metafocus', 'um:feats/extra-evolution',
   'um:rules/words-of-power/experimental-spellcaster', 'um:rules/words-of-power/extra-word', 'uw:feats/animal-call',
   'uw:feats/beast-hunter', 'uw:feats/boon-companion', 'uw:feats/climbing-vine', 'uw:feats/energized-wild-shape',
   'uw:feats/feral-grace',
@@ -145,3 +145,41 @@ const REPEATABLE = new Set([
 
 /** Whether a feat can be taken more than once. */
 export const repeatable = (featId) => REPEATABLE.has(String(featId));
+
+// The levels an occultist learns an implement school at.
+const IMPLEMENT_LEVELS = [1, 1, 2, 6, 10, 14, 18];
+const EVERY_FIVE = 'once, then again at 5th, 10th, 15th and 20th';
+
+// Feats the rules cap: id -> (levels in a class, copies of a feat) => [most copies, why].
+const LIMITS = {
+  'um:feats/extra-summons': (lv) => [1 + Math.floor(lv('summoner') / 5), `${EVERY_FIVE} summoner level`],
+  'um:feats/extra-evolution': (lv) => [1 + Math.floor(lv('summoner') / 5), `${EVERY_FIVE} summoner level`],
+  'uc:feats/extra-grit': (lv) => (lv('gunslinger') ? [Infinity] : [1, 'more than once only with gunslinger levels']),
+  'acg:feats/extra-panache': (lv) => (lv('swashbuckler') ? [Infinity] : [1, 'more than once only with swashbuckler levels']),
+  'acg:feats/extra-inspiration': (lv) => (lv('investigator') ? [Infinity] : [1, 'more than once only with investigator levels']),
+  'oa:feats/extra-focus-power': (lv) => [Math.min(7, IMPLEMENT_LEVELS.filter((l) => l <= lv('occultist')).length), 'once for each implement school known'],
+  'ma:feats/fleet/mythic': (lv, copies) => (copies('pf1e:crb:feats/fleet') ? [copies('pf1e:crb:feats/fleet'), 'no more times than Fleet'] : [0, 'needs Fleet first']),
+  'oa:feats/extra-wild-talent': (lv) => (lv('kineticist') >= 6 ? [Infinity] : [0, 'needs kineticist level 6']),
+};
+
+const nameOf = (id) => String(id).replace(/\/mythic$/, '').split('/').pop().split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+  + (/\/mythic$/.test(id) ? ' (mythic)' : '');
+
+/**
+ * Feats taken more times than the rules allow, as sentences. feats are ids or { id }; classes are { id, levels },
+ * an unchained class counting as the class.
+ */
+export function featLimitProblems(feats = [], classes = []) {
+  const ids = feats.map((f) => String(typeof f === 'string' ? f : f?.id));
+  const copies = (id) => ids.filter((x) => x === id).length;
+  const lv = (name) => classes.filter((k) => new RegExp(`classes/${name}(-unchained)?$`).test(k?.id)).reduce((n, k) => n + (Number(k.levels) || 0), 0);
+  return [...new Set(ids)].flatMap((id) => {
+    const rule = LIMITS[id.replace(/^pf1e:/, '')];
+    if (!rule) return [];
+    const [max, why] = rule(lv, copies);
+    const n = copies(id);
+    if (n <= max) return [];
+    if (max === 0) return [`${nameOf(id)} ${why}.`];
+    return [`${nameOf(id)} can be taken ${max === 1 ? 'once' : `${max} times`} here (${why}), not ${n}.`];
+  });
+}

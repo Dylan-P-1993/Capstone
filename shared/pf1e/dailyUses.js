@@ -40,7 +40,7 @@ const RACE = {
 const EXTRA = [
   ['extra-rage', /\brage\b/i, 6], ['extra-performance', /performance/i, 6], ['extra-channel', /channel/i, 2],
   ['extra-lay-on-hands', /lay on hands/i, 2], ['extra-ki', /\bki\b/i, 2], ['extra-grit', /\bgrit\b/i, 2],
-  ['extra-arcane-pool', /arcane pool/i, 1], ['extra-panache', /panache/i, 2], ['extra-bombs', /^bomb/i, 2], ['extra-inspiration', /^inspiration/i, 3],
+  ['extra-arcane-pool', /arcane pool/i, 1], ['extra-summons', /summon monster/i, 1], ['extra-panache', /panache/i, 2], ['extra-bombs', /^bomb/i, 2], ['extra-inspiration', /^inspiration/i, 3],
 ];
 
 // Classes whose daily uses aren't written in a way the text reader can count: [name, unit, first level, uses].
