@@ -15,6 +15,7 @@ import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
 import { cleanBonuses, cleanUse } from './homebrew.js';
 import { aOrAn, featLabel } from './words.js';
+import { cleanCustomTraits } from './customTraits.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
 export const ITEM_CATEGORIES = ['weapon', 'armor', 'shield', 'gear'];
@@ -235,8 +236,12 @@ export function checkBuild(build, classesById, racesById = RACES) {
       // The ability raised at 4th, 8th, 12th, 16th and 20th level, in order; 'base' if it's already in the scores.
       levelBoosts: (Array.isArray(choices.levelBoosts) ? choices.levelBoosts : []).slice(0, Math.floor(totalLevels(classes, 1) / 4))
         .map((x) => ([...ABILITIES, 'base'].includes(x) ? x : '')),
+      // Hit points each level after 1st: the average (rounded up), or the full die if the table plays that way.
+      hpMethod: choices.hpMethod === 'max' ? 'max' : 'average',
     },
     items,
+    // Traits added by hand on the sheet; saved on their own, but they count toward feats and class skills here too.
+    customTraits: cleanCustomTraits(b.customTraits).traits || [],
   };
   const sheet = computeCharacter(input);
 

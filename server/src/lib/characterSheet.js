@@ -108,6 +108,8 @@ export async function loadCharacter(db, id) {
     dailyUsed: ch.daily_used || {},
     // Numbers fixed by hand from their Show math popup (see handFixes.js).
     fixes: ch.fixes || {},
+    // Traits added by hand, like a GM's campaign trait (see customTraits.js).
+    customTraits: ch.custom_traits || [],
     // A familiar's gift to its master, like a cat's +3 on Stealth.
     companionGifts: companions.rows.map(familiarGift),
   };
@@ -147,6 +149,7 @@ export async function loadCharacter(db, id) {
     levelsReady: ch.levels_ready,
     gestalt: ch.gestalt,
     choices: ch.choices,
+    customTraits: ch.custom_traits || [],
     classes: input.classes.map(({ id: classId, name, levels, track }) => ({ id: classId, name, levels, track })),
     feats: feats.rows,
     items: input.items,

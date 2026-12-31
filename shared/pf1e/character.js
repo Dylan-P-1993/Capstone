@@ -369,7 +369,10 @@ function computeOnce(input) {
   const kinArchetypes = kin ? pickedArchetypes(kin, choices) : [];
   const buffer = kin ? internalBuffer(kin.levels, kinArchetypes.flatMap((a) => a.features.map((f) => f.name)), replacedBy(kinArchetypes).some((r) => r.base === 'internal buffer')) : null;
   const overflowFx = overflow?.bonuses.length ? [{ name: 'Elemental overflow', bonuses: overflow.bonuses }] : [];
-  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx]);
+  // Traits added by hand (a GM's campaign trait, say): their bonuses count like worn gear's (see customTraits.js).
+  const customTraits = c.customTraits || [];
+  const traitFx = customTraits.filter((t) => t.bonuses?.length).map((t) => ({ name: t.name, bonuses: t.bonuses }));
+  const fxBase = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx, ...traitFx]);
   // Armor and shield worn, with any special material (see materials.js).
   const worn = (c.items || []).filter((i) => i.equipped !== false && !(meld && ['armor', 'shield', 'weapon'].includes(i.category)));
   const wornArmor = worn.find((i) => i.category === 'armor');
@@ -427,7 +430,7 @@ function computeOnce(input) {
   }
   const m = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].mod]));
   // Rage and spells raising Con don't add rounds of rage, so daily uses count Con without them.
-  const fxCon = fxBase('con') - sumEffects([...wornGear, ...gifts, ...mfx.effects, ...overflowFx])('con');
+  const fxCon = fxBase('con') - sumEffects([...wornGear, ...gifts, ...mfx.effects, ...overflowFx, ...traitFx])('con');
   const mDaily = fxCon ? { ...m, con: mod(abilities.con.score - fxCon) - Math.floor((abilities.con.damage || 0) / 2) } : m;
   const scores = Object.fromEntries(ABILITIES.map((ab) => [ab, abilities[ab].score]));
   if ((race.traitSpells || []).some((t) => t.minCha && scores.cha < t.minCha)) warnings.push('Fey Magic’s spells need Charisma 11 or more, so they don’t work yet.');
@@ -443,7 +446,7 @@ function computeOnce(input) {
       const v = b.value + (b.ab ? (b.positive ? Math.max(0, m[b.ab]) : m[b.ab]) : 0);
       return { name: b.source, bonuses: [{ stat: b.stat, type: b.type, value: b.most != null ? Math.min(b.most, v) : v }] };
     });
-  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx, ...archBonuses, ...classBonuses]);
+  const fx = sumEffects([...(c.effects || []), ...wornGear, ...gifts, ...mfx.effects, ...overflowFx, ...archBonuses, ...classBonuses, ...traitFx]);
 
   // Feats, with what each one does.
   const chosenFeats = (c.feats || []).map(normalFeat).map((f) => ({ ...f, info: featInfo(f.id) }));
@@ -466,18 +469,20 @@ function computeOnce(input) {
 
   // Feat slots: one at 1st level and every odd level, plus human, class and mythic bonus feats.
   const archFeats = sum(archDone.map((p) => p.r.bonusFeats));
-  const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0) + archFeats;
+  const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0) + archFeats + sum(customTraits.map((t) => t.bonusFeats || 0));
   if (chosenFeats.length > featSlots) warnings.push(`${chosenFeats.length} feats chosen, but only ${featSlots} available.`);
   warnings.push(...featLimitProblems(chosenFeats, classes));
 
   // Hit points: max die at 1st level, average (rounded up) after that, plus Con, Toughness and favored class.
   const hitDice = perLevel('hitDice');
-  const dieHp = hitDice.reduce((s, d, i) => s + (i === 0 ? d : d / 2 + 1), 0);
+  // The table's choice: the full die every level, or the full die at 1st and the average (rounded up) after.
+  const maxHp = choices.hpMethod === 'max';
+  const dieHp = hitDice.reduce((s, d, i) => s + (i === 0 || maxHp ? d : d / 2 + 1), 0);
   const toughness = hasFeat('toughness') ? Math.max(3, level) : 0;
   // Each negative level costs 5 hit points.
   const hpBase = Math.max(level, dieHp + m.con * level + toughness + favoredLevels('hp')) + (mythic?.hpFromTiers || 0) + fx('hp') - 5 * negativeLevels;
   const hpMax = level > 0 ? Math.max(1, hpBase) : hpBase;
-  const hpLevelParts = [[`Hit dice (d${hitDice[0] || 0} in full at 1st level, then half the die + 1 a level)`, dieHp], [`Constitution ${signed(m.con)} × ${level} level${level === 1 ? '' : 's'}`, m.con * level],
+  const hpLevelParts = [[maxHp ? `Hit dice (d${hitDice[0] || 0} in full every level)` : `Hit dice (d${hitDice[0] || 0} in full at 1st level, then half the die + 1 a level)`, dieHp], [`Constitution ${signed(m.con)} × ${level} level${level === 1 ? '' : 's'}`, m.con * level],
     ['Toughness', toughness], ['Favored class', favoredLevels('hp')]];
   const hpFloor = Math.max(0, level - sum(hpLevelParts.map(([, v]) => v)));
   const hpMath = shownMath(hpMax, [...hpLevelParts, ['At least 1 a level', hpFloor], ['Mythic tiers', mythic?.hpFromTiers || 0], ...fx.parts('hp'),
@@ -856,7 +861,7 @@ function computeOnce(input) {
   const raceSkillChoices = (choices.raceSkills || []).slice(0, race.skillChoices?.count || 0);
   const classSkills = [
     ...new Set([...tracks.flatMap((t) => t.classSkills), ...(race.classSkills || []),
-      ...(race.skillChoices?.classSkill ? raceSkillChoices : [])]),
+      ...(race.skillChoices?.classSkill ? raceSkillChoices : []), ...customTraits.flatMap((t) => t.classSkills || [])]),
   ];
   const ranksSpent = sum(Object.values(c.skills || {}));
   const ranksAvailable = sum(perLevel('ranks').map((r) => Math.max(1, r + m.int)))
@@ -1201,6 +1206,7 @@ function computeOnce(input) {
     grantedFeats: grantedFeats.map(({ id, choice, from }) => ({ id, choice, from })),
     spells,
     effects: c.effects || [],
+    customTraits,
     mythic,
     defenses: { spellResistance, resist: resistText, dr: drText, immune: worked.immune, vulnerable: [...new Set(grants.flatMap((g) => g.vulnerable || []))] },
     // Senses a form or ability gives while it's on (darkvision, scent).
@@ -1249,7 +1255,8 @@ function computeOnce(input) {
       featsLeft: shownMath(featSlots - chosenFeats.length, [['Feats available', featSlots], ['Feats chosen', -chosenFeats.length]]),
       skillRanksLeft: shownMath(ranksAvailable - ranksSpent, [['Ranks available', ranksAvailable], ['Ranks spent', -ranksSpent]]),
       featSlots: shownMath(featSlots, [['1st level and every odd level', Math.ceil(level / 2)], [`Race (${race.name})`, race.bonusFeat ? 1 : 0],
-        ['Class bonus feats', best('bonusFeats')], ['Mythic tiers', mythic?.featSlots || 0], ['Archetype bonus feats', archFeats]]),
+        ['Class bonus feats', best('bonusFeats')], ['Mythic tiers', mythic?.featSlots || 0], ['Archetype bonus feats', archFeats],
+        ...customTraits.filter((t) => t.bonusFeats).map((t) => [`${t.name} (custom trait)`, t.bonusFeats])]),
     },
   };
 }

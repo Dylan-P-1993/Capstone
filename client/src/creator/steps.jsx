@@ -313,6 +313,23 @@ function LevelBoosts({ build, update }) {
   );
 }
 
+/** How many hit points each level after 1st gives: the Core Rulebook's average, or the full die if the table plays that way. */
+function HpMethod({ build, update }) {
+  return (
+    <fieldset className="form">
+      <legend>Hit points</legend>
+      <label className="inline-label">
+        Each level after 1st
+        <select value={build.choices.hpMethod || 'average'} onChange={(e) => update({ choices: { ...build.choices, hpMethod: e.target.value } })}>
+          <option value="average">Half the die + 1 (the Core Rulebook’s average)</option>
+          <option value="max">The full die (maximum hit points)</option>
+        </select>
+      </label>
+      <p className="muted small">1st level always gets the full die. Use whatever your table plays with.</p>
+    </fieldset>
+  );
+}
+
 /** Step 3: one or more classes and their levels, with a second set for gestalt. */
 export function ClassesStep({ build, update, options, classesById, optionsLoading }) {
   const tracks = build.gestalt ? [1, 2] : [1];
@@ -347,6 +364,7 @@ export function ClassesStep({ build, update, options, classesById, optionsLoadin
       ))}
       <MythicLevels build={build} update={update} />
       <LevelBoosts build={build} update={update} />
+      <HpMethod build={build} update={update} />
       <FavoredClasses race={race} build={build} update={update} classesById={classesById} />
       <WeaponTraining build={build} update={update} />
     </div>

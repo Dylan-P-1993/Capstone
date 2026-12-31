@@ -12,6 +12,7 @@ import { addActionRoutes } from './characterActions.js';
 import { addCompanionRoutes } from './companions.js';
 import { addIdentityRoutes } from './characterIdentity.js';
 import { fixableMath, setFix } from '../../../shared/pf1e/handFixes.js';
+import { cleanCustomTraits } from '../../../shared/pf1e/customTraits.js';
 
 /** A campaign's leveling settings, in the shape levelUpStatus wants. */
 const levelingOf = (row) => row && ({
@@ -253,6 +254,20 @@ characters.patch('/:id/fixes', wrap(async (req, res) => {
   res.json({ character: await loadForUser(req) });
 }));
 
+// PUT /api/characters/:id/traits { traits: [{ name, note?, bonuses?, classSkills?, bonusFeats? }] }  ->  { character }
+// Traits added by hand, by the player or the campaign's GM: a campaign trait, a boon from the story, a house rule.
+// No need to unlock the sheet, since a GM gives these in play.
+characters.put('/:id/traits', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const { traits, problem } = cleanCustomTraits(req.body?.traits);
+  if (problem) throw new HttpError(400, problem);
+  await transaction(async (client) => {
+    await client.query('UPDATE characters SET custom_traits = $2, updated_at = now() WHERE id = $1', [c.id, JSON.stringify(traits)]);
+    await syncCombat(client, c.id);
+  });
+  res.json({ character: await loadForUser(req) });
+}));
+
 // PATCH /api/characters/:id { name?, alignment?, str?, dex?, con?, int?, wis?, cha? }
 // Ability scores can only change while the sheet is unlocked, so nobody changes them by accident.
 const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
@@ -343,7 +358,7 @@ async function writeBuild(c, name, alignment, sheet, input, { levelUp = false } 
 characters.put('/:id', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   if (c.statsLocked) throw new HttpError(409, 'Unlock the sheet before changing the build');
-  const { sheet, input } = await validateBuild({ query }, req.body);
+  const { sheet, input } = await validateBuild({ query }, { ...req.body, customTraits: c.customTraits || [] });
   if (c.viewerRole === 'player' && sheet.level > c.sheet.level) {
     throw new HttpError(403, 'Use the Level up button on the sheet to gain levels in a campaign');
   }
@@ -383,7 +398,7 @@ characters.patch('/:id/skills', wrap(async (req, res) => {
 characters.post('/:id/level-up', wrap(async (req, res) => {
   const c = await loadForUser(req, { write: true });
   if (!c.progress.canLevelUp) throw new HttpError(403, c.progress.reason);
-  const { sheet, input } = await validateBuild({ query }, req.body);
+  const { sheet, input } = await validateBuild({ query }, { ...req.body, customTraits: c.customTraits || [] });
   const before = {
     classes: c.classes, abilities: c.abilities, feats: c.feats.map(({ id, choice }) => ({ id, choice })),
     skills: c.skills, gestalt: c.gestalt, raceId: c.raceId, choices: c.choices,

@@ -1139,6 +1139,10 @@ body.has-ad-bar { padding-bottom: 104px; }
 .item-form fieldset { border: 1px solid var(--rule); border-radius: var(--radius); padding: 0.4rem 0.6rem; margin: 0; }
 .item-form legend { font-family: var(--caps); color: var(--ink-soft); padding: 0 0.3rem; }
 .item-bonuses select { width: auto; }
+/* A custom trait's bonus rows: what, type and amount on one line. */
+.trait-edit .item-bonuses .item-form-row { flex-wrap: nowrap; align-items: center; }
+.trait-edit .item-bonuses input.count { flex: 0 0 4.5rem; width: 4.5rem; }
+.trait-edit .item-bonuses { display: grid; gap: 0.4rem; justify-items: start; }
 .item-library section h2 { font-size: 1.25rem; margin: 1.2rem 0 0.3rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Shop deals: sales, haggling and customer discounts. */

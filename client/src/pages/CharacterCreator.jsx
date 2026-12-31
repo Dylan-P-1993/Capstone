@@ -63,6 +63,8 @@ export function buildFromCharacter(ch) {
     featNames: Object.fromEntries(ch.feats.map((f) => [f.id, f.name])),
     choices: { ...EMPTY_BUILD.choices, ...ch.choices, raceSkillFocus: ch.choices?.raceSkillFocus || '', mythic: ch.choices?.mythic || null },
     items: ch.items.map(({ id, ...item }) => item),
+    // Traits added on the sheet: not changed here, but their bonus feats and class skills count in the preview.
+    customTraits: ch.customTraits || [],
   };
 }
 

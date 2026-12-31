@@ -18,6 +18,7 @@ import Spellbook from '../sheet/Spellbook.jsx';
 import Inventory from '../sheet/Inventory.jsx';
 import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
+import CustomTraits from '../sheet/CustomTraits.jsx';
 import Actions from '../sheet/Actions.jsx';
 import DailyUses from '../sheet/DailyUses.jsx';
 import Skills from '../sheet/Skills.jsx';
@@ -372,6 +373,7 @@ export default function CharacterSheet() {
         </table>
       </section>
       <RacialTraits race={s.race} raceId={ch.raceId} traits={s.racialTraits || []} />
+      <CustomTraits ch={ch} onCharacter={replace} />
       <LanguagesAndProficiency s={s} />
       <ClassFeatures ch={ch} />
       <Spellbook ch={ch} party={party} rulesBase={rulesBase} onCharacter={replace} />
