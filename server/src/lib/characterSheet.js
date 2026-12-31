@@ -8,6 +8,7 @@ import { effectOfSpell } from '../../../shared/pf1e/magic.js';
 import { placeWorn } from '../../../shared/pf1e/slots.js';
 import { itemDailyUses } from '../../../shared/pf1e/dailyUses.js';
 import { familiarGift } from '../../../shared/pf1e/companions.js';
+import { applyFixes } from '../../../shared/pf1e/handFixes.js';
 
 /** One item row as the sheet and the creator see it. */
 export const itemFromRow = (i) => ({
@@ -105,6 +106,8 @@ export async function loadCharacter(db, id) {
     identity: ch.identity || {},
     abilityDamage: ch.ability_damage || {}, abilityDrain: ch.ability_drain || {}, negativeLevels: ch.negative_levels || 0, nonlethal: ch.nonlethal || 0,
     dailyUsed: ch.daily_used || {},
+    // Numbers fixed by hand from their Show math popup (see handFixes.js).
+    fixes: ch.fixes || {},
     // A familiar's gift to its master, like a cat's +3 on Stealth.
     companionGifts: companions.rows.map(familiarGift),
   };
@@ -115,6 +118,8 @@ export async function loadCharacter(db, id) {
     ? Object.fromEntries((await db.query('SELECT id, body_html FROM rule_entries WHERE id = ANY($1)', [known.map((i) => i.entry_id).filter(Boolean)])).rows.map((r) => [r.id, r.body_html]))
     : {};
   sheet.daily.push(...itemDailyUses(known.map((i) => ({ id: i.id, name: i.name, text: itemText[i.entry_id] || i.description || '' })), ch.daily_used || {}));
+  // Then the numbers fixed by hand, once everything they'd change is on the sheet.
+  applyFixes(sheet, ch.fixes || {});
 
   // Names for the mythic picks, which are stored as rules library ids.
   const m = sheet.mythic;

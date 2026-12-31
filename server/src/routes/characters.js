@@ -11,6 +11,7 @@ import { addMagicRoutes } from './characterMagic.js';
 import { addActionRoutes } from './characterActions.js';
 import { addCompanionRoutes } from './companions.js';
 import { addIdentityRoutes } from './characterIdentity.js';
+import { fixableMath, setFix } from '../../../shared/pf1e/handFixes.js';
 
 /** A campaign's leveling settings, in the shape levelUpStatus wants. */
 const levelingOf = (row) => row && ({
@@ -232,6 +233,24 @@ characters.patch('/:id/daily', wrap(async (req, res) => {
     if (a.nonlethalEach) await syncCombat(client, c.id);
   });
   res.json({ daily: c.sheet.daily.map((x) => (x.key === a.key ? { ...x, used } : x)), character: await loadForUser(req) });
+}));
+
+// PATCH /api/characters/:id/fixes { key, total, why? }  ->  { character }
+// Fixes one number by hand from its Show math popup, when the app works it out wrong: the sheet shows total, with a
+// "Fixed by hand" line in its math for the difference. A total that matches the app's own number takes the fix away.
+characters.patch('/:id/fixes', wrap(async (req, res) => {
+  const c = await loadForUser(req, { write: true });
+  const math = typeof req.body?.key === 'string' ? fixableMath(c.sheet, req.body.key) : null;
+  if (!math) throw new HttpError(400, 'That number can’t be fixed by hand');
+  const { rows } = await query('SELECT fixes FROM characters WHERE id = $1', [c.id]);
+  const { fixes, problem } = setFix(rows[0].fixes || {}, math, req.body.total, req.body.why);
+  if (problem) throw new HttpError(400, problem);
+  await transaction(async (client) => {
+    await client.query('UPDATE characters SET fixes = $2, updated_at = now() WHERE id = $1', [c.id, fixes]);
+    // The fight tracker shows its AC and hit points.
+    await syncCombat(client, c.id);
+  });
+  res.json({ character: await loadForUser(req) });
 }));
 
 // PATCH /api/characters/:id { name?, alignment?, str?, dex?, con?, int?, wis?, cha? }

@@ -1,6 +1,7 @@
 // Animal companions, familiars and eidolons: each has its own sheet, worked out from its master's sheet.
 import { HttpError, wrap, idParam } from '../lib/http.js';
 import { query } from '../db/index.js';
+import { fixableMath, setFix } from '../../../shared/pf1e/handFixes.js';
 import { companionSheet, cleanCompanionBuild, COMPANION_KINDS, ANIMAL_BY_KEY, FAMILIAR_BY_KEY, FORM_BY_KEY } from '../../../shared/pf1e/companions.js';
 
 const BASES = { animal: ANIMAL_BY_KEY, familiar: FAMILIAR_BY_KEY, eidolon: FORM_BY_KEY };
@@ -14,7 +15,7 @@ export const masterOf = (c) => ({
 /** A companion row's sheet, with what the page needs to change it. */
 export const companionFromRow = (row, master) => ({
   id: row.id, characterId: row.character_id, levelBonus: row.level_bonus, notes: row.notes, build: row.build,
-  ...companionSheet({ ...row.build, kind: row.kind, name: row.name, base: row.base, levelBonus: row.level_bonus, hpCurrent: row.hp_current, dailyUsed: row.daily_used }, master),
+  ...companionSheet({ ...row.build, kind: row.kind, name: row.name, base: row.base, levelBonus: row.level_bonus, hpCurrent: row.hp_current, dailyUsed: row.daily_used, fixes: row.fixes || {} }, master),
 });
 
 const nameOf = (v) => {
@@ -122,6 +123,18 @@ export function addCompanionRoutes(router, loadForUser) {
     const { rows } = await query(
       `UPDATE companions SET name = $2, base = $3, level_bonus = $4, build = $5, notes = $6, hp_current = $7, daily_used = $8 WHERE id = $1 RETURNING *`,
       [row.id, next.name, next.base, next.level_bonus, next.build, next.notes, next.hp_current, next.daily_used || {}]);
+    reply(res, c, rows[0]);
+  }));
+
+  // PATCH /:id/companions/:companionId/fixes { key, total, why? }  ->  { companion, master }
+  // Fixes one of its numbers by hand from the Show math popup (see handFixes.js).
+  router.patch('/:id/companions/:companionId/fixes', wrap(async (req, res) => {
+    const { c, row } = await load(req, true);
+    const math = typeof req.body?.key === 'string' ? fixableMath(companionFromRow(row, masterOf(c)), req.body.key) : null;
+    if (!math) throw new HttpError(400, 'That number can’t be fixed by hand');
+    const { fixes, problem } = setFix(row.fixes || {}, math, req.body.total, req.body.why);
+    if (problem) throw new HttpError(400, problem);
+    const { rows } = await query('UPDATE companions SET fixes = $2 WHERE id = $1 RETURNING *', [row.id, fixes]);
     reply(res, c, rows[0]);
   }));
 

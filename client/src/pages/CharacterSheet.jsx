@@ -97,6 +97,12 @@ export default function CharacterSheet() {
     if (seenVersion.current && seenVersion.current !== sheetVersion) reload();
     seenVersion.current = sheetVersion;
   }, [sheetVersion, reload]);
+  // A number fixed by hand from its Show math popup sends back the whole sheet (see MathPopup.jsx).
+  useEffect(() => {
+    const onFixed = (e) => e.detail?.character?.id === Number(id) && setData(() => ({ character: e.detail.character }));
+    window.addEventListener('grimoire:fixed', onFixed);
+    return () => window.removeEventListener('grimoire:fixed', onFixed);
+  }, [id, setData]);
   // The party, so healing and buffs can go on someone else.
   const partyList = useApi(character?.campaignId ? `/campaigns/${character.campaignId}/characters` : null);
 
@@ -195,8 +201,10 @@ export default function CharacterSheet() {
       replace(character);
     });
 
+  // Where a number fixed by hand is saved, for whoever can change the sheet.
+  const fixUrl = ch.canEdit ? `/characters/${ch.id}/fixes` : undefined;
   const left = (
-    <article className="sheet" aria-labelledby="sheet-name">
+    <article className="sheet" aria-labelledby="sheet-name" data-fix-url={fixUrl}>
       <p className="eyebrow">
         <Link to={back.to}>{back.label}</Link>
       </p>
@@ -307,7 +315,7 @@ export default function CharacterSheet() {
 
   const feats = [...ch.feats].sort(byName);
   const right = (
-    <div className="sheet">
+    <div className="sheet" data-fix-url={fixUrl}>
       <div id="quick-rolls">
         <DiceTray title="Quick rolls" quickRolls={quickRollsFor(s)} pickRolls={pickRollsFor(s)} />
       </div>

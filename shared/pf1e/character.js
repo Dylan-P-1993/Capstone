@@ -21,6 +21,7 @@ import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells
 import { featureAt } from './featureEffects.js';
 import { dailyUses } from './dailyUses.js';
 import { shownMath, textMath } from './sheetMath.js';
+import { fixBy, fixLabel } from './handFixes.js';
 import { classActions, generalActions } from './actions.js';
 import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
@@ -400,7 +401,9 @@ function computeOnce(input) {
   const abilities = {};
   for (const ab of ABILITIES) {
     // Helpless and paralyzed drop some scores to 0, whatever they were before.
-    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (features.abilities[ab] || 0) + (cond[ab] || 0) + fxBase(ab));
+    // A score fixed by hand from its Show math popup (see handFixes.js) changes everything that uses it.
+    const hand = fixBy(c.fixes, `ability:${ab}`);
+    const score = cond.zeroScores.includes(ab) ? 0 : Math.max(0, racial[ab] + boosts[ab] + (features.abilities[ab] || 0) + (cond[ab] || 0) + fxBase(ab) + hand);
     // Drain lowers the score itself; damage costs −1 on everything the ability does for every 2 points.
     const drain = Math.max(0, Number(c.abilityDrain?.[ab]) || 0);
     const damage = Math.max(0, Number(c.abilityDamage?.[ab]) || 0);
@@ -410,7 +413,7 @@ function computeOnce(input) {
     const zeroBy = conditions.filter((n) => (CONDITIONS[String(n).toLowerCase()]?.zeroScores || []).includes(ab));
     abilities[ab].math = zeroBy.length ? shownMath(0, [], `${zeroBy.join(' and ')}: ${ABILITY_WORDS[ab]} is 0. ${modNote}`)
       : shownMath(drained, [['Base', Number(c.abilities[ab]) || 0], [`Race (${race.name})`, racial[ab] - (Number(c.abilities[ab]) || 0)], ['Mythic tiers', boosts[ab]],
-        ['Class features', features.abilities[ab] || 0], ...condParts((x) => x[ab]), ...fxBase.parts(ab), ['Drain', -drain]], modNote, 'Can’t go below 0');
+        ['Class features', features.abilities[ab] || 0], ...condParts((x) => x[ab]), ...fxBase.parts(ab), [fixLabel(c.fixes?.[`ability:${ab}`]?.why), hand], ['Drain', -drain]], modNote, 'Can’t go below 0');
     if (damage && damage >= drained) {
       warnings.push(`${ab.toUpperCase()} damage equals the score: ${ab === 'con' ? 'the character dies' : ab === 'str' || ab === 'dex' ? 'the character is helpless' : 'the character is unconscious'}.`);
     }

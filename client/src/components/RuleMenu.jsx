@@ -1,20 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { RULE_TARGETS, ruleUrl } from '../rules/ruleRef.js';
+import MathPopup from './MathPopup.jsx';
 
 const LONG_PRESS_MS = 550;
 // Numbers on the sheet that know their math (see sheet/math.js), and anything that's a rule.
 const TARGETS = `[data-math], ${RULE_TARGETS}`;
-
-/** "+3", "−2" or "0", with a real minus sign. */
-const withSign = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
-/** A number's math as one line, like "10 + 4 + 2 − 1 = 15". */
-const equation = ({ parts, total, bonus }) => {
-  const shown = bonus ? withSign(total) : String(total).replace('-', '−');
-  if (!parts.length) return shown;
-  const terms = parts.map(([, v], i) => (i === 0 ? String(v).replace('-', '−') : v < 0 ? `− ${Math.abs(v)}` : `+ ${v}`));
-  return `${terms.join(' ')} = ${shown}`;
-};
 
 /** The rules page inside the book being read, so a campaign's rule opens under its own Rules tab. */
 const inThisBook = (url) => {
@@ -43,7 +34,9 @@ export default function RuleMenu() {
       const url = ruleEl ? ruleUrl(ruleEl) : null;
       if (!math && !url) return false;
       const label = math?.title || ruleEl.dataset.ruleName || ruleEl.textContent.trim().slice(0, 60);
-      setMenu({ math, url: url && inThisBook(url), label, x, y });
+      // A sheet its viewer can change says where a number's fix is saved (see MathPopup.jsx).
+      const fixUrl = numberEl?.closest('[data-fix-url]')?.dataset.fixUrl || null;
+      setMenu({ math, fixUrl, url: url && inThisBook(url), label, x, y });
       return true;
     };
     const onContext = (e) => {
@@ -105,18 +98,21 @@ export default function RuleMenu() {
     const close = () => setMenu(null);
     // A scroll still on its way when the menu opened shouldn't close it straight away.
     const opened = Date.now();
-    const onScroll = () => Date.now() - opened > 300 && close();
+    // Typing in the popup keeps it open, even when a phone's keyboard scrolls or resizes the page.
+    const typing = () => Boolean(document.activeElement?.closest?.('.rule-menu') && document.activeElement.matches('input'));
+    const onScroll = () => Date.now() - opened > 300 && !typing() && close();
+    const onResize = () => !typing() && close();
     const onKey = (e) => e.key === 'Escape' && close();
     const onDown = (e) => !e.target.closest?.('.rule-menu') && close();
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('scroll', onScroll, true);
-    window.addEventListener('resize', close);
+    window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('scroll', onScroll, true);
-      window.removeEventListener('resize', close);
+      window.removeEventListener('resize', onResize);
     };
   }, [menu]);
 
@@ -131,29 +127,7 @@ export default function RuleMenu() {
 
   if (!menu) return null;
   if (menu.showing) {
-    const { title, parts, total, bonus, note } = menu.math;
-    return (
-      <div ref={box} className="rule-menu math-menu" role="dialog" aria-label={`How ${title} is worked out`} style={{ left: menu.x, top: menu.y }}>
-        <p className="rule-menu-label">{title}</p>
-        <p className="math-equation">{equation(menu.math)}</p>
-        <table className="math-lines">
-          <tbody>
-            {parts.map(([label, v], i) => (
-              <tr key={`${label}|${i}`}>
-                <td className="math-value">{i === 0 && !bonus ? String(v).replace('-', '−') : withSign(v)}</td>
-                <td>{label}</td>
-              </tr>
-            ))}
-            <tr className="math-total">
-              <td className="math-value">{bonus ? withSign(total) : String(total).replace('-', '−')}</td>
-              <td>Total</td>
-            </tr>
-          </tbody>
-        </table>
-        {note && <p className="math-note small">{note}</p>}
-        <button type="button" ref={first} className="link-button small" onClick={() => setMenu(null)}>Close</button>
-      </div>
-    );
+    return <MathPopup math={menu.math} fixUrl={menu.fixUrl} x={menu.x} y={menu.y} boxRef={box} firstRef={first} onClose={() => setMenu(null)} />;
   }
   const showMath = () => setMenu({ ...menu, showing: true });
   const view = () => {

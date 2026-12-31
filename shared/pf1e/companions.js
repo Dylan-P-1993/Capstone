@@ -5,6 +5,7 @@ import { SKILLS } from './skillNames.js';
 import { FEATS } from './feats.js';
 import { sumConditions, describeConditions, CONDITION_NAMES } from './conditions.js';
 import { shownMath } from './sheetMath.js';
+import { applyCompanionFixes, fixBy, fixLabel } from './handFixes.js';
 import { eidolonTable, EIDOLON_FORMS, FORM_BY_KEY, EVOLUTION_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules, subtypeGrants, withinOneStep } from './eidolons.js';
 import { aOrAn } from './words.js';
 
@@ -265,6 +266,13 @@ export function companionSheet(comp, master = {}) {
   if (focusLv && !aspects.length) warnings.push('Pick its animal focus aspect.');
   if (increases.length < increasesAt.length) warnings.push(`Pick ${increasesAt.length - increases.length} more ability score increase${increasesAt.length - increases.length === 1 ? '' : 's'} (+1 each).`);
   // Conditions: fatigue and the like lower Strength and Dexterity; helpless drops Dex to 0.
+  // Scores fixed by hand from their Show math popup (see handFixes.js) change everything that uses them.
+  for (const [i, ab] of ABILITIES.entries()) {
+    const hand = fixBy(comp.fixes, `ability:${ab}`);
+    if (scores[i] == null || !hand) continue;
+    scores[i] += hand;
+    scoreParts[i].push([fixLabel(comp.fixes[`ability:${ab}`].why), hand]);
+  }
   for (const [i, ab] of ABILITIES.entries()) if (scores[i] != null && cond[ab]) scoreParts[i].push(['Conditions', cond[ab]]);
   scores = scores.map((n, i) => (n == null ? null : cond.zeroScores.includes(ABILITIES[i]) ? 0 : Math.max(0, n + (cond[ABILITIES[i]] || 0))));
   const m = Object.fromEntries(ABILITIES.map((a, i) => [a, mod(scores[i])]));
@@ -446,7 +454,7 @@ export function companionSheet(comp, master = {}) {
     .filter((d) => d.max > 0)
     .map((d) => ({ key: d.key, name: d.name, max: d.max, unit: d.unit, used: Math.min(d.max, Math.max(0, Number(comp.dailyUsed?.[d.key]) || 0)) }));
 
-  return {
+  return applyCompanionFixes({
     daily,
     kind, kindName: COMPANION_KINDS[kind], name: comp.name, base: { key: base.key, name: base.name, book: base.book || null, entryId: base.entryId || null },
     level: lv, from, unchained: kind === 'eidolon' ? unchained : false, subtype: extra.subtype,
@@ -469,7 +477,7 @@ export function companionSheet(comp, master = {}) {
     pool: extra.pool, warnings,
     // The hunter's animal focus on it: the aspects it has, and how many it can have (0 if its master has none).
     focus: { picked: aspects.map((a) => a.value), most: focusLv ? (focusLv >= 8 ? 2 : 1) : 0 },
-  };
+  }, comp.fixes);
 }
 
 /** The eidolon's form, size, attacks and the rest after its subtype's and its own evolutions (see eidolons.js). */

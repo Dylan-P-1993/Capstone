@@ -51,6 +51,12 @@ export default function CompanionSheet() {
   const [actionError, setActionError] = useState(null);
   const navigate = useNavigate();
   const name = data?.companion?.name;
+  // A number fixed by hand from its Show math popup sends back the whole sheet (see MathPopup.jsx).
+  useEffect(() => {
+    const onFixed = (e) => e.detail?.companion?.id === Number(companionId) && setData(() => e.detail);
+    window.addEventListener('grimoire:fixed', onFixed);
+    return () => window.removeEventListener('grimoire:fixed', onFixed);
+  }, [companionId, setData]);
   useEffect(() => {
     if (name) document.title = `${name} · Grimoire`;
   }, [name]);
@@ -61,6 +67,8 @@ export default function CompanionSheet() {
   const { companion: c, master } = data;
   const sheetPath = characterPath(master);
   const canEdit = c.canEdit;
+  // Where a number fixed by hand is saved, for whoever can change the sheet.
+  const fixUrl = canEdit ? `/characters/${master.id}/companions/${c.id}/fixes` : undefined;
   // Saves a change and shows the sheet the server worked out.
   const save = async (body) => {
     setActionError(null);
@@ -109,7 +117,7 @@ export default function CompanionSheet() {
   ];
 
   const left = (
-    <article className="sheet companion-sheet" aria-labelledby="companion-name">
+    <article className="sheet companion-sheet" aria-labelledby="companion-name" data-fix-url={fixUrl}>
       <p className="eyebrow">
         <Link to={sheetPath}>Back to {master.name}</Link>
       </p>
@@ -172,7 +180,7 @@ export default function CompanionSheet() {
   );
 
   const right = (
-    <div className="sheet">
+    <div className="sheet" data-fix-url={fixUrl}>
       <DiceTray title="Quick rolls" quickRolls={quickRolls} pickRolls={pickRolls} />
       <section>
         <h2>Attacks</h2>
