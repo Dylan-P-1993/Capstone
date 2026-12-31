@@ -42,7 +42,7 @@ test('Armor Master takes away light armor’s check penalty and max Dex, and med
   const nimble = (abilities) => sheet(abilities, [shirt], {}, 22);
   assert.equal(nimble([ARMOR_MASTER, ARMORED_MIGHT, IMPERVIOUS, ENHANCED]).ac.total - nimble([FEARLESS, ARMORED_MIGHT, IMPERVIOUS, ENHANCED]).ac.total, 2);
   const medium = sheet([ARMOR_MASTER, ARMORED_MIGHT, IMPERVIOUS, ENHANCED]);
-  assert.equal(medium.armorCheck, -4); // one pick only covers light armor
+  assert.equal(medium.armorCheck, -3); // one pick only covers light armor; the +2 breastplate is masterwork, so −4 + 1
   const twice = sheet([ARMOR_MASTER, ARMOR_MASTER, IMPERVIOUS, ENHANCED]);
   assert.equal(twice.armorCheck, 0);
 });

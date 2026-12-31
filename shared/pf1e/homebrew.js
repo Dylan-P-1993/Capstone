@@ -3,7 +3,7 @@
 import { USABLE_ITEMS, whatItDoes } from './items.js';
 import { SPELL_EFFECTS, describeBonuses } from './magic.js';
 import { findEquipment } from './equipment.js';
-import { MATERIALS, enhancementPrice, isMaterialFor, materialPrice } from './materials.js';
+import { MATERIALS, enhancementPrice, isMaterialFor, materialArmor, materialPrice } from './materials.js';
 import { SLOT_KINDS } from './slots.js';
 import { cleanSpecial } from './specialAbilities.js';
 import { SKILLS } from './skillNames.js';
@@ -179,8 +179,10 @@ export function describeItem(item, { charges = true } = {}) {
   if (item.category === 'armor' || item.category === 'shield') {
     const ac = (item.armorBonus || 0) + (item.enhancement || 0);
     const bits = [`${plus(ac)} ${item.category} AC`];
-    if (item.maxDex != null) bits.push(`max Dex ${item.maxDex}`);
-    if (item.armorCheck) bits.push(`check ${plus(item.armorCheck)}`);
+    // After its material and masterwork: mithral's higher max Dex, a lower check penalty.
+    const { maxDex, armorCheck } = materialArmor(item, null);
+    if (maxDex != null) bits.push(`max Dex ${maxDex}`);
+    if (armorCheck) bits.push(`check ${plus(armorCheck)}`);
     parts.push(bits.join(', '));
   }
   if (item.bonuses?.length) parts.push(`${describeBonuses(item.bonuses)} while worn`);

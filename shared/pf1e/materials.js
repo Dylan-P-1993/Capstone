@@ -50,8 +50,9 @@ export function materialArmor(item, weight) {
   let maxDex = item?.maxDex ?? null;
   let newWeight = weight;
   let dr = null;
-  if (m) {
-    const better = item.material === 'mithral' ? 3 : item.material === 'darkwood' ? 2 : m.masterwork ? 1 : 0;
+  // Magic armor and shields are always masterwork, so they get the masterwork 1 off their check penalty too.
+  if (m || item?.enhancement > 0) {
+    const better = item.material === 'mithral' ? 3 : item.material === 'darkwood' ? 2 : m?.masterwork || item.enhancement > 0 ? 1 : 0;
     armorCheck = Math.min(0, armorCheck + better);
     if (item.material === 'mithral') {
       if (maxDex != null) maxDex += 2;

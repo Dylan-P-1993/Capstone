@@ -95,3 +95,13 @@ test('unfinished picks are listed but the sheet still shows', () => {
   assert.match(text, /ability score to raise/);
   assert.ok(r.sheet, 'the preview still has numbers');
 });
+
+test('Extra Mythic Feat adds a mythic feat, up to half the tier', () => {
+  const EXTRA_FEAT = EXTRA_MYTHIC_POWER.replace('extra-mythic-power', 'extra-mythic-feat');
+  const at = (tier, n) => mythicSheet({ path: 'hierophant', tierLevels: Array.from({ length: tier }, (_, i) => i + 1), abilities: Array(n).fill(EXTRA_FEAT) }, { conScore: 10 });
+  assert.equal(at(1, 0).featSlots, 1);
+  assert.equal(at(1, 1).featSlots, 2);
+  assert.deepEqual(at(1, 1).featMath.parts.at(-1), ['Extra Mythic Feat', 1]);
+  assert.equal(at(1, 3).featSlots, 2, 'once at 1st tier');
+  assert.equal(at(4, 2).featSlots, 2 + 2);
+});

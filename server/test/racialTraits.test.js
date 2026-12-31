@@ -139,3 +139,10 @@ test('Fey Magic picks a terrain and needs Charisma 11 for its spells', async () 
   assert.ok(dull.warnings.some((w) => /Charisma 11/.test(w)));
   assert.ok(!dull.daily.some((d) => d.name === 'Entangle'));
 });
+
+test('Witchborn and Keen Kitsune move a racial +2 to Intelligence', () => {
+  const witch = sheet('pf1e:arg:races/changelings', { altTraits: ['witchborn'] });
+  assert.deepEqual(['int', 'wis', 'cha', 'con'].map((ab) => witch.abilities[ab].score), [12, 10, 12, 8]);
+  const fox = sheet('pf1e:arg:races/kitsune', { altTraits: ['keen-kitsune'] });
+  assert.deepEqual(['dex', 'int', 'cha', 'str'].map((ab) => fox.abilities[ab].score), [12, 12, 10, 8]);
+});

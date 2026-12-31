@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCharacter } from '../../shared/pf1e/character.js';
-import { coreEquipment } from '../../shared/pf1e/homebrew.js';
+import { coreEquipment, describeItem } from '../../shared/pf1e/homebrew.js';
 import { isMaterialFor, materialName, materialsFor } from '../../shared/pf1e/materials.js';
 
 const fighter = (items) => computeCharacter({
@@ -60,4 +60,13 @@ test('a +1 adamantine katana: name, price and attack', () => {
   assert.equal(coreEquipment('full-plate', null, 2).priceCp, (1500 + 4000 + 150) * 100);
   assert.match(coreEquipment('longsword', null, 6).problem, /\+0 to \+5/);
   assert.equal(materialName({ name: '+1 scimitar', enhancement: 1, entryId: 'x' }), '+1 scimitar', 'never twice');
+});
+
+test('magic armor and shields are masterwork, so their check penalty is 1 less', () => {
+  const lamellar = { name: '+3 lamellar (leather)', category: 'armor', armorBonus: 4, enhancement: 3, maxDex: 3, armorCheck: -2, equipped: true };
+  const s = computeCharacter({ raceId: 'pf1e:crb:races/humans', racialBonus: 'str', abilities: { str: 14, dex: 12, con: 10, int: 10, wis: 10, cha: 10 },
+    classes: [], skills: {}, feats: [], items: [lamellar], choices: {} });
+  assert.equal(s.armorCheck, -1);
+  assert.match(describeItem(lamellar), /check −1/);
+  assert.match(describeItem({ ...lamellar, enhancement: 0 }), /check −2/);
 });

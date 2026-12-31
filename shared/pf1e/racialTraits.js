@@ -364,6 +364,9 @@ const PARTS = {
 // What a new trait adds that the sheet can track: race fields, racial skill bonuses and notes.
 // resist and situational add to what's left; speed and the others replace it; speedBonus adds feet.
 const ADDS = {
+  // Traits that move a racial ability bonus to another score.
+  'changelings/witchborn': { abilities: { int: 2, cha: 2, con: -2 } },
+  'kitsune/keen-kitsune': { abilities: { dex: 2, int: 2, str: -2 } },
   'aasimars/deathless-spirit': { resist: 'negative energy 5' },
   'aasimars/exalted-resistance': { situational: [['saves', 'Spell resistance against evil spells and spells cast by evil outsiders (see the rules)']] },
   'catfolk/clever-cat': { skills: { Bluff: 2, Diplomacy: 2, 'Sense Motive': 2 } },

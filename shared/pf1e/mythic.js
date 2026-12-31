@@ -52,6 +52,8 @@ const UNIVERSAL_LISTS = `${MA}/mythic-heroes/universal-path-abilities/`;
 const BASE = `${MA}/mythic-heroes/base-mythic-abilities/`;
 // The one path ability that can be taken more than once (up to three times), for +2 mythic power each time.
 export const EXTRA_MYTHIC_POWER = `${UNIVERSAL_LISTS}1st-tier-universal-path-abilities/extra-mythic-power`;
+// Another mythic feat each time, up to half the tier (at least once).
+export const EXTRA_MYTHIC_FEAT = `${UNIVERSAL_LISTS}1st-tier-universal-path-abilities/extra-mythic-feat`;
 
 /**
  * What every mythic character gets at each tier, as [tier, name, rules id slug, what it does].
@@ -72,10 +74,10 @@ export const BASE_ABILITIES = [
 
 /** How many tiers a mythic build has. */
 // Path abilities that can be taken more than once, and how many times. Every other one, once.
-const REPEATS = { 'extra-mythic-power': 3, 'armor-master': 3, 'impervious-body': 3, 'enhanced-ability': 6, 'quick-recovery': 2, 'mythic-sight': 2,
+const REPEATS = { 'extra-mythic-power': 3, 'extra-mythic-feat': 5, 'armor-master': 3, 'impervious-body': 3, 'enhanced-ability': 6, 'quick-recovery': 2, 'mythic-sight': 2,
   farwalker: 2, 'fast-healing': 3, confidence: 3, 'supreme-stealth': 3, 'blessed-companion': 3, 'defensive-move': 10 };
 // The tier each extra pick needs, for abilities whose rules say so (Impervious Body a second time at 6th tier, a third at 9th).
-const REPEAT_TIERS = { 'impervious-body': [3, 6, 9], 'fast-healing': [1, 3, 6], 'blessed-companion': [3, 6, 9] };
+const REPEAT_TIERS = { 'extra-mythic-feat': [1, 4, 6, 8, 10], 'impervious-body': [3, 6, 9], 'fast-healing': [1, 3, 6], 'blessed-companion': [3, 6, 9] };
 /** How many times a path ability can be taken. */
 export const timesAllowed = (id) => REPEATS[String(id || '').split('/').pop()] || 1;
 
@@ -179,6 +181,7 @@ export function mythicSheet(mythic, { conScore }) {
   const path = MYTHIC_PATHS[mythic?.path];
   if (!tier || !path) return null;
   const extraPower = (mythic.abilities || []).filter((id) => id === EXTRA_MYTHIC_POWER).length * 2;
+  const extraFeats = Math.min(Math.max(1, Math.floor(tier / 2)), (mythic.abilities || []).filter((id) => id === EXTRA_MYTHIC_FEAT).length);
   return {
     tier,
     path: mythic.path,
@@ -190,8 +193,8 @@ export function mythicSheet(mythic, { conScore }) {
     surge: surgeDie(tier),
     initiativeBonus: tier >= 2 ? tier : 0,
     initiativeMath: shownMath(tier >= 2 ? tier : 0, [[`Your tier (${tier}), from 2nd tier`, tier >= 2 ? tier : 0]]),
-    featSlots: mythicFeatSlots(tier),
-    featMath: shownMath(mythicFeatSlots(tier), [[`1 at 1st tier and every odd tier (tier ${tier})`, mythicFeatSlots(tier)]]),
+    featSlots: mythicFeatSlots(tier) + extraFeats,
+    featMath: shownMath(mythicFeatSlots(tier) + extraFeats, [[`1 at 1st tier and every odd tier (tier ${tier})`, mythicFeatSlots(tier)], [`Extra Mythic Feat${extraFeats > 1 ? ` ×${extraFeats}` : ''}`, extraFeats]]),
     // Hard to Kill: dies at negative HP equal to double the Con score, instead of the Con score.
     deadAt: -2 * conScore,
     deadMath: shownMath(-2 * conScore, [[`Twice your Constitution score (${conScore}), below 0`, -2 * conScore]], 'Hard to Kill: without it you’d die at your Constitution score below 0.'),
