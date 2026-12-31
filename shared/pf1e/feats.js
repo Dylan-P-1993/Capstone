@@ -95,3 +95,53 @@ export function featInfo(featId) {
 export const featChoice = (featId) => featInfo(featId)?.choice || null;
 
 export const SPELL_SCHOOLS = ['abjuration', 'conjuration', 'divination', 'enchantment', 'evocation', 'illusion', 'necromancy', 'transmutation'];
+
+// Feats the rules let you take more than once, like Extra Hex (ids without the "pf1e:" in front).
+const REPEATABLE = new Set([
+  'acg:feats/evolved-companion', 'acg:feats/evolved-summoned-monster', 'acg:feats/extra-arcanist-exploit',
+  'acg:feats/extra-inspiration', 'acg:feats/extra-investigator-talent', 'acg:feats/extra-panache',
+  'acg:feats/extra-reservoir', 'acg:feats/extra-slayer-talent', 'acg:feats/favored-enemy-spellcasting',
+  'acg:feats/manifested-blood', 'acg:feats/quicken-blessing', 'acg:feats/skilled-rager', 'acg:feats/slow-faller',
+  'acg:feats/talented-magician', 'acg:feats/unfettered-familiar', 'apg:feats/elemental-focus',
+  'apg:feats/elemental-spell', 'apg:feats/expanded-arcana', 'apg:feats/extra-bombs', 'apg:feats/extra-discovery',
+  'apg:feats/extra-hex', 'apg:feats/extra-rage-power', 'apg:feats/extra-revelation', 'apg:feats/extra-rogue-talent',
+  'apg:feats/favored-defense', 'apg:feats/greater-elemental-focus', 'apg:feats/greater-shield-specialization',
+  'apg:feats/major-spell-expertise', 'apg:feats/minor-spell-expertise', 'apg:feats/practiced-tactician',
+  'apg:feats/preferred-spell', 'apg:feats/shield-specialization',
+  'arg:races/catfolk/catfolk-rogue-talents/catfolk-feats/catfolk-exemplar',
+  'arg:races/dhampirs/new-racial-rules/dhampir-feats/diverse-palate',
+  'arg:races/elves/new-racial-rules/elven-feats/attuned-to-the-wild',
+  'arg:races/fetchlings/new-racial-rules/fetchling-feats/shadow-ghost',
+  'arg:races/gnomes/new-racial-rules/gnome-feats/expanded-resistance',
+  'arg:races/gnomes/new-racial-rules/gnome-feats/vast-hatred',
+  'arg:races/humans/new-racial-rules/human-feats/martial-versatility',
+  'arg:races/orcs/new-racial-rules/orc-feats/orc-weapon-expertise',
+  'arg:races/sulis/new-racial-rules/suli-feats/extra-elemental-assault',
+  'arg:races/tieflings/new-racial-rules/tiefling-feats/expanded-fiendish-resistance', 'b1:feats/ability-focus',
+  'b1:feats/improved-natural-armor', 'crb:feats/alignment-channel', 'crb:feats/elemental-channel',
+  'crb:feats/exotic-weapon-proficiency', 'crb:feats/extra-ki', 'crb:feats/extra-lay-on-hands',
+  'crb:feats/extra-mercy', 'crb:feats/extra-performance', 'crb:feats/extra-rage', 'crb:feats/fleet',
+  'crb:feats/greater-spell-focus', 'crb:feats/greater-weapon-focus', 'crb:feats/greater-weapon-specialization',
+  'crb:feats/improved-critical', 'crb:feats/martial-weapon-proficiency', 'crb:feats/skill-focus',
+  'crb:feats/spell-focus', 'crb:feats/weapon-focus', 'crb:feats/weapon-specialization', 'ma:feats/fleet/mythic',
+  'ma:feats/improved-critical/mythic', 'ma:feats/maximize-surge/mythic', 'ma:feats/mythic-spell-lore/mythic',
+  'ma:feats/skill-focus/mythic', 'ma:feats/spell-focus/mythic', 'ma:feats/spontaneous-metafocus/mythic',
+  'ma:feats/weapon-focus/mythic', 'ma:feats/weapon-specialization/mythic', 'oa:feats/efficient-focus-shift',
+  'oa:feats/extend-resonant-power', 'oa:feats/extended-stare', 'oa:feats/extra-amplification',
+  'oa:feats/extra-mesmerist-tricks', 'oa:feats/extra-wild-talent', 'oa:feats/implement-focus',
+  'oa:feats/psychic-adept', 'oa:feats/psychic-disciple', 'oa:feats/rapid-focus-shift',
+  'oa:feats/strong-implement-link', 'oa:feats/third-eye', 'pu:feats/extra-unchained-rogue-talent',
+  'uc:feats/defensive-weapon-training', 'uc:feats/domain-strike', 'uc:feats/extra-grit', 'uc:feats/hex-strike',
+  'uc:feats/rapid-reload', 'uc:feats/revelation-strike', 'uc:feats/school-strike', 'uc:feats/slayers-knack',
+  'uc:feats/sorcerous-strike', 'ui:feats/brilliant-spell-preparation', 'um:feats/abundant-revelations',
+  'um:feats/evolved-familiar', 'um:feats/extra-arcana', 'um:feats/extra-arcane-pool',
+  'um:feats/extra-cantrips-or-orisons', 'um:feats/extra-summons', 'um:feats/favored-judgment',
+  'um:feats/greater-wild-empathy', 'um:feats/improved-eldritch-heritage', 'um:feats/prodigy',
+  'um:feats/spell-specialization', 'um:feats/spontaneous-metafocus',
+  'um:rules/words-of-power/experimental-spellcaster', 'um:rules/words-of-power/extra-word', 'uw:feats/animal-call',
+  'uw:feats/beast-hunter', 'uw:feats/boon-companion', 'uw:feats/climbing-vine', 'uw:feats/energized-wild-shape',
+  'uw:feats/feral-grace',
+].map((id) => `pf1e:${id}`));
+
+/** Whether a feat can be taken more than once. */
+export const repeatable = (featId) => REPEATABLE.has(String(featId));

@@ -9,7 +9,7 @@ import { isMaterialFor } from './materials.js';
 import { READY, SLOT_KINDS, spotsFor } from './slots.js';
 import { archetypeProblems } from './archetypes.js';
 import { classOptionProblems } from './classOptions.js';
-import { featChoice, SPELL_SCHOOLS } from './feats.js';
+import { featChoice, repeatable, SPELL_SCHOOLS } from './feats.js';
 import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
@@ -147,7 +147,8 @@ export function checkBuild(build, classesById, racesById = RACES) {
   const feats = (Array.isArray(b.feats) ? b.feats : []).map((f) => (typeof f === 'string' ? { id: f, choice: '' } : f));
   if (feats.some((f) => !f || typeof f.id !== 'string' || typeof (f.choice ?? '') !== 'string')) problems.push('A feat is missing its id.');
   else {
-    const keys = feats.map((f) => `${f.id}|${f.choice || ''}`);
+    // Feats the rules let you take again, like Extra Hex, can be in the list more than once.
+    const keys = feats.filter((f) => !(repeatable(f.id) && !featChoice(f.id))).map((f) => `${f.id}|${f.choice || ''}`);
     if (new Set(keys).size !== keys.length) problems.push('Each feat can only be chosen once (or once per choice).');
     for (const f of feats) {
       const kind = featChoice(f.id);

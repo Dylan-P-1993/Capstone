@@ -212,6 +212,16 @@ export async function validateBuild(db, build) {
   return { sheet, input };
 }
 
+/** Feats with a copy number, so a feat taken twice, like Extra Hex, is saved twice. */
+function numberCopies(feats) {
+  const seen = {};
+  return feats.map((f) => {
+    const key = `${f.id}|${f.choice || ''}`;
+    seen[key] = (seen[key] || 0) + 1;
+    return { id: f.id, choice: f.choice || '', copy: seen[key] };
+  });
+}
+
 /** Writes a build's classes, skills, feats and gear for a character, replacing any it had. */
 export async function saveBuildParts(client, characterId, input) {
   await client.query('DELETE FROM character_classes WHERE character_id = $1', [characterId]);
@@ -232,9 +242,9 @@ export async function saveBuildParts(client, characterId, input) {
     [characterId, JSON.stringify(input.skills)],
   );
   await client.query(
-    `INSERT INTO character_feats (character_id, feat_id, choice)
-     SELECT $1, f.id, f.choice FROM json_to_recordset($2) AS f(id text, choice text)`,
-    [characterId, JSON.stringify(input.feats)],
+    `INSERT INTO character_feats (character_id, feat_id, choice, copy)
+     SELECT $1, f.id, f.choice, f.copy FROM json_to_recordset($2) AS f(id text, choice text, copy int)`,
+    [characterId, JSON.stringify(numberCopies(input.feats))],
   );
   await client.query(
     `INSERT INTO character_items (character_id, entry_id, name, category, armor_bonus, max_dex, armor_check,

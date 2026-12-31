@@ -9,7 +9,7 @@ import { aOrAn } from '../../../shared/pf1e/words.js';
 import { useAskGm } from './askGm.js';
 import { raceWithOptions } from '../../../shared/pf1e/racialTraits.js';
 import { BUDGETS, POINT_COST, pointsSpent } from '../../../shared/pf1e/pointBuy.js';
-import { featChoice } from '../../../shared/pf1e/feats.js';
+import { featChoice, repeatable } from '../../../shared/pf1e/feats.js';
 import { FINESSE, GEAR_GROUPS, WEAPONS } from '../../../shared/pf1e/equipment.js';
 import MaterialSelect from '../items/MaterialSelect.jsx';
 import { MAGIC_GROUPS, MAGIC_ITEMS, magicItem } from '../../../shared/pf1e/magicItems.js';
@@ -566,8 +566,9 @@ export function FeatsStep({ build, update, sheet }) {
     update({ feats: [...build.feats, { id: feat.id, choice: '' }], featNames: { ...build.featNames, [feat.id]: feat.name } });
   const remove = (index) => update({ feats: build.feats.filter((_, i) => i !== index) });
   const setChoice = (index, choice) => update({ feats: build.feats.map((f, i) => (i === index ? { ...f, choice } : f)) });
-  // Feats with a choice, like Skill Focus, can be taken again; others only once.
-  const taken = (id) => !featChoice(id) && build.feats.some((f) => f.id === id);
+  // Feats with a choice, like Skill Focus, and feats the rules let you take again, like Extra Hex, can be added again.
+  const taken = (id) => !featChoice(id) && !repeatable(id) && build.feats.some((f) => f.id === id);
+  const again = (id) => repeatable(id) && !featChoice(id) && build.feats.some((f) => f.id === id);
 
   return (
     <div>
@@ -657,7 +658,7 @@ export function FeatsStep({ build, update, sheet }) {
                   disabled={taken(f.id)}
                   aria-label={`Add ${f.name}`}
                 >
-                  {taken(f.id) ? 'Added' : 'Add'}
+                  {taken(f.id) ? 'Added' : again(f.id) ? 'Add again' : 'Add'}
                 </button>
               </li>
             ))}
