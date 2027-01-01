@@ -628,6 +628,9 @@ export function FeatsStep({ build, update, sheet }) {
           {sheet.mythic && ` That includes ${sheet.mythic.featSlots} from mythic tiers, for mythic feats or regular ones.`}
         </p>
       )}
+      {sheet && sheet.featSlots.chosen >= sheet.featSlots.available && (
+        <p className="small muted">Need more? Bonus feats from your GM or a house rule are added as a custom trait on the character sheet, and then show up here.</p>
+      )}
       {sheet?.mythic && (
         <p className="small">
           <button type="button" className="link-button" onClick={() => { setBook('Mythic Adventures'); setType(''); setText(''); setPage(0); }}>

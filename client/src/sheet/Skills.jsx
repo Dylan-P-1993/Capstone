@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { ruleProps } from '../rules/ruleRef.js';
 import { mathProps } from './math.js';
 import { KindSkillInput } from '../creator/choices.jsx';
+import { AddTraitLink } from './CustomTraits.jsx';
 
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
@@ -112,7 +113,10 @@ export default function Skills({ ch, onCharacter }) {
           </div>
         </div>
       )}
-      <p className="small muted skills-key"><span className="class-skill" aria-hidden="true">●</span> class skill · — needs at least one rank</p>
+      <p className="small muted skills-key">
+        <span className="class-skill" aria-hidden="true">●</span> class skill · — needs at least one rank
+        {ch.canEdit && <> · <AddTraitLink>Make another skill a class skill</AddTraitLink></>}
+      </p>
     </section>
   );
 }

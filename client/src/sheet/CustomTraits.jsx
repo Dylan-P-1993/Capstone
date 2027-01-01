@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BONUS_STATS, BONUS_TYPES } from '../../../shared/pf1e/homebrew.js';
 import { MAX_TRAITS, describeTrait } from '../../../shared/pf1e/customTraits.js';
 import { SKILLS } from '../../../shared/pf1e/skillNames.js';
@@ -6,6 +6,15 @@ import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
 
 const blank = () => ({ name: '', note: '', bonuses: [], classSkills: [], bonusFeats: 0 });
+const OPEN = 'grimoire:add-trait';
+
+/** Opens a new custom trait on the sheet and scrolls to it, from a link in Skills or Feats. */
+export const openCustomTrait = () => window.dispatchEvent(new Event(OPEN));
+
+/** A link that opens a new custom trait, for the owner or the GM. */
+export function AddTraitLink({ children }) {
+  return <button type="button" className="link-button" onClick={openCustomTrait}>{children}</button>;
+}
 
 /**
  * Traits added by hand, by the player or the campaign's GM: a campaign trait, a boon from the story, a house rule.
@@ -15,6 +24,15 @@ export default function CustomTraits({ ch, onCharacter }) {
   const traits = ch.customTraits || [];
   const { act, note, busy } = useSheetAction(ch.id, onCharacter);
   const [editing, setEditing] = useState(null);
+  // A link elsewhere on the sheet adds a trait to the list (or starts one) and brings the form into view.
+  useEffect(() => {
+    const open = () => {
+      setEditing((now) => now || [...structuredClone(ch.customTraits || []), blank()]);
+      requestAnimationFrame(() => document.getElementById('custom-traits')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    };
+    window.addEventListener(OPEN, open);
+    return () => window.removeEventListener(OPEN, open);
+  }, [ch.customTraits]);
   if (!traits.length && !ch.canEdit) return null;
 
   const save = async () => {
@@ -25,7 +43,7 @@ export default function CustomTraits({ ch, onCharacter }) {
   };
 
   return (
-    <section className="custom-traits">
+    <section className="custom-traits" id="custom-traits">
       <h2>Custom traits <span className="muted small">(already in your numbers)</span></h2>
       {!editing && (
         <>
@@ -38,7 +56,7 @@ export default function CustomTraits({ ch, onCharacter }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="muted small">None yet. Add a campaign trait, a boon from the story or a house rule from your GM.</p>}
+          ) : <p className="muted small">None yet. Add a campaign trait, a boon from the story or a house rule from your GM: bonuses, extra class skills or bonus feats.</p>}
           {ch.canEdit && (
             <button type="button" className="button ghost small" onClick={() => setEditing(traits.length ? structuredClone(traits) : [blank()])}>
               {traits.length ? 'Change traits' : 'Add a trait'}

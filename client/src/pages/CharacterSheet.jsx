@@ -18,7 +18,7 @@ import Spellbook from '../sheet/Spellbook.jsx';
 import Inventory from '../sheet/Inventory.jsx';
 import GearSlots from '../sheet/GearSlots.jsx';
 import ActiveEffects from '../sheet/ActiveEffects.jsx';
-import CustomTraits from '../sheet/CustomTraits.jsx';
+import CustomTraits, { AddTraitLink } from '../sheet/CustomTraits.jsx';
 import Actions from '../sheet/Actions.jsx';
 import DailyUses from '../sheet/DailyUses.jsx';
 import Skills from '../sheet/Skills.jsx';
@@ -404,6 +404,7 @@ export default function CharacterSheet() {
           ))}
         </ul>
         {!ch.feats.length && !s.grantedFeats?.length && <p className="muted">No feats chosen.</p>}
+        {ch.canEdit && <p className="small muted">Extra feats from your GM or a house rule? <AddTraitLink>Add bonus feats with a custom trait</AddTraitLink>, then pick them under Change build.</p>}
       </section>
       <Situational notes={s.situational} />
       {ch.viewerRole !== 'gm' && ch.canEdit && <CampaignPlace character={ch} onMoved={(moved) => setData(() => ({ character: moved }))} />}
