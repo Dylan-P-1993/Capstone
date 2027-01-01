@@ -267,7 +267,7 @@ export function generalActions(x) {
   const steps = 1 + Math.floor(x.bab / 4);
   const trained = x.acrobaticsRanks >= 3;
   const out = [
-    { key: 'charge', name: 'Charge', untilTurn: true, bonuses: [b('attack', 'untyped', 2), b('ac', 'untyped', -2)], note: 'the +2 is for the charge attack; −2 AC until your next turn' },
+    { key: 'charge', name: 'Charge', untilTurn: true, bonuses: [b('attack', 'untyped', 2), b('ac', 'untyped', -2)], note: 'the +2 is for the charge attack only' },
     { key: 'fighting-defensively', name: 'Fighting defensively', untilTurn: true, bonuses: [b('attack', 'untyped', -4), b('ac', 'dodge', trained ? 3 : 2)] },
     { key: 'total-defense', name: 'Total defense', untilTurn: true, bonuses: [b('ac', 'dodge', trained ? 6 : 4)], note: 'no attacks this round' },
     { key: 'flanking', name: 'Flanking', bonuses: [b('attack:melee', 'untyped', 2)], note: 'against a flanked foe' },

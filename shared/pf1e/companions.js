@@ -7,12 +7,14 @@ import { sumConditions, describeConditions, CONDITION_NAMES } from './conditions
 import { shownMath } from './sheetMath.js';
 import { applyCompanionFixes, fixBy, fixLabel } from './handFixes.js';
 import { eidolonTable, EIDOLON_FORMS, FORM_BY_KEY, EVOLUTION_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules, subtypeGrants, withinOneStep } from './eidolons.js';
-import { aOrAn } from './words.js';
+import { aOrAn, countOf } from './words.js';
 import { MORE_FAMILIARS } from './moreFamiliars.js';
 
 // The eidolon rules the companion pages use too.
 export { EVOLUTIONS, EVOLUTION_BY_KEY, ENERGIES, ALIGNMENT_WORDS, EIDOLON_FORMS, FORM_BY_KEY, EIDOLON_SUBTYPES, ELEMENTS, evolutionRules } from './eidolons.js';
 
+// "1 Hit Die", "3 Hit Dice".
+const hitDice = (n) => `${n} Hit ${n === 1 ? 'Die' : 'Dice'}`;
 const mod = (score) => (score == null ? 0 : Math.floor((score - 10) / 2));
 const plus = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -302,7 +304,7 @@ export function companionSheet(comp, master = {}) {
   const hp = { max: hpMax, current: Math.min(hpMax, comp.hpCurrent ?? hpMax) };
   const avg = Math.floor(hd * (die + 1) / 2);
   const hpMath = kind === 'familiar' ? shownMath(hpMax, [[`Half its master’s ${master.hpMax || 2}, rounded down`, hpMax]])
-    : shownMath(hpMax, [[`${hd} Hit Dice at the average of a d${die}`, avg], [`Constitution modifier × ${hd} Hit Dice`, m.con * hd], ['Toughness', toughness]], undefined, 'At least 1 a Hit Die');
+    : shownMath(hpMax, [[`${hitDice(hd)} at the average of a d${die}`, avg], [`Constitution modifier × ${hitDice(hd)}`, m.con * hd], ['Toughness', toughness]], undefined, 'At least 1 a Hit Die');
   hp.status = STATUS(hp, abilities.con ?? 10, kind);
 
   const sizeMod = SIZE_MOD[size] ?? 0;
@@ -337,7 +339,7 @@ export function companionSheet(comp, master = {}) {
   const featParts = (key, get) => featHas(key).map((f) => [f.name, get(f)]);
   const armorPart = [armor?.name || 'Armor', armorBonus];
   const acParts = [['Base', 10], armorPart, [dexWord, dexAc], ['Natural armor', natural], [sizeWord, sizeMod], ...featParts('dodge', (f) => f.info.dodge).map(([n, v]) => [n, loseDex ? 0 : v]), ['Conditions', cond.ac]];
-  const baseSaveWord = kind === 'familiar' ? 'Base save (its own or its master’s, whichever is better)' : `Base save (${hd} Hit Dice)`;
+  const baseSaveWord = kind === 'familiar' ? 'Base save (its own or its master’s, whichever is better)' : `Base save (${hitDice(hd)})`;
   const SAVE_AB = { fortitude: ['Constitution', 'con'], reflex: ['Dexterity', 'dex'], will: ['Wisdom', 'wis'] };
   const cmbWord = cmbAbility === m.dex && cmbAbility !== m.str ? 'Dexterity (Tiny or smaller, or Agile Maneuvers)' : 'Strength';
   const math = {
@@ -349,7 +351,7 @@ export function companionSheet(comp, master = {}) {
       touch: shownMath(ac.touch, acParts.filter((p) => p !== armorPart && p[0] !== 'Natural armor'), 'Touch AC leaves out armor and natural armor.'),
       flatFooted: shownMath(ac.flatFooted, [['Base', 10], armorPart, ['Dexterity (only a penalty counts)', Math.min(0, dex)], ['Natural armor', natural], [sizeWord, sizeMod], ['Conditions', cond.ac]]),
     },
-    bab: shownMath(bab, [[kind === 'familiar' ? 'Its master’s base attack bonus' : `${hd} Hit Dice on the table`, bab]]),
+    bab: shownMath(bab, [[kind === 'familiar' ? 'Its master’s base attack bonus' : `${hitDice(hd)} on the table`, bab]]),
     saves: Object.fromEntries(Object.entries(SAVE_AB).map(([sv, [word, ab]]) => [sv, shownMath(savesOut[sv],
       [[baseSaveWord, saves[sv]], [`${word} modifier`, m[ab]], ...featHas('saves').map((f) => [f.name, f.info.saves[sv] || 0]), ['Conditions', cond.saves]])])),
     cmb: shownMath(cmb, [['Base attack', bab], [cmbWord, cmbAbility], [sizeWord, special2], ['Conditions', cond.attack]]),
@@ -403,8 +405,8 @@ export function companionSheet(comp, master = {}) {
   const intBonus = kind === 'familiar' ? 0 : Math.max(0, m.int) * hd;
   const ranksAvailable = skillRanks + intBonus;
   const spent = Object.values(ranks).reduce((s, n) => s + n, 0);
-  if (kind !== 'familiar' && spent > ranksAvailable) warnings.push(`${spent} skill ranks spent, but it has ${ranksAvailable}.`);
-  if (kind !== 'familiar') for (const [n, r] of Object.entries(ranks)) if (r > hd) warnings.push(`${n}: ${r} ranks, but no more than its ${hd} Hit Dice.`);
+  if (kind !== 'familiar' && spent > ranksAvailable) warnings.push(`${countOf(spent, 'skill ranks')} spent, but it has ${ranksAvailable}.`);
+  if (kind !== 'familiar') for (const [n, r] of Object.entries(ranks)) if (r > hd) warnings.push(`${n}: ${countOf(r, 'ranks')}, but no more than its ${hitDice(hd)}.`);
   if (kind === 'animal' && (abilities.int ?? 0) < 3) {
     const off = Object.keys(ranks).filter((n) => !ANIMAL_SKILLS.includes(n));
     if (off.length) warnings.push(`An animal with Intelligence under 3 can only put ranks in animal skills, not ${off.join(', ')}.`);
@@ -443,7 +445,7 @@ export function companionSheet(comp, master = {}) {
   });
 
   // Feats: as many as the table gives (a familiar keeps its own). Notes for the ones used in a fight.
-  if (kind !== 'familiar' && ownFeats.length > featCount) warnings.push(`${ownFeats.length} feats picked, but it has ${featCount}.`);
+  if (kind !== 'familiar' && ownFeats.length > featCount) warnings.push(`${countOf(ownFeats.length, 'feats')} picked, but it has ${featCount}.`);
   const pa = 1 + Math.floor(bab / 4);
   const fill = (t, f) => t.replace(/\{paAttack\}/g, pa).replace(/\{paDamage\}/g, 2 * pa).replace(/\{paDamage2h\}/g, 3 * pa)
     .replace(/\{aoo\}/g, 1 + Math.max(0, m.dex)).replace(/\{con\}/g, abilities.con ?? 0).replace(/\{choice\}/g, f.choice || '');
@@ -458,7 +460,7 @@ export function companionSheet(comp, master = {}) {
     const picked = (comp.tricks || []).filter((t) => TRICKS.includes(t));
     const used = picked.reduce((s, t) => s + (t === 'Attack (any creature)' ? 2 : 1), 0);
     const limit = (abilities.int ?? 0) >= 3 ? null : 3 * (abilities.int || 0) + bonus;
-    if (limit !== null && used > limit) warnings.push(`${used} tricks known, but it can learn ${limit}.`);
+    if (limit !== null && used > limit) warnings.push(`${countOf(used, 'tricks')} known, but it can learn ${limit}.`);
     tricks = { picked, used, limit, bonus };
   }
 
@@ -479,7 +481,7 @@ export function companionSheet(comp, master = {}) {
     level: lv, from, unchained: kind === 'eidolon' ? unchained : false, subtype: extra.subtype,
     type: kind === 'animal' ? (/\(vermin\)/.test(base.name) ? 'vermin' : /\(plant\)/.test(base.name) ? 'plant' : 'animal') : kind === 'familiar' ? 'magical beast' : 'outsider',
     size, speed, senses: [...new Set(senses)], abilities, mods: m, hd, hp, ac, bab, cmb, cmd, initiative, saves: savesOut,
-    math: { ...math, skillRanks: kind === 'familiar' ? null : shownMath(ranksAvailable, [['Companion table', skillRanks], [`Intelligence modifier × ${hd} Hit Dice`, intBonus]]),
+    math: { ...math, skillRanks: kind === 'familiar' ? null : shownMath(ranksAvailable, [['Companion table', skillRanks], [`Intelligence modifier × ${hitDice(hd)}`, intBonus]]),
       ...(kind === 'familiar' && extra.sr && { sr: shownMath(extra.sr, [['Its master’s level', lv], ['Familiar', 5]]) }) },
     attacks: attackList, reach: extra.reach, skills, skillRanks: { available: kind === 'familiar' ? null : ranksAvailable, spent },
     feats: feats.map((f) => f.name), featSlots: kind === 'familiar' ? null : featCount, special,

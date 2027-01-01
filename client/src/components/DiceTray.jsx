@@ -125,7 +125,7 @@ export default function DiceTray({ quickRolls = [], pickRolls = [], title = 'Dic
             {latest.note && <span className="roll-note">{latest.note}</span>}
           </>
         ) : (
-          <span className="muted">Tap a button to roll.</span>
+          <span className="muted">Press a roll or a die and the result shows here.</span>
         )}
       </div>
 

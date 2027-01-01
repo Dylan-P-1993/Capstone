@@ -231,6 +231,15 @@ function CompanionHp({ hp, math, canEdit, onChange }) {
   return (
     <div className="hp-box">
       <p className="hp-line"><strong>HP</strong> <span aria-label="Current hit points">{hp.current}</span> / <span {...mathProps('Maximum hit points', math)}>{hp.max}</span>{hp.status && <span className="warn-text"> {hp.status}</span>}</p>
+      {/* The same health bar as the character sheet. */}
+      {(() => {
+        const pct = hp.max > 0 ? Math.max(0, Math.min(100, Math.round((hp.current / hp.max) * 100))) : 0;
+        return (
+          <div className="hp-bar" role="meter" aria-valuemin={0} aria-valuemax={hp.max} aria-valuenow={hp.current} aria-label="Hit points">
+            <div className={`hp-fill ${pct <= 25 ? 'low' : pct <= 50 ? 'mid' : ''}`} style={{ width: `${pct}%` }} />
+          </div>
+        );
+      })()}
       {canEdit && (
         <div className="hp-controls">
           <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount of damage or healing" placeholder="Amount" />

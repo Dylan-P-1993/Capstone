@@ -186,14 +186,15 @@ function Creator({ options, character, campaignId, npc }) {
   const preview = useMemo(() => {
     const result = checkBuild(toServer(build), classesById, racesById);
     const sheet = result.sheet || checkBuild({ ...toServer(build), name: build.name.trim() || 'Unnamed' }, classesById, racesById).sheet;
-    const problems = [...result.problems];
+    // An NPC's checklist talks about the NPC.
+    const problems = result.problems.map((p) => (npc ? p.replace('Give your character a name.', 'Give your NPC a name.') : p));
     if (build.abilityMethod === 'pointBuy') {
       const spent = pointsSpent(build.abilities);
       if (spent === null) problems.push('Point buy scores must be from 7 to 18.');
       else if (spent > build.budget) problems.push(`Point buy: ${spent} points spent, but the budget is ${build.budget}.`);
     }
     return { sheet, problems };
-  }, [build, classesById, racesById]);
+  }, [build, classesById, racesById, npc]);
 
   const save = async () => {
     setSaving(true);

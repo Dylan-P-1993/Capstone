@@ -215,7 +215,7 @@ function Leveling({ campaign, members, onSettings, onParty }) {
         Players can level up on their own
       </label>
       {/* The table's hit points rule for every character in the campaign. */}
-      <label className="inline-label">
+      <label className="inline-label hp-rule">
         Hit points after 1st level
         <select value={campaign.hp_method || 'player'} onChange={(e) => set({ hpMethod: e.target.value })}>
           <option value="player">Each player picks</option>

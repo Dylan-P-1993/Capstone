@@ -14,7 +14,7 @@ import { WEAPON_GROUP_NAMES } from './equipment.js';
 import { cleanMythic, mythicProblems } from './mythic.js';
 import { USABLE_ITEMS } from './items.js';
 import { cleanBonuses, cleanUse } from './homebrew.js';
-import { aOrAn, featLabel } from './words.js';
+import { aOrAn, countOf, featLabel } from './words.js';
 import { cleanCustomTraits } from './customTraits.js';
 
 export const ALIGNMENTS = ['LG', 'NG', 'CG', 'LN', 'N', 'CN', 'LE', 'NE', 'CE'];
@@ -247,13 +247,13 @@ export function checkBuild(build, classesById, racesById = RACES) {
 
   // The server won't save a build that spends more than it has.
   if (sheet.skillRanks.spent > sheet.skillRanks.available) {
-    problems.push(`${sheet.skillRanks.spent} skill ranks spent, but only ${sheet.skillRanks.available} available.`);
+    problems.push(`${countOf(sheet.skillRanks.spent, 'skill ranks')} spent, but only ${sheet.skillRanks.available} available.`);
   }
   for (const [name, ranks] of Object.entries(input.skills)) {
     if (ranks > sheet.level) problems.push(`${name}: ${ranks} ranks is more than your level (${sheet.level}).`);
   }
   if (sheet.featSlots.chosen > sheet.featSlots.available) {
-    problems.push(`${sheet.featSlots.chosen} feats chosen, but only ${sheet.featSlots.available} available.`);
+    problems.push(`${countOf(sheet.featSlots.chosen, 'feats')} chosen, but only ${sheet.featSlots.available} available.`);
   }
   if (race.skillChoices && raceSkills.length < race.skillChoices.count) {
     problems.push(`${race.skillChoices.label}: pick ${race.skillChoices.count === 1 ? 'a skill' : `${race.skillChoices.count} skills`}.`);

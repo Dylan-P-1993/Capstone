@@ -36,6 +36,7 @@ function useFightTitle(fight, mine) {
 /** What players see: their own characters on the left page, the whole initiative order on the right. Checked every 3 seconds. */
 function PlayerCombat({ campaignId }) {
   const { user } = useAuth();
+  const { myCharacters = [] } = useCampaign() || {};
   const live = usePoll(`/campaigns/${campaignId}/encounters/active`);
   const fight = live.data?.encounter;
   useFightTitle(fight, user.id);
@@ -109,6 +110,13 @@ function PlayerCombat({ campaignId }) {
           ) : (
             <p className="muted">None of your characters are in this fight.</p>
           )}
+          {/* Characters that joined the campaign after the fight began aren't in it until the GM adds them. */}
+          {(() => {
+            const out = myCharacters.filter((c) => !fight.combatants.some((x) => x.characterId === c.id));
+            return out.length > 0 && mine.length > 0 && (
+              <p className="muted small">{andList(out.map((c) => c.name))} {out.length === 1 ? 'isn’t' : 'aren’t'} in this fight. Ask your GM to add them.</p>
+            );
+          })()}
           <p className="muted small">This updates by itself every few seconds.</p>
         </div>
       }

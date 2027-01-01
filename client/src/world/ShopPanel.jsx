@@ -219,9 +219,12 @@ function ShopFront({ page, campaignId, onBought }) {
           ) : (
             <span>Buying for <strong>{myCharacters[0].name}</strong></span>
           )}
-          {purse != null && <span className="purse-total"> · {formatCoins(purse)}</span>}
+          {/* Under a character picker the money gets its own line; beside one name it follows a dot. */}
+          {purse != null && (myCharacters.length > 1
+            ? <div className="small">Money: <span className="purse-total">{formatCoins(purse)}</span></div>
+            : <span className="purse-total"> · {formatCoins(purse)}</span>)}
           {purse === 0 && (
-            <span className="muted small"> · Set your money on your <Link to={`/campaigns/${campaignId}/characters/${characterId}`}>sheet</Link>.</span>
+            <span className="muted small">{myCharacters.length > 1 ? '' : ' · '}Set your money on your <Link to={`/campaigns/${campaignId}/characters/${characterId}`}>sheet</Link>.</span>
           )}
           {customer && <div className="small sale-note">You get {customer.discount}% off here{customer.permanent ? '' : ' on your next purchase'}.</div>}
           {page.shop.discount > 0 && <div className="small sale-note">Everything is {page.shop.discount}% off.</div>}
