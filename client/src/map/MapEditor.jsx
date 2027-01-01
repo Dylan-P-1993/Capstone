@@ -373,10 +373,19 @@ export default function MapEditor({ campaignId, initial, fights }) {
             </div>
           )}
           <p className="map-hint muted small">
-            {buildTool === 'shape' && 'Click to place the shape. Q and E change shape, R turns it. '}
-            {buildTool === 'paint' && 'Click and drag to paint floor. '}
-            {buildTool === 'erase' && 'Click and drag to erase. '}
-            Right-click and drag erases with any tool. On a touch screen, drag with one finger, press and hold then drag to erase, and scroll the map with two.
+            {/* A phone only gets the touch half, a computer only the mouse and keys half. */}
+            <span className="mouse-only">
+              {buildTool === 'shape' && 'Click to place the shape. Q and E change shape, R turns it. '}
+              {buildTool === 'paint' && 'Click and drag to paint floor. '}
+              {buildTool === 'erase' && 'Click and drag to erase. '}
+              Right-click and drag erases with any tool.{' '}
+            </span>
+            <span className="touch-only">
+              {buildTool === 'shape' && 'Tap to place the shape, and Turn ↻ turns it. '}
+              {buildTool === 'paint' && 'Drag with one finger to paint floor. '}
+              {buildTool === 'erase' && 'Drag with one finger to erase. '}
+              Press and hold then drag to erase with any tool, and scroll the map with two fingers.{' '}
+            </span>
             <button type="button" className="link-button" onClick={() => window.confirm('Clear the whole map? You can undo this.') && oneChange((next) => {
               next.floor.clear();
               next.things.clear();

@@ -1174,6 +1174,9 @@ body.has-ad-bar { padding-bottom: 104px; }
 @media (hover: none) {
   [data-math], [data-rule], [data-rule-name], a[href*="/rules/entry/"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
+/* Hints for one kind of screen: mouse and keys, or touch. */
+@media (hover: none) { .mouse-only { display: none; } }
+@media (hover: hover) { .touch-only { display: none; } }
 .math-menu { max-width: 300px; padding: 0.5rem 0.6rem; max-height: 80vh; overflow-y: auto; }
 /* A worked-out number inside rules text, which can be right-clicked for its math. */
 .text-number { border-bottom: 1px dotted var(--ink-faint); }
