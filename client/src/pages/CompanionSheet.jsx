@@ -19,6 +19,8 @@ import { Listed } from '../sheet/parts.jsx';
 const ABILITY_NAMES = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 const d20 = (modifier) => ({ count: 1, sides: 20, modifier });
+// Attack names start with a capital where they're shown: "Bite", not "bite".
+const upFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // What the table's special abilities do, in a few words.
 const SPECIAL_TEXT = {
   link: { animal: 'handled as a free action or pushed as a move action, +4 on wild empathy and Handle Animal checks with it', eidolon: 'talks with its summoner mind to mind at any distance on the same plane' },
@@ -108,7 +110,7 @@ export default function CompanionSheet() {
       title: 'Attacks',
       rolls: c.attacks.flatMap((a) => {
         const damage = parseDice(a.damage);
-        return [{ label: `${a.name} attack`, dice: d20(a.bonus), math: a.math?.attack }, ...(damage ? [{ label: `${a.name} damage`, dice: damage, math: a.math?.damage }] : [])];
+        return [{ label: `${upFirst(a.name)} attack`, dice: d20(a.bonus), math: a.math?.attack }, ...(damage ? [{ label: `${upFirst(a.name)} damage`, dice: damage, math: a.math?.damage }] : [])];
       }),
     },
   ];
@@ -190,9 +192,9 @@ export default function CompanionSheet() {
           <tbody>
             {c.attacks.map((a) => (
               <tr key={a.name}>
-                <td>{a.name}{a.secondary && <span className="muted small"> · secondary</span>}{a.or && <div className="muted small">or {a.or}</div>}{a.note && <div className="muted small">{a.note}</div>}</td>
-                <td {...mathProps(`${a.name} attack`, a.math?.attack, true)}>{signed(a.bonus)}</td>
-                <td><span {...mathProps(`${a.name} damage bonus`, a.math?.damage, true)}>{a.damage || '—'}</span>{a.rider && <div className="muted small">plus {a.rider}</div>}</td>
+                <td>{upFirst(a.name)}{a.secondary && <span className="muted small"> · secondary</span>}{a.or && <div className="muted small">or {a.or}</div>}{a.note && <div className="muted small">{a.note}</div>}</td>
+                <td {...mathProps(`${upFirst(a.name)} attack`, a.math?.attack, true)}>{signed(a.bonus)}</td>
+                <td><span {...mathProps(`${upFirst(a.name)} damage bonus`, a.math?.damage, true)}>{a.damage || '—'}</span>{a.rider && <div className="muted small">plus {a.rider}</div>}</td>
               </tr>
             ))}
             {!c.attacks.length && <tr><td colSpan="3" className="muted">No attacks.</td></tr>}
@@ -254,20 +256,21 @@ function CompanionSkills({ c, canEdit, onSave }) {
       {c.skillRanks.available !== null && <p className="small muted">{spent} of <span {...mathProps('Skill ranks available', c.math?.skillRanks)}>{c.skillRanks.available}</span> ranks spent · no more than {c.hd} in one skill</p>}
       {c.kind === 'familiar' && <p className="small muted">A familiar uses its master’s ranks when they’re better than its own.</p>}
       <table className="table compact">
-        <thead><tr><th>Skill</th><th>Ranks</th><th>Total</th></tr></thead>
+        <thead><tr><th>Skill</th><th>Total</th><th>Ranks</th></tr></thead>
         <tbody>
           {listed.map((name) => {
             const k = c.skills.find((x) => x.name === name);
             return (
               <tr key={name}>
                 <td>{name}{k?.classSkill && <span className="muted small"> · class</span>}</td>
+                {/* Total before ranks, the same order as the character's own skills. */}
+                <td {...(k && !editing ? mathProps(name, k.math, true) : {})}>{k ? signed(k.total) : '—'}</td>
                 <td>
                   {editing ? (
                     <input type="number" min="0" max={c.hd} value={ranks[name] ?? ''} aria-label={`${name} ranks`}
                       onChange={(e) => setRanks({ ...ranks, [name]: e.target.value === '' ? '' : Math.max(0, Math.min(c.hd, Number.parseInt(e.target.value, 10) || 0)) })} />
                   ) : k?.ranks || '—'}
                 </td>
-                <td {...(k && !editing ? mathProps(name, k.math, true) : {})}>{k ? signed(k.total) : '—'}</td>
               </tr>
             );
           })}

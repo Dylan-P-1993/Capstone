@@ -18,13 +18,15 @@ export default function CustomTraits({ ch, onCharacter }) {
   if (!traits.length && !ch.canEdit) return null;
 
   const save = async () => {
-    const sent = editing.map((t) => ({ ...t, bonuses: t.bonuses.map((b) => ({ ...b, value: Number(b.value) })), bonusFeats: Number(t.bonusFeats) || 0 }));
+    // A trait left completely blank is dropped instead of refused for having no name.
+    const filled = editing.filter((t) => t.name.trim() || t.note.trim() || t.bonuses.length || t.classSkills.length || Number(t.bonusFeats));
+    const sent = filled.map((t) => ({ ...t, bonuses: t.bonuses.map((b) => ({ ...b, value: Number(b.value) })), bonusFeats: Number(t.bonusFeats) || 0 }));
     if (await act('/traits', { method: 'PUT', body: { traits: sent } })) setEditing(null);
   };
 
   return (
     <section className="custom-traits">
-      <h2>Custom traits <span className="muted small">(from your GM or your table, already added into the numbers above)</span></h2>
+      <h2>Custom traits <span className="muted small">(already in your numbers)</span></h2>
       {!editing && (
         <>
           {traits.length > 0 ? (
@@ -36,7 +38,7 @@ export default function CustomTraits({ ch, onCharacter }) {
                 </li>
               ))}
             </ul>
-          ) : <p className="muted small">None yet. Add a campaign trait, a boon from the story or a house rule.</p>}
+          ) : <p className="muted small">None yet. Add a campaign trait, a boon from the story or a house rule from your GM.</p>}
           {ch.canEdit && (
             <button type="button" className="button ghost small" onClick={() => setEditing(traits.length ? structuredClone(traits) : [blank()])}>
               {traits.length ? 'Change traits' : 'Add a trait'}
@@ -59,7 +61,9 @@ function TraitsForm({ traits, onChange, onSave, onCancel, busy }) {
       {traits.map((t, i) => (
         <fieldset key={i} className="trait-edit">
           <legend>Trait {i + 1}</legend>
-          <label>Name<input value={t.name} maxLength={60} onChange={(e) => setTrait(i, { name: e.target.value })} placeholder="Like Born of Two Worlds" /></label>
+          {/* A new trait starts with the cursor in its name. */}
+          <label>Name<input value={t.name} maxLength={60} onChange={(e) => setTrait(i, { name: e.target.value })} placeholder="Like Born of Two Worlds"
+            autoFocus={!t.name} /></label>
           <label>Note (optional)<input value={t.note} maxLength={300} onChange={(e) => setTrait(i, { note: e.target.value })} placeholder="Where it came from, or anything situational" /></label>
           <div className="item-bonuses">
             {t.bonuses.map((b, j) => (

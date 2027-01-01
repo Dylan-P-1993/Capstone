@@ -138,7 +138,9 @@ function LevelUpForm({ ch, options }) {
   const picked = tracks.every((t) => picks[t]);
   const problems = [
     ...tracks.filter((t) => !picks[t]).map((t) => (start.gestalt ? `Choose a class for gestalt set ${t}.` : 'Choose which class gains the level.')),
-    ...(picked ? [...after.problems, ...levelUpProblems(toServer(start), toServer(final))] : []),
+    // Before a class is picked, the ability increase is still listed, in the same words the full check uses.
+    ...(picked ? [...after.problems, ...levelUpProblems(toServer(start), toServer(final))]
+      : abilityIncreaseAt(newLevel) && !boost ? [`Level ${newLevel} raises one ability score by 1. Choose which.`] : []),
   ];
   const unique = [...new Set(problems)];
 
