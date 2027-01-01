@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aOrAn, andList, countOf, featLabel, minusSigns, tidyText } from '../../shared/pf1e/words.js';
+import { aOrAn, andList, countOf, featLabel, minusSigns, talentStats, tidyText } from '../../shared/pf1e/words.js';
 
 test('a or an goes by the first letter', () => {
   assert.equal(aOrAn('arcane school'), 'an');
@@ -34,4 +34,18 @@ test('stat blocks get real minus signs, but ranges stay', () => {
 
 test('text from HTML loses the spaces left before commas', () => {
   assert.equal(tidyText('dispel magic , fly , haste ( 2 )'), 'dispel magic, fly, haste (2)');
+});
+
+test('a wild talent stat line splits off its description', () => {
+  const text = 'Element(s) fire; Type substance infusion; Level 1; Burn 1 Associated Blasts blue flame, fire, magma Saving Throw Reflex negates Your kinetic blast ignites your foes.';
+  const r = talentStats(text);
+  assert.deepEqual(r.stats, [['Element', 'fire'], ['Type', 'substance infusion'], ['Level', '1'], ['Burn', '1'], ['Blasts', 'blue flame, fire, magma'], ['Save', 'Reflex negates']]);
+  assert.equal(text.slice(r.at), 'Your kinetic blast ignites your foes.');
+  const util = 'Element(s) fire; Type utility (Su); Level 2; Burn — Prerequisite(s) burning infusion Over time, your burning infusion sears.';
+  const u = talentStats(util);
+  assert.deepEqual(u.stats.slice(3), [['Burn', '—'], ['Prerequisites', 'burning infusion']]);
+  assert.equal(util.slice(u.at), 'Over time, your burning infusion sears.');
+  const none = talentStats('Element(s) earth; Type form infusion; Level 6; Burn 4 Saving Throw none You infuse the ground.');
+  assert.deepEqual(none.stats.at(-1), ['Save', 'none']);
+  assert.equal(talentStats('At 1st level, a kineticist gains a blast.'), null);
 });

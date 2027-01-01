@@ -26,6 +26,7 @@ import Companions from '../sheet/Companions.jsx';
 import Identity from '../sheet/Identity.jsx';
 import { npcSummary } from '../../../shared/pf1e/npc.js';
 import { shownMath } from '../../../shared/pf1e/sheetMath.js';
+import { talentStats } from '../../../shared/pf1e/words.js';
 
 const ABILITY_NAMES = {
   str: 'Strength',
@@ -607,11 +608,19 @@ function WorkedAbilities({ list }) {
     <div className="archetype-abilities">
       <h3>Abilities <span className="muted small">(with your numbers)</span></h3>
       {list.map((f) => {
-        const first = f.text.length > 150 ? `${f.text.slice(0, 140).replace(/\s+\S*$/, '')}…` : f.text;
+        // A wild talent's stat line goes on its own line, and the summary starts with what it does.
+        const talent = talentStats(f.text);
+        const body = talent ? f.text.slice(talent.at) : f.text;
+        const first = body.length > 150 ? `${body.slice(0, 140).replace(/\s+\S*$/, '')}…` : body;
         return (
           <details key={`${f.classId}-${f.from}-${f.name}`}>
-            <summary><strong>{f.name}</strong> <span className="muted small">({f.from}, level {f.level})</span> <span className="summary-text">{first}</span></summary>
-            <p><WithNumbers text={f.text} numbers={f.numbers} title={f.name} /></p>
+            <summary><strong>{f.name}</strong> <span className="muted small">({f.from === f.name ? '' : `${f.from}, `}level {f.level})</span> <span className="summary-text">{first}</span></summary>
+            {talent && (
+              <p className="small talent-stats">
+                {talent.stats.map(([label, value], i) => <span key={label}>{i > 0 && ' · '}<span className="muted">{label}</span> {value}</span>)}
+              </p>
+            )}
+            <p><WithNumbers text={f.text} numbers={f.numbers} title={f.name} from={talent?.at} /></p>
           </details>
         );
       })}
@@ -620,9 +629,8 @@ function WorkedAbilities({ list }) {
 }
 
 /** Rules text with each worked-out number right-clickable for its math. */
-function WithNumbers({ text, numbers = [], title }) {
+function WithNumbers({ text, numbers = [], title, from = 0 }) {
   const out = [];
-  let from = 0;
   for (const n of [...numbers].sort((a, b) => a.at - b.at)) {
     if (n.at < from) continue;
     out.push(text.slice(from, n.at));
