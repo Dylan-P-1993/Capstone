@@ -101,6 +101,11 @@ const wholeIn = (v, lo, hi, message) => {
 /** Adds the spell, potion, inventory and rest routes to the /api/characters router. */
 export function addMagicRoutes(router, loadForUser) {
   const reply = async (req, res, message) => res.json({ message, character: await loadForUser(req) });
+  // Gear changes can change AC and max HP, so any fight the character is in shows the new numbers.
+  const gearReply = async (req, res, c, message) => {
+    await syncCombat({ query }, c.id);
+    await reply(req, res, message);
+  };
 
   // GET /:id/spell-choices?classId=&level=&q=  ->  spells on that class's list at that level, for adding to the sheet
   router.get('/:id/spell-choices', wrap(async (req, res) => {
@@ -264,7 +269,7 @@ export function addMagicRoutes(router, loadForUser) {
     await giveItem({ query }, c.id, item, { quantity, identified });
     const shown = identified ? item.name : `${item.name} (unidentified, shown as “${item.unknownName || 'Unidentified item'}”)`;
     const count = quantity > 1 ? `${quantity} × ` : '';
-    await reply(req, res, gm ? `Gave ${c.name} ${count}${shown}.` : `Added ${count}${item.name}.`);
+    await gearReply(req, res, c, gm ? `Gave ${c.name} ${count}${shown}.` : `Added ${count}${item.name}.`);
   }));
 
   // POST /:id/items/:itemId/identify  ->  the GM reveals what a mystery item really is
@@ -274,7 +279,7 @@ export function addMagicRoutes(router, loadForUser) {
     const item = await anyItemOf(c, idParam(req.params.itemId));
     if (item.identified) throw new HttpError(409, `${item.name} is already identified`);
     await query('UPDATE character_items SET identified = true, equipped = $2 WHERE id = $1', [item.id, item.category === 'gear' || item.category === 'weapon']);
-    await reply(req, res, `Identified: it’s ${item.name}.`);
+    await gearReply(req, res, c, `Identified: it’s ${item.name}.`);
   }));
 
   // POST /:id/items/:itemId/equip { equipped, at? }  ->  puts an item on at a place on the body, or takes it off
@@ -315,7 +320,7 @@ export function addMagicRoutes(router, loadForUser) {
       await client.query('UPDATE character_items SET equipped = true, worn_at = $1 WHERE id = $2', [at, item.id]);
       if (off.length) message = `${item.name} replaces ${off.map((o) => o.name).join(' and ')}.`;
     });
-    await reply(req, res, message);
+    await gearReply(req, res, c, message);
   }));
 
   // PATCH /:id/items/:itemId { quantity }  ->  how many of it the character carries
@@ -333,13 +338,13 @@ export function addMagicRoutes(router, loadForUser) {
       const { special, problem } = cleanSpecial(req.body.special === undefined ? item.special : req.body.special, item.category, enhancement);
       if (problem) throw new HttpError(400, problem);
       await query('UPDATE character_items SET enhancement = $1, material = $2, special = $3 WHERE id = $4', [enhancement, material, JSON.stringify(special), item.id]);
-      await reply(req, res, null);
+      await gearReply(req, res, c, null);
       return;
     }
     const item = gearOf(c, idParam(req.params.itemId));
     const quantity = wholeIn(req.body.quantity, 1, 9999, 'Carry from 1 to 9,999');
     await query('UPDATE character_items SET quantity = $1 WHERE id = $2', [quantity, item.id]);
-    await reply(req, res, null);
+    await gearReply(req, res, c, null);
   }));
 
   // DELETE /:id/items/:itemId  ->  drops an item
@@ -348,7 +353,7 @@ export function addMagicRoutes(router, loadForUser) {
     const item = await anyItemOf(c, idParam(req.params.itemId));
     if (!item.identified) item.name = item.unknownName || 'the unidentified item';
     await query('DELETE FROM character_items WHERE id = $1', [item.id]);
-    await reply(req, res, `Removed ${item.name}.`);
+    await gearReply(req, res, c, `Removed ${item.name}.`);
   }));
 
   // POST /:id/items/:itemId/shoot  ->  uses up one arrow, bolt or bullet; the last one leaves the inventory
