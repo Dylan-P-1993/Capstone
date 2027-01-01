@@ -161,3 +161,34 @@ export async function tickConditions(client, characterId) {
     'UPDATE character_conditions SET rounds_remaining = rounds_remaining - 1 WHERE character_id = $1 AND rounds_remaining > 1', [characterId]);
   if (rowCount) await syncCombat(client, characterId);
 }
+
+const ORDER = 'ORDER BY c.initiative DESC NULLS LAST, c.id';
+
+/**
+ * Before combatants leave their fights (removed, deleted, or gone with their player), any of them whose turn it is hands
+ * the turn to the next one down the order, or to the top of the order in a new round if they were last.
+ */
+export async function passTurnFrom(client, ids) {
+  if (!ids.length) return;
+  const { rows } = await client.query(
+    `SELECT c.id, c.encounter_id, c.initiative FROM combatants c
+     JOIN encounters e ON e.current_combatant_id = c.id WHERE c.id = ANY($1::int[])`, [ids]);
+  for (const c of rows) {
+    const { rows: after } = await client.query(
+      `SELECT id FROM combatants c WHERE encounter_id = $1 AND NOT (id = ANY($2::int[]))
+         AND (initiative < $3 OR (initiative = $3 AND id > $4)) ${ORDER} LIMIT 1`,
+      [c.encounter_id, ids, c.initiative, c.id]);
+    const { rows: first } = await client.query(
+      `SELECT id FROM combatants c WHERE encounter_id = $1 AND NOT (id = ANY($2::int[])) ${ORDER} LIMIT 1`, [c.encounter_id, ids]);
+    const next = after[0]?.id ?? first[0]?.id ?? null;
+    const newRound = !after[0] && first[0] ? 1 : 0;
+    await client.query('UPDATE encounters SET current_combatant_id = $1, round = round + $2 WHERE id = $3', [next, newRound, c.encounter_id]);
+    await touchEncounter(client, c.encounter_id);
+  }
+}
+
+/** The ids of the combatants playing these characters, in any fight. */
+export async function combatantsOf(client, characterIds) {
+  const { rows } = await client.query('SELECT id FROM combatants WHERE character_id = ANY($1::int[])', [characterIds]);
+  return rows.map((r) => r.id);
+}

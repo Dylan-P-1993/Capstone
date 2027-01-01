@@ -5,7 +5,7 @@ import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
 import { parseMonster, healthWord } from '../../../shared/pf1e/monster.js';
-import { touchEncounter, tickEffects, addCondition, tickConditions, startTurn, syncCombat, healNonlethal, hurtNonlethal } from '../lib/combat.js';
+import { touchEncounter, tickEffects, addCondition, tickConditions, startTurn, syncCombat, healNonlethal, hurtNonlethal, passTurnFrom } from '../lib/combat.js';
 import { nonlethalCondition, takeNonlethal } from '../../../shared/pf1e/nonlethal.js';
 import { describeConditions, monsterAc } from '../../../shared/pf1e/conditions.js';
 import { SITUATIONS, checkBonus, concentrationDc, describeCheck, monsterCasting } from '../../../shared/pf1e/concentration.js';
@@ -505,18 +505,8 @@ combatants.delete('/:id', wrap(async (req, res) => {
   const { c, isGM } = await combatantFor(req);
   if (!isGM) throw new HttpError(403, 'Only the GM can do that');
   await transaction(async (client) => {
-    const { rows } = await client.query('SELECT current_combatant_id FROM encounters WHERE id = $1', [c.encounter_id]);
-    if (rows[0].current_combatant_id === c.id) {
-      // The next one down the order acts, or the top of the order if they were last.
-      const { rows: after } = await client.query(
-        `SELECT id FROM combatants c WHERE encounter_id = $1 AND id <> $2
-           AND (initiative < $3 OR (initiative = $3 AND id > $2)) ${ORDER} LIMIT 1`,
-        [c.encounter_id, c.id, c.initiative]);
-      const { rows: first } = await client.query(
-        `SELECT id FROM combatants c WHERE encounter_id = $1 AND id <> $2 ${ORDER} LIMIT 1`, [c.encounter_id, c.id]);
-      await client.query('UPDATE encounters SET current_combatant_id = $1 WHERE id = $2',
-        [after[0]?.id ?? first[0]?.id ?? null, c.encounter_id]);
-    }
+    // If it was their turn, the next one down the order acts.
+    await passTurnFrom(client, [c.id]);
     await client.query('DELETE FROM combatants WHERE id = $1', [c.id]);
     await touchEncounter(client, c.encounter_id);
   });

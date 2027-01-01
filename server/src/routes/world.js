@@ -4,6 +4,7 @@ import { query, transaction } from '../db/index.js';
 import { HttpError, wrap, idParam, requireText } from '../lib/http.js';
 import { requireUser, requireMember, requireGM } from '../middleware/auth.js';
 import { loadCharacter } from '../lib/characterSheet.js';
+import { syncCombat } from '../lib/combat.js';
 import { giveItem, itemFromRequest } from '../lib/giveItem.js';
 import { createCharacter } from './characters.js';
 import { HAGGLE_SKILLS, PAGE_KINDS, STARTER_BLOCKS, STARTER_TABS, dealPrice, isDiscount, pageForPlayers } from '../../../shared/world.js';
@@ -273,6 +274,8 @@ campaignWorld.post('/stock/:stockId/buy', wrap(async (req, res) => {
     await client.query('UPDATE characters SET purse_cp = purse_cp - $1, updated_at = now() WHERE id = $2', [total, c.id]);
     if (s.stock !== null) await client.query('UPDATE shop_items SET stock = stock - $1 WHERE id = $2', [quantity, s.id]);
     await giveItem(client, c.id, s.item, { quantity });
+    // Armor or a shield can go straight on, so a fight the buyer is in shows the new AC.
+    await syncCombat(client, c.id);
     // A won haggle and a one-time discount are used up by this purchase.
     if (deal.haggle?.success && !deal.haggle.used) {
       await client.query('UPDATE shop_haggles SET used = true WHERE stock_id = $1 AND character_id = $2', [s.id, c.id]);

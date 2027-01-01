@@ -5,7 +5,7 @@ import { inviteCode } from '../lib/inviteCode.js';
 import { requireUser, requireMember, requireGM, requireAccount } from '../middleware/auth.js';
 import { MAX_LEVEL, XP_SPEEDS, xpForLevel } from '../../../shared/pf1e/advancement.js';
 import { loadCharacter } from '../lib/characterSheet.js';
-import { syncCombat } from '../lib/combat.js';
+import { syncCombat, passTurnFrom } from '../lib/combat.js';
 
 const router = Router();
 router.use(requireUser);
@@ -220,7 +220,13 @@ router.delete('/:id/members/:userId', requireMember, wrap(async (req, res) => {
   if (self && req.role === 'gm') throw new HttpError(400, 'The GM can’t leave their own campaign. Delete it instead.');
 
   await transaction(async (client) => {
-    // Take their characters out of this campaign's fights, then give the characters back to the player.
+    // Take their characters out of this campaign's fights (passing the turn on if it was one of theirs), then give the
+    // characters back to the player.
+    const { rows: leaving } = await client.query(
+      'SELECT id FROM combatants WHERE character_id IN (SELECT id FROM characters WHERE campaign_id = $1 AND user_id = $2)',
+      [req.campaignId, userId],
+    );
+    await passTurnFrom(client, leaving.map((r) => r.id));
     await client.query(
       'DELETE FROM combatants WHERE character_id IN (SELECT id FROM characters WHERE campaign_id = $1 AND user_id = $2)',
       [req.campaignId, userId],

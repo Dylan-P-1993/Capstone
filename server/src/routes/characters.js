@@ -5,7 +5,7 @@ import { requireUser, requireMember, requireAccount } from '../middleware/auth.j
 import { loadCharacter } from '../lib/characterSheet.js';
 import { buildProblems, validateBuild, saveBuildParts } from '../lib/characterBuild.js';
 import { touchEncounter } from './encounters.js';
-import { syncCombat, healNonlethal, hurtNonlethal } from '../lib/combat.js';
+import { syncCombat, healNonlethal, hurtNonlethal, passTurnFrom, combatantsOf } from '../lib/combat.js';
 import { levelUpProblems, levelUpStatus } from '../../../shared/pf1e/advancement.js';
 import { addMagicRoutes } from './characterMagic.js';
 import { addActionRoutes } from './characterActions.js';
@@ -89,9 +89,11 @@ characters.get('/', wrap(async (req, res) => {
     `SELECT ch.id, ch.levels_ready, c.name AS campaign_name FROM characters ch
      LEFT JOIN campaigns c ON c.id = ch.campaign_id
      WHERE ch.user_id = $1 AND ch.npc_of IS NULL ORDER BY ch.id`, [req.user.id]);
-  const mine = await Promise.all(rows.map(async (r) => ({
-    ...summary(await loadCharacter({ query }, r.id)), campaignName: r.campaign_name, levelsReady: r.levels_ready,
-  })));
+  const mine = await Promise.all(rows.map(async (r) => {
+    const c = await loadCharacter({ query }, r.id);
+    // Picks still to make and other warnings, so the list can say which characters need finishing.
+    return { ...summary(c), campaignName: r.campaign_name, levelsReady: r.levels_ready, toFinish: c.sheet.warnings || [] };
+  }));
   res.json({ characters: mine });
 }));
 
@@ -306,7 +308,11 @@ characters.patch('/:id', wrap(async (req, res) => {
   }
   if (!sets.length) throw new HttpError(400, 'Nothing to change');
   params.push(c.id);
-  await query(`UPDATE characters SET ${sets.join(', ')}, updated_at = now() WHERE id = $${params.length}`, params);
+  await transaction(async (client) => {
+    await client.query(`UPDATE characters SET ${sets.join(', ')}, updated_at = now() WHERE id = $${params.length}`, params);
+    // New scores can change AC and max HP, so a fight the character is in shows them.
+    if (scores.length) await syncCombat(client, c.id);
+  });
   res.json({ character: await loadForUser(req) });
 }));
 
@@ -438,7 +444,8 @@ characters.patch('/:id/campaign', wrap(async (req, res) => {
     if (!rows[0]) throw new HttpError(404, 'Campaign not found');
   }
   await transaction(async (client) => {
-    // Leaving a campaign takes the character out of its fights too.
+    // Leaving a campaign takes the character out of its fights too, passing the turn on if it was theirs.
+    await passTurnFrom(client, await combatantsOf(client, [c.id]));
     const { rows } = await client.query(
       'DELETE FROM combatants WHERE character_id = $1 RETURNING encounter_id', [c.id]);
     await client.query('UPDATE characters SET campaign_id = $1, updated_at = now() WHERE id = $2', [target, c.id]);
@@ -453,6 +460,8 @@ characters.delete('/:id', wrap(async (req, res) => {
   await transaction(async (client) => {
     // Let anyone watching a fight this character was in see them leave it.
     const { rows } = await client.query('SELECT DISTINCT encounter_id FROM combatants WHERE character_id = $1', [c.id]);
+    // If it was their turn, the next one down the order acts.
+    await passTurnFrom(client, await combatantsOf(client, [c.id]));
     await client.query('DELETE FROM characters WHERE id = $1', [c.id]);
     for (const { encounter_id: encounterId } of rows) await touchEncounter(client, encounterId);
   });
