@@ -142,9 +142,9 @@ test('spells: slots, bonus spells, save DCs and concentration', () => {
   assert.deepEqual(plain(cleric.levels[1]), {
     level: 1, perDay: 2, bonus: 1, domain: 1, slots: 3, prepared: 0, used: 0, left: 0, dc: 12, castable: true, spells: [],
   });
-  // Sorcerer tables start at 1st level. A low score can't cast higher spells.
+  // Sorcerer tables start at 1st level, with cantrips added before. A low score can't cast higher spells.
   const [sorc] = make({ abilities: scores({ cha: 11 }), classes: [{ ...SORCERER, levels: 4 }] }).spells;
-  assert.deepEqual(sorc.levels.map((l) => [l.level, l.castable]), [[1, true], [2, false]]);
+  assert.deepEqual(sorc.levels.map((l) => [l.level, l.castable]), [[0, true], [1, true], [2, false]]);
 });
 
 test('helpers: improved critical ranges and iterative attacks', () => {

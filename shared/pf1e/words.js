@@ -45,3 +45,20 @@ export function talentStats(text) {
   if (sr) { stats.push(['Spell resistance', sr[1].replace(/[;,]$/, '')]); at += sr[0].length; }
   return { stats, at };
 }
+
+// Rounds left as time a player thinks in: "3 rounds", "4 minutes", "4 hours", "1 hour 20 minutes" (a round is 6 seconds).
+export function timeLeft(rounds) {
+  if (rounds < 10) return countOf(rounds, 'rounds');
+  if (rounds < 600) return countOf(Math.ceil(rounds / 10), 'minutes');
+  const hours = Math.floor(rounds / 600);
+  const minutes = Math.ceil((rounds % 600) / 10);
+  return [countOf(hours, 'hours'), minutes ? countOf(minutes, 'minutes') : ''].filter(Boolean).join(' ');
+}
+
+// What a class calls its 0-level spells: divine casters have orisons, psychic casters knacks, the rest cantrips.
+const ORISONS = ['cleric', 'oracle', 'druid', 'inquisitor', 'shaman', 'warpriest', 'hunter', 'adept'];
+const KNACKS = ['psychic', 'mesmerist', 'occultist', 'spiritualist', 'medium'];
+export function zeroLevelName(classId) {
+  const name = String(classId).split('/').pop();
+  return ORISONS.includes(name) ? 'Orisons' : KNACKS.includes(name) ? 'Knacks' : 'Cantrips';
+}

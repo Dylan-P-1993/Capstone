@@ -52,6 +52,15 @@ function quickRollsFor(s) {
         { label: 'Ref save', dice: d20(s.saves.reflex), math: m.saves?.reflex },
         { label: 'Will save', dice: d20(s.saves.will), math: m.saves?.will },
         { label: 'CMB', dice: d20(s.cmb), math: m.cmb },
+        // Casters roll concentration often (casting defensively, or hurt while casting), and a caster level check
+        // against spell resistance or to dispel. One of each per casting class.
+        ...(s.spells || []).filter((sp) => !sp.noTable && sp.levels.length > 0).flatMap((sp) => {
+          const who = s.spells.length > 1 ? `${sp.className} ` : '';
+          return [
+            { label: `${who}${who ? 'concentration' : 'Concentration'}`, dice: d20(sp.concentration), math: sp.math?.concentration },
+            { label: `${who}${who ? 'caster level' : 'Caster level'}`, dice: d20(sp.casterLevel), math: sp.math?.casterLevel },
+          ];
+        }),
         // Surge is rolled after a d20 roll and added to it; it costs one use of mythic power.
         ...(s.mythic ? [{ label: 'Surge', dice: parseDice(s.mythic.surge) }] : []),
       ],
@@ -404,7 +413,8 @@ export default function CharacterSheet() {
           ))}
         </ul>
         {!ch.feats.length && !s.grantedFeats?.length && <p className="muted">No feats chosen.</p>}
-        {ch.canEdit && <p className="small muted">Extra feats from your GM or a house rule? <AddTraitLink>Add bonus feats with a custom trait</AddTraitLink>, then pick them under Change build.</p>}
+        {/* Only once every feat is picked, when someone would go looking for more room. */}
+        {ch.canEdit && s.featSlots.chosen >= s.featSlots.available && <p className="small muted">Extra feats from your GM or a house rule? <AddTraitLink>Add bonus feats with a custom trait</AddTraitLink>, then pick them under Change build.</p>}
       </section>
       <Situational notes={s.situational} />
       {ch.viewerRole !== 'gm' && ch.canEdit && <CampaignPlace character={ch} onMoved={(moved) => setData(() => ({ character: moved }))} />}

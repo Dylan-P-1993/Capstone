@@ -102,7 +102,9 @@ test('prepared casters use up prepared copies; spontaneous casters use up slots'
   const used = { [SORCERER.id]: { 1: 4 } };
   const [sorc] = make({ abilities: scores({ cha: 14 }), classes: [{ ...SORCERER, levels: 4 }], spellSlotsUsed: used }).spells;
   assert.equal(sorc.spontaneous, true);
-  assert.deepEqual(sorc.levels.map((l) => [l.level, l.slots, l.used, l.left]), [[1, 6 + 1, 4, 3], [2, 3 + 1, 0, 4]]);
+  // Cantrips come first, cast at will, though the sorcerer table starts at 1st level.
+  assert.deepEqual(sorc.levels.map((l) => [l.level, l.slots, l.used, l.left]), [[0, 0, 0, 0], [1, 6 + 1, 4, 3], [2, 3 + 1, 0, 4]]);
+  assert.equal(sorc.levels[0].dc, 10 + 2);
 });
 
 test('paladins and rangers cast at their class level minus 3', () => {

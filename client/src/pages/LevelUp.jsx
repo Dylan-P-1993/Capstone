@@ -18,6 +18,7 @@ import { ABILITY_NAMES, signed } from '../creator/format.js';
 import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 import { useClassOptions } from '../hooks/useClassOptions.js';
 import ClassChoices from '../creator/classChoices.jsx';
+import { zeroLevelName } from '../../../shared/pf1e/words.js';
 
 const ORDINAL = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
@@ -381,13 +382,18 @@ function SpellGains({ before = [], after = [] }) {
     return c.levels
       .map((l) => ({ ...l, was: old?.levels.find((o) => o.level === l.level)?.perDay ?? 0 }))
       .filter((l) => l.perDay !== l.was)
-      .map((l) => `${c.className}: ${l.level === 0 ? 'cantrips' : `${ORDINAL(l.level)}-level spells`} ${l.was} → ${l.perDay} a day`);
+      .map((l) => `${c.className}: ${l.level === 0 ? zeroLevelName(c.classId).toLowerCase() : `${ORDINAL(l.level)}-level spells`} ${l.was} → ${l.perDay} a day`);
   });
   if (!changes.length) return null;
+  // Spontaneous casters also learn new spells as they level, which are added on the sheet.
+  const learners = after.filter((c) => c.spontaneous && changes.some((x) => x.startsWith(`${c.className}:`))).map((c) => c.className);
   return (
     <>
       <h3>Spells</h3>
       <ul className="feature-list">{changes.map((c) => <li key={c}>{c}</li>)}</ul>
+      {learners.length > 0 && (
+        <p className="small muted">New {learners.join(' and ')} spells you learn go on the sheet afterwards, with Add or remove spells under Spells.</p>
+      )}
     </>
   );
 }

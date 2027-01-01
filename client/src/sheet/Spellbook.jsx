@@ -4,8 +4,12 @@ import { api } from '../api.js';
 import { ActionNote, Pips, TargetChooser } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
 import { mathProps } from './math.js';
+import { zeroLevelName } from '../../../shared/pf1e/words.js';
 
+const ABILITY_WORDS = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const ORDINALS = ['Cantrips', '1st level', '2nd level', '3rd level', '4th level', '5th level', '6th level', '7th level', '8th level', '9th level'];
+/** A spell level as a heading: "Orisons" for a cleric's 0-level spells, "2nd level". */
+const levelLabel = (classId, level) => (level === 0 ? zeroLevelName(classId) : ORDINALS[level]);
 const signed = (n) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 
 /**
@@ -36,7 +40,7 @@ function ClassSpells({ sp, ch, party, rulesBase, act, busy }) {
         {sp.className}{' '}
         <span className="muted small">
           <span {...mathProps(`${sp.className} caster level`, sp.math?.casterLevel)}>caster level {sp.casterLevel}</span>
-          {' · '}<span {...mathProps(`${sp.className} concentration`, sp.math?.concentration, true)}>concentration {signed(sp.concentration)}</span> · {sp.ability.toUpperCase()}
+          {' · '}<span {...mathProps(`${sp.className} concentration`, sp.math?.concentration, true)}>concentration {signed(sp.concentration)}</span> · casts with {ABILITY_WORDS[sp.ability] || sp.ability.toUpperCase()}
         </span>
       </h3>
       {sp.noTable ? (
@@ -75,7 +79,7 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
   const cantrips = lvl.level === 0;
   let count;
   // The number of slots can be right-clicked for its math.
-  const slots = <span {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.slotsMath)}>{lvl.slots}</span>;
+  const slots = <span {...mathProps(`${levelLabel(sp.classId, lvl.level)}: spells a day`, lvl.slotsMath)}>{lvl.slots}</span>;
   let shown;
   if (sp.spontaneous) count = cantrips ? 'at will' : `${lvl.left} of ${lvl.slots} left today`;
   else if (cantrips) count = `${lvl.prepared} of ${lvl.slots} prepared · at will`;
@@ -89,9 +93,9 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
     <div className={`spell-level${lvl.castable ? '' : ' unusable'}`}>
       <div className="spell-level-head">
         <h4>
-          {ORDINALS[lvl.level]} <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span>
-          {lvl.bonus > 0 && <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.perDayMath)}> · +{lvl.bonus} bonus</span>}
-          {lvl.domain > 0 && <span className="muted small" {...mathProps(`${ORDINALS[lvl.level]}: spells a day`, lvl.slotsMath)}> · +{lvl.domain} domain</span>}
+          {levelLabel(sp.classId, lvl.level)} <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span>
+          {lvl.bonus > 0 && <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: spells a day`, lvl.perDayMath)}> · +{lvl.bonus} bonus</span>}
+          {lvl.domain > 0 && <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: spells a day`, lvl.slotsMath)}> · +{lvl.domain} domain</span>}
         </h4>
         <span className="small">
           {!cantrips && <Pips total={sp.spontaneous ? lvl.slots : lvl.prepared} filled={lvl.left} label={count} />} {shown}
@@ -116,7 +120,7 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
         </ul>
       ) : (
         <p className="small muted">
-          {canEdit ? `No ${cantrips ? 'cantrips' : `${ORDINALS[lvl.level]} spells`} yet. Add some with the button below.` : 'None yet.'}
+          {canEdit ? `No ${cantrips ? zeroLevelName(sp.classId).toLowerCase() : `${levelLabel(sp.classId, lvl.level)} spells`} yet. Add some with the button below.` : 'None yet.'}
         </p>
       )}
     </div>
@@ -141,6 +145,8 @@ function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
       <div className="spell-main">
         <Link to={`${rulesBase}/entry/${s.spellId}`}>{s.name}</Link>
         {s.summary && <span className="muted small"> {s.summary}</span>}
+        {/* The save and its DC, so the GM can be told without opening the spell. */}
+        {s.save && <span className="small spell-save"> · {s.save}, <span {...mathProps(`${s.name}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span></span>}
       </div>
       {ch.canEdit && (
         <div className="spell-actions">
@@ -233,15 +239,19 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
       <div className="add-row">
         <select value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-label="Spell level">
           {levels.map((l) => (
-            <option key={l} value={l}>{ORDINALS[l]}</option>
+            <option key={l} value={l}>{levelLabel(sp.classId, l)}</option>
           ))}
         </select>
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" aria-label="Search spells by name" />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Like cure or fire" aria-label="Search spells by name" />
         <button type="button" className="button small" onClick={onDone}>
           Done
         </button>
       </div>
       {error && <p className="error-note" role="alert">{error.message}</p>}
+      {/* How many match, and how many of them are on the sheet already. */}
+      {found?.length > 0 && (
+        <p className="small muted">{found.length === 200 ? 'The first 200' : found.length} {found.length === 1 ? 'spell' : 'spells'}{q.trim() ? ' match' : ''} · {found.filter((s) => have.has(s.id)).length} added</p>
+      )}
       {found && (
         <ul className="spell-choices">
           {found.map((s) => (

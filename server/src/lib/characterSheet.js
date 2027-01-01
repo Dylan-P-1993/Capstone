@@ -54,7 +54,7 @@ export async function loadCharacter(db, id) {
     db.query(
       'SELECT id, name, rounds_remaining AS "roundsRemaining" FROM character_conditions WHERE character_id = $1 ORDER BY id', [id]),
     db.query(
-      `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary
+      `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary, r.data->>'save' AS save
        FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft", ability FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
     db.query('SELECT id, kind, name, base FROM companions WHERE character_id = $1 ORDER BY id', [id]),
@@ -93,6 +93,8 @@ export async function loadCharacter(db, id) {
     spellbook: spells.rows.map((sp) => ({
       id: sp.id, classId: sp.class_id, spellId: sp.spell_id, name: sp.name, summary: sp.summary,
       level: sp.level, prepared: sp.prepared, cast: sp.cast,
+      // The saving throw against it, when one matters: harmless ones and "none" are left out.
+      save: sp.save && !/^none|harmless/i.test(sp.save) ? sp.save.replace(/\s*;.*$/, '') : null,
       // Whether casting it does something the sheet can apply, and whether it only works on yourself.
       effect: effectOfSpell(sp.spell_id) ? { self: Boolean(effectOfSpell(sp.spell_id).self) } : null,
     })),

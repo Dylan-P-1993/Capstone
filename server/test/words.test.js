@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aOrAn, andList, countOf, featLabel, minusSigns, talentStats, tidyText } from '../../shared/pf1e/words.js';
+import { aOrAn, andList, countOf, featLabel, minusSigns, talentStats, tidyText, timeLeft, zeroLevelName } from '../../shared/pf1e/words.js';
 
 test('a or an goes by the first letter', () => {
   assert.equal(aOrAn('arcane school'), 'an');
@@ -48,4 +48,20 @@ test('a wild talent stat line splits off its description', () => {
   const none = talentStats('Element(s) earth; Type form infusion; Level 6; Burn 4 Saving Throw none You infuse the ground.');
   assert.deepEqual(none.stats.at(-1), ['Save', 'none']);
   assert.equal(talentStats('At 1st level, a kineticist gains a blast.'), null);
+});
+
+test('0-level spells go by what each class calls them', () => {
+  assert.equal(zeroLevelName('pf1e:crb:classes/cleric'), 'Orisons');
+  assert.equal(zeroLevelName('pf1e:acg:classes/shaman'), 'Orisons');
+  assert.equal(zeroLevelName('pf1e:oa:classes/psychic'), 'Knacks');
+  assert.equal(zeroLevelName('pf1e:crb:classes/wizard'), 'Cantrips');
+});
+
+test('rounds left read as minutes and hours once they get long', () => {
+  assert.equal(timeLeft(1), '1 round');
+  assert.equal(timeLeft(9), '9 rounds');
+  assert.equal(timeLeft(10), '1 minute');
+  assert.equal(timeLeft(35), '4 minutes');
+  assert.equal(timeLeft(2400), '4 hours');
+  assert.equal(timeLeft(800), '1 hour 20 minutes');
 });

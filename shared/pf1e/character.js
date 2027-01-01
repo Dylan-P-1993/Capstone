@@ -26,7 +26,7 @@ import { classActions, generalActions } from './actions.js';
 import { workSituational } from './situational.js';
 import { abilityBonuses, itemAbilities } from './specialAbilities.js';
 import { CLASS_ALIGNMENT, CLASS_PROFICIENCY, LANGUAGES, SECRET_LANGUAGES } from './proficiencies.js';
-import { aOrAn, featLabel } from './words.js';
+import { aOrAn, countOf, featLabel } from './words.js';
 import { identityOf, identityEffects } from './identity.js';
 
 export const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -255,6 +255,20 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
         spells,
       });
     });
+    // Spontaneous casters' tables start at 1st level, but they know cantrips (or orisons, or knacks) and cast them at
+    // will; only the bloodrager has none.
+    if (spontaneous && start === 1 && !c.id.endsWith('/bloodrager')) {
+      const spells = spellbook.filter((s) => s.classId === c.id && s.level === 0).sort((a, b) => a.name.localeCompare(b.name));
+      out.levels.unshift({
+        level: 0, perDay: 0, bonus: 0, domain: 0, slots: 0, prepared: 0, used: 0, left: 0,
+        dc: 10 + abMod,
+        dcMath: shownMath(10 + abMod, [['Base', 10], ['Spell level', 0], [abWord, abMod]]),
+        perDayMath: shownMath(0, [], 'Cast at will.'),
+        slotsMath: shownMath(0, [], 'Cast at will.'),
+        castable: scores[c.spellStat] >= 10,
+        spells,
+      });
+    }
     return out;
   });
 }
@@ -470,7 +484,7 @@ function computeOnce(input) {
   // Feat slots: one at 1st level and every odd level, plus human, class and mythic bonus feats.
   const archFeats = sum(archDone.map((p) => p.r.bonusFeats));
   const featSlots = Math.ceil(level / 2) + (race.bonusFeat ? 1 : 0) + best('bonusFeats') + (mythic?.featSlots || 0) + archFeats + sum(customTraits.map((t) => t.bonusFeats || 0));
-  if (chosenFeats.length > featSlots) warnings.push(`${chosenFeats.length} feats chosen, but only ${featSlots} available.`);
+  if (chosenFeats.length > featSlots) warnings.push(`${countOf(chosenFeats.length, 'feats')} chosen, but only ${featSlots} available.`);
   warnings.push(...featLimitProblems(chosenFeats, classes));
 
   // Hit points: max die at 1st level, average (rounded up) after that, plus Con, Toughness and favored class.

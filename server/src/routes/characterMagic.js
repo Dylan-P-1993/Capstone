@@ -502,7 +502,8 @@ export function addMagicRoutes(router, loadForUser) {
       await syncCombat(client, c.id);
       const companions = await restCompanions(client, c);
       const changed = c.sheet.effects.find((e) => e.ability?.identityTo)?.ability.identityTo;
-      const ended = c.sheet.effects.length - (changed ? 1 : 0);
+      // The effects that end, by name ("Mage Armor and Bless end"), up to four; past that, how many.
+      const endedNames = [...new Set(c.sheet.effects.filter((e) => !e.ability?.identityTo).map((e) => e.name))];
       const parts = [
         healed ? `heals ${healed} HP` : null,
         c.sheet.spells.length ? 'gets every spell back' : null,
@@ -511,7 +512,7 @@ export function addMagicRoutes(router, loadForUser) {
         c.sheet.hp.nonlethal ? 'shakes off nonlethal damage' : null,
         Object.keys(c.sheet.wear?.damage || {}).length ? 'heals 1 point of each ability damage' : null,
         companions ? `${companions === 1 ? 'a companion heals' : 'companions heal'}` : null,
-        ended ? `${ended} effect${ended === 1 ? ' ends' : 's end'}` : null,
+        endedNames.length > 4 ? `${endedNames.length} effects end` : endedNames.length ? `${listWords(endedNames)} ${endedNames.length === 1 ? 'ends' : 'end'}` : null,
         changed ? `finishes changing to the ${changed} identity` : null,
       ].filter(Boolean);
       return parts.length ? `${c.name} rests for the night: ${listWords(parts)}.` : `${c.name} rests for the night.`;

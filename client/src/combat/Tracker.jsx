@@ -5,6 +5,7 @@ import { ErrorNote } from '../components/Loading.jsx';
 import { CONDITIONS, CONDITION_NAMES } from '../../../shared/pf1e/conditions.js';
 import { ruleProps } from '../rules/ruleRef.js';
 import Concentration from './Concentration.jsx';
+import { timeLeft } from '../../../shared/pf1e/words.js';
 
 /**
  * The initiative order for one encounter. The GM can change everyone;
@@ -203,7 +204,7 @@ function CombatantRow({ c, campaignId, isGM, mine, acting, run }) {
           {(c.effects || []).map((f) => (
             <span className="chip effect-chip" key={`fx${f.id}`} title="A spell or potion working on them" {...ruleProps({ kind: 'spell', name: f.name })}>
               {f.name}
-              {f.roundsLeft ? ` (${f.roundsLeft} ${f.roundsLeft === 1 ? 'round' : 'rounds'})` : ''}
+              {f.roundsLeft ? ` (${timeLeft(f.roundsLeft)})` : ''}
             </span>
           ))}
           {c.conditions.map((k) => (

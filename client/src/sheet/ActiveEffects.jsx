@@ -1,4 +1,5 @@
 import { describeBonuses } from '../../../shared/pf1e/magic.js';
+import { timeLeft } from '../../../shared/pf1e/words.js';
 import { ActionNote } from './parts.jsx';
 import { useSheetAction } from './useSheetAction.js';
 import { ruleProps } from '../rules/ruleRef.js';
@@ -38,8 +39,8 @@ export default function ActiveEffects({ ch, onCharacter }) {
                   {e.note && `${describeBonuses(e.bonuses) ? '; ' : ''}${e.note}`}
                 </span>
                 <span className="muted small">
-                  {e.duration && ` · ${e.duration}`}
-                  {e.roundsLeft && ` · ${e.roundsLeft} ${e.roundsLeft === 1 ? 'round' : 'rounds'} left`}
+                  {/* Time left once it's counting down ("4 hours left", not "2400 rounds"), otherwise how long it lasts. */}
+                  {e.roundsLeft ? ` · ${timeLeft(e.roundsLeft)} left` : e.duration && ` · ${e.duration}`}
                   {e.ability?.perRound && e.ability.daily && (() => {
                     // Rage and songs spend a round at the start of each turn, from what's left today.
                     const d = (ch.sheet.daily || []).find((x) => x.key === e.ability.daily);
