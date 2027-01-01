@@ -19,7 +19,7 @@ import { blessingActions, aspectActions } from './optionActions.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
 import { featureAt } from './featureEffects.js';
-import { dailyUses } from './dailyUses.js';
+import { dailyUses, spiritMagicKey } from './dailyUses.js';
 import { shownMath, textMath } from './sheetMath.js';
 import { fixBy, fixLabel } from './handFixes.js';
 import { classActions, generalActions } from './actions.js';
@@ -295,6 +295,7 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
  * @param {object} [c.dailyUsed]     uses spent today of abilities with daily uses: { key: n } (see dailyUses.js)
  * @param {Array}  [c.effects]       spells and potions working on the character: [{ name, bonuses: [{ stat, type, value }] }]
  * @param {Array}  [c.spellbook]     spells known or prepared: [{ id, classId, spellId, name, level, prepared, cast }]
+ * @param {Array}  [c.spiritSpells]  spells a shaman's spirits grant: [{ classId, level, spellId, name, from }]
  * @param {object} [c.spellSlotsUsed] spontaneous casters' slots used today: { classId: { level: used } }
  * @param {Array}  [c.companionGifts] what companions give the character, like a cat familiar's Stealth: [{ name, bonuses, notes }]
  */
@@ -1063,11 +1064,21 @@ function computeOnce(input) {
     traitSpells: (race.traitSpells || []).filter((t) => !t.minCha || scores.cha >= t.minCha),
     replacedFor: (cls) => replacedBy(pickedArchetypes(cls, choices)), covers,
     featIds: feats.map((f) => f.id), spells,
+    // An unsworn shaman's spirit magic starts at 2nd level, with her first wandering spirit.
+    noSpiritMagic: classes.filter((k) => k.levels < 2 && pickedArchetypes(k, choices).some((a) => a.id.endsWith('/unsworn-shaman'))).map((k) => k.id),
     // Psychic Adept and the like: the spell picked, its uses a day and its save DC (from Intelligence).
     featSpells: feats.filter((f) => f.info?.spell && f.choice).map((f) => ({ feat: f.id.split('/').pop(), name: f.choice, from: featLabel(f.id), perDay: f.info.spell.perDay, dc: f.info.spell.dc + m.int })),
     buffer: buffer && { classId: kin.id, from: kin.name, ...buffer },
     worked: [...dailyTexts.map((f) => ({ ...f, from: f.className })), ...optionTexts.map((f) => ({ ...f, from: f.archetype }))],
   });
+  // Each spell level's spirit magic for the day, with the spells the shaman's spirits grant at that level.
+  for (const sp of spells) {
+    for (const l of sp.levels) {
+      const box = daily.find((d) => d.key === spiritMagicKey(sp.classId, l.level));
+      if (!box) continue;
+      l.spirit = { key: box.key, max: box.max, left: box.max - box.used, spells: (c.spiritSpells || []).filter((s) => s.classId === sp.classId && s.level === l.level) };
+    }
+  }
   // Panache and grit deeds: the ones that work with a point left go into the numbers; the rest spend points (see deeds.js).
   const deeds = deedsOf(classes, (cls) => replacedBy(pickedArchetypes(cls, choices)), m);
   for (const d of deeds) {

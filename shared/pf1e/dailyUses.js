@@ -139,11 +139,14 @@ export function usesByPower(name, text, x = {}) {
   return out;
 }
 
+/** The daily use key of a shaman's spirit magic at one spell level. */
+export const spiritMagicKey = (classId, level) => `${classId}:spirit-magic-${level}`;
+
 /**
  * Every ability with daily uses: [{ key, name, from, max, unit, used, math }]. key stays the same as the character levels,
  * so uses spent are kept by it. used is how many are spent today (from usedToday, { key: n }); math is what makes max.
  */
-export function dailyUses({ classes = [], replacedFor = () => [], covers = () => false, m, scores = {}, raceName = '', level = 1,
+export function dailyUses({ classes = [], replacedFor = () => [], noSpiritMagic = [], covers = () => false, m, scores = {}, raceName = '', level = 1,
   raceTraits = [], traitSpells = [], featIds = [], featSpells = [], worked = [], spells = [], usedToday = {}, buffer = null }) {
   const out = [];
   const push = (key, name, from, max, unit, parts = [[from, max]]) => {
@@ -192,9 +195,10 @@ export function dailyUses({ classes = [], replacedFor = () => [], covers = () =>
   }
 
   // A shaman's spirit magic: one spell a day of each level she can cast, from 1st on up, from her spirits' lists.
-  for (const sp of spells.filter((x) => /:classes\/shaman$/.test(x.classId))) {
+  // (noSpiritMagic says which shamans don't have it yet.)
+  for (const sp of spells.filter((x) => /:classes\/shaman$/.test(x.classId) && !noSpiritMagic.includes(x.classId))) {
     for (const l of sp.levels.filter((x) => x.level >= 1 && x.perDay > 0)) {
-      push(`${sp.classId}:spirit-magic-${l.level}`, `Spirit magic, ${ORDINAL[l.level]}-level spell`, sp.className, 1, 'uses', [['One a day of each level', 1]]);
+      push(spiritMagicKey(sp.classId, l.level), `Spirit magic, ${ORDINAL[l.level]}-level spell`, sp.className, 1, 'uses', [['One a day of each level', 1]]);
     }
   }
 

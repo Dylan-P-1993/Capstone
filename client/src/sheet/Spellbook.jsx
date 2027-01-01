@@ -123,7 +123,61 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
           {canEdit ? `No ${cantrips ? zeroLevelName(sp.classId).toLowerCase() : `${levelLabel(sp.classId, lvl.level)} spells`} yet. Add some with the button below.` : 'None yet.'}
         </p>
       )}
+      {lvl.spirit && <SpiritMagic sp={sp} lvl={lvl} ch={ch} party={party} rulesBase={rulesBase} act={act} busy={busy} />}
     </div>
+  );
+}
+
+/** A shaman's spirit magic at one spell level: one cast a day, of any spell her spirits grant, with nothing to prepare. */
+function SpiritMagic({ sp, lvl, ch, party, rulesBase, act, busy }) {
+  const { left, max, key, spells } = lvl.spirit;
+  return (
+    <div className="spirit-magic">
+      <div className="spell-level-head">
+        <h5>Spirit magic <span className="muted small">no need to prepare these</span></h5>
+        <span className="small"><Pips total={max} filled={left} label={`${left} of ${max} left today`} /> {left} of {max} left today</span>
+        {ch.canEdit && left < max && (
+          <button type="button" className="link-button small" disabled={busy} onClick={() => act('/daily', { method: 'PATCH', body: { key, used: max - left - 1 } })}>Undo a cast</button>
+        )}
+      </div>
+      {spells.length ? (
+        <ul className="spell-list">
+          {spells.map((s) => <SpiritSpell key={`${s.spellId}|${s.from}`} s={s} sp={sp} lvl={lvl} ch={ch} party={party} rulesBase={rulesBase} act={act} busy={busy} />)}
+        </ul>
+      ) : <p className="small muted">Pick a spirit under Change build to see the spells it grants.</p>}
+    </div>
+  );
+}
+
+/** One spell a spirit grants, with which spirit it comes from and its Cast button. */
+function SpiritSpell({ s, sp, lvl, ch, party, rulesBase, act, busy }) {
+  const [choosing, setChoosing] = useState(false);
+  const others = s.effect && !s.effect.self ? party.filter((p) => p.id !== ch.id) : [];
+  const canCast = lvl.castable && lvl.spirit.left > 0;
+  const cast = (targetId) => {
+    setChoosing(false);
+    act('/spirit-magic', { body: { classId: sp.classId, level: lvl.level, spellId: s.spellId, ...(targetId && { targetId }) } });
+  };
+  return (
+    <li className="spell-line">
+      <div className="spell-main">
+        <Link to={`${rulesBase}/entry/${s.spellId}`}>{s.name}</Link>
+        {s.note && <span className="small"> ({s.note})</span>}
+        {s.summary && <span className="muted small"> {s.summary}</span>}
+        {s.save && <span className="small spell-save"> · {s.save}, <span {...mathProps(`${s.name}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span></span>}
+        <span className="muted small"> · from {s.from}</span>
+      </div>
+      {ch.canEdit && (
+        <div className="spell-actions">
+          <button type="button" className="button small" disabled={busy || !canCast} aria-label={`Cast ${s.name} with spirit magic`}
+            title={canCast ? undefined : lvl.castable ? 'This level’s spirit magic is used up today' : 'Ability score too low for this spell level'}
+            onClick={() => (others.length ? setChoosing(true) : cast(null))}>
+            Cast
+          </button>
+        </div>
+      )}
+      {choosing && <TargetChooser self={ch.name} others={others} disabled={busy} onPick={cast} onCancel={() => setChoosing(false)} />}
+    </li>
   );
 }
 
@@ -250,7 +304,7 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
       {error && <p className="error-note" role="alert">{error.message}</p>}
       {/* How many match, and how many of them are on the sheet already. */}
       {found?.length > 0 && (
-        <p className="small muted">{found.length === 200 ? 'The first 200' : found.length} {found.length === 1 ? 'spell' : 'spells'}{q.trim() ? ' match' : ''} · {found.filter((s) => have.has(s.id)).length} added</p>
+        <p className="small muted">{found.length === 500 ? 'The first 500' : found.length} {found.length === 1 ? 'spell' : 'spells'}{q.trim() ? ' match' : ''} · {found.filter((s) => have.has(s.id)).length} added</p>
       )}
       {found && (
         <ul className="spell-choices">

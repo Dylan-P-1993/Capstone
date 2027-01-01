@@ -4,6 +4,7 @@ import { migrate } from './migrate.js';
 import { seedArchetypes, seedClassOptions, seedExtras, seedRules } from './seedRules.js';
 import { forgetClasses } from '../lib/characterBuild.js';
 import { addSpellLevels } from './spellLists.js';
+import { forgetSpellNames } from '../lib/spiritMagic.js';
 
 const log = (message) => console.log(`[setup] ${message.trim()}`);
 
@@ -29,4 +30,5 @@ export const loadData = () => withClient(async (client) => {
   await addSpellLevels(client, { log });
   // A request may have read the classes before the archetypes were in.
   forgetClasses();
+  forgetSpellNames();
 });

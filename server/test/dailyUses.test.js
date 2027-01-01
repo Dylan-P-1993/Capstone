@@ -99,6 +99,8 @@ test('magic items with daily uses, each copy counted apart', () => {
 test('a shaman gets a spirit magic box for each spell level she can cast', () => {
   const rows = dailyUses({ m: {}, spells: [{ classId: 'pf1e:acg:classes/shaman', className: 'Shaman', levels: [{ level: 0, perDay: 4 }, { level: 1, perDay: 5 }, { level: 2, perDay: 3 }, { level: 3, perDay: 0 }] }] });
   assert.deepEqual(rows.map((r) => [r.name, r.max]), [['Spirit magic, 1st-level spell', 1], ['Spirit magic, 2nd-level spell', 1]]);
+  // An unsworn shaman has none until 2nd level.
+  assert.deepEqual(dailyUses({ m: {}, noSpiritMagic: ['pf1e:acg:classes/shaman'], spells: [{ classId: 'pf1e:acg:classes/shaman', className: 'Shaman', levels: [{ level: 1, perDay: 2 }] }] }), []);
 });
 
 test('a hex that lasts longer at 8th and 16th level', () => {

@@ -115,7 +115,7 @@ export const OPTION_GROUPS = {
     { under: 'pf1e:acg:class-features/slayer', talents: true }, extra('slayer-talents')] }],
   shaman: [
     // A spirit's own hexes are listed with it, and only its shaman can take them. Its abilities come at 1st, 8th and 16th level.
-    { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', hexList: /^hexes$/i, parts: { spirit: 1, greater: 8, true: 16, manifestation: 20 },
+    { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', hexList: /^hexes$/i, magic: true, parts: { spirit: 1, greater: 8, true: 16, manifestation: 20 },
       from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')] },
     // Picked again each day: a second spirit's abilities at 4th, 12th and 20th level, but not its hexes.
     { key: 'wanderingSpirit', label: 'Wandering spirit', path: true, slots: [4], feature: 'wandering spirit', copyOf: 'spirit', parts: { spirit: 4, greater: 12, true: 20 } },
@@ -257,6 +257,16 @@ function talentOption(node, id, group, source) {
   return { id, name, summary: text.slice(0, 280), minLevel: source.minLevel || minLevelOf(text, name, group.levels), features: [feature(name, text, 1)] };
 }
 
+/** A shaman spirit's magic, from "Spirit Magic Spells enlarge person (1st), fog cloud (2nd)...": [{ level, name, note? }]. */
+export function spiritMagicIn(html) {
+  const list = /Spirit Magic Spells\s*:?\s*(.*?\(9th\))/i.exec(plain(html))?.[1] || '';
+  return [...list.matchAll(/([^,()]+?)\s*(?:\(([^)]*?)\)\s*)?\((?:([^()]*?),\s*)?(\d)(?:st|nd|rd|th)\)/g)].map((m) => {
+    const note = m[2] || m[3];
+    // Names carry a book's initials when they aren't from the Core Rulebook: "tar pool UC".
+    return { level: Number(m[4]), name: m[1].replace(/\s+(?:UC|UM|APG|ACG)$/, '').trim(), ...(note && { note }) };
+  });
+}
+
 /** An option with its own abilities at set levels (a bloodline, an order): each section is a feature, picked lists are sub-choices. */
 function pathOption(node, id, group) {
   const features = [];
@@ -341,6 +351,7 @@ function optionsFrom(source, group, cls, pages, entries) {
       const parts = source.parts ? [...entries.values()].filter((p) => p.id.startsWith(`${source.parts}${e.id.split('/').pop()}/`)) : [];
       const node = { ...tree, name: e.name, id: e.id, children: [...tree.children, ...parts.map((p) => ({ ...htmlTree(p.body_html, entry), name: cleanName(p.name), id: p.id }))] };
       const o = make(node, e.id);
+      if (o && group.magic) o.magic = spiritMagicIn(e.body_html);
       // An implement school is named for its school: "Mind Barrier (Abjuration)" -> "Abjuration".
       if (o && source.school) o.name = /[[(]([^\])]+)[\])]/.exec(e.name)?.[1] || o.name.split(/[-\s]/).pop();
       return o;

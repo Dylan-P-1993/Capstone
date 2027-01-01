@@ -9,6 +9,7 @@ import { placeWorn } from '../../../shared/pf1e/slots.js';
 import { itemDailyUses } from '../../../shared/pf1e/dailyUses.js';
 import { familiarGift } from '../../../shared/pf1e/companions.js';
 import { applyFixes } from '../../../shared/pf1e/handFixes.js';
+import { saveAgainst, spiritSpells } from './spiritMagic.js';
 
 /** One item row as the sheet and the creator see it. */
 export const itemFromRow = (i) => ({
@@ -94,7 +95,7 @@ export async function loadCharacter(db, id) {
       id: sp.id, classId: sp.class_id, spellId: sp.spell_id, name: sp.name, summary: sp.summary,
       level: sp.level, prepared: sp.prepared, cast: sp.cast,
       // The saving throw against it, when one matters: harmless ones and "none" are left out.
-      save: sp.save && !/^none|harmless/i.test(sp.save) ? sp.save.replace(/\s*;.*$/, '') : null,
+      save: saveAgainst(sp.save),
       // Whether casting it does something the sheet can apply, and whether it only works on yourself.
       effect: effectOfSpell(sp.spell_id) ? { self: Boolean(effectOfSpell(sp.spell_id).self) } : null,
     })),
@@ -118,6 +119,7 @@ export async function loadCharacter(db, id) {
     // A familiar's gift to its master, like a cat's +3 on Stealth.
     companionGifts: companions.rows.map(familiarGift),
   };
+  input.spiritSpells = await spiritSpells(db, withFeatPicks(input.classes, input.feats), input.choices);
   const sheet = computeCharacter(input);
   // Magic items that work so many times a day get boxes too, read from their rules text (or a homebrew item's own).
   const known = items.rows.filter((i) => i.identified);

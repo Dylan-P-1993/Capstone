@@ -14,6 +14,7 @@ import { finishIdentityChanges } from '../lib/identity.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
+import { saveAgainst } from '../lib/spiritMagic.js';
 import { restCompanions } from './companions.js';
 
 const ORDINALS = ['cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
@@ -116,7 +117,7 @@ export function addMagicRoutes(router, loadForUser) {
     const { rows } = await query(
       `SELECT id, name, summary FROM rule_entries
        WHERE kind = 'spell' AND data->'levels' @> $1::jsonb AND ($2 = '' OR lower(name) LIKE '%' || $2 || '%')
-       ORDER BY name LIMIT 200`,
+       ORDER BY name LIMIT 500`,
       [JSON.stringify([{ list: cls.list, level }]), q.replace(/[\\%_]/g, '\\$&')]);
     const have = new Set(c.sheet.spells.flatMap((s) => s.levels.flatMap((l) => l.spells.map((sp) => `${s.classId}|${sp.spellId}`))));
     res.json({ spells: rows.map((r) => ({ ...r, added: have.has(`${cls.classId}|${r.id}`) })) });
@@ -183,6 +184,27 @@ export function addMagicRoutes(router, loadForUser) {
     await reply(req, res, null);
   }));
 
+  // POST /:id/spirit-magic { classId, level, spellId, targetId? }  ->  a shaman casts a spell her spirits grant, using that
+  // spell level's spirit magic for the day. The daily use box of the same name counts it, so it can be put back there.
+  router.post('/:id/spirit-magic', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const cls = casterClass(c, String(req.body.classId || ''));
+    const lvl = cls.levels.find((l) => l.level === Number(req.body.level));
+    const spell = lvl?.spirit?.spells.find((s) => s.spellId === req.body.spellId);
+    if (!spell) throw new HttpError(404, 'None of this character’s spirits grant that spell');
+    if (!lvl.castable) throw new HttpError(409, `${c.name}’s ${cls.ability.toUpperCase()} is too low to cast ${levelName(lvl.level)}`);
+    if (lvl.spirit.left <= 0) throw new HttpError(409, `${c.name}’s ${ORDINALS[lvl.level]}-level spirit magic is used up. Rest to get it back.`);
+    const effect = effectOfSpell(spell.spellId);
+    const target = await targetFor(req, c, effect, spell.name);
+    const message = await transaction(async (client) => {
+      await client.query(
+        'UPDATE characters SET daily_used = jsonb_set(daily_used, ARRAY[$1::text], to_jsonb($2::int)), updated_at = now() WHERE id = $3',
+        [lvl.spirit.key, lvl.spirit.max - lvl.spirit.left + 1, c.id]);
+      return finishCast(client, c, target, cls, lvl, spell, effect);
+    });
+    await reply(req, res, message);
+  }));
+
   // POST /:id/spells/:spellId/cast { targetId? }  ->  uses a slot or a prepared copy, and applies what the spell does
   router.post('/:id/spells/:spellId/cast', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
@@ -206,11 +228,7 @@ export function addMagicRoutes(router, loadForUser) {
           await client.query('UPDATE character_spells SET times_cast = times_cast + 1 WHERE id = $1', [spell.id]);
         }
       }
-      // Saves only matter against enemies, so harmless ones are left out.
-      const save = info?.save && !/^none|harmless/i.test(info.save) ? ` ${info.save.replace(/\s*;.*$/, '')}, DC ${lvl.dc}.` : '';
-      const done = effect ? await applyEffect(client, target, effect, cls.casterLevel, spell.name, `${c.name}’s spell`) : '';
-      const on = target.id !== c.id ? ` on ${target.name}` : '';
-      return done ? `Cast ${spell.name}${on}: ${done}.${save}` : `Cast ${spell.name}${on}.${save}`;
+      return finishCast(client, c, target, cls, lvl, { ...spell, save: saveAgainst(info?.save) }, effect);
     });
     await reply(req, res, message);
   }));
@@ -519,6 +537,14 @@ export function addMagicRoutes(router, loadForUser) {
     });
     await reply(req, res, message);
   }));
+}
+
+/** Applies what a cast spell does and says so, with the save against it: "Cast Hold Person. Will negates, DC 16." */
+async function finishCast(client, c, target, cls, lvl, spell, effect) {
+  const save = spell.save ? ` ${spell.save}, DC ${lvl.dc}.` : '';
+  const done = effect ? await applyEffect(client, target, effect, cls.casterLevel, spell.name, `${c.name}’s spell`) : '';
+  const on = target.id !== c.id ? ` on ${target.name}` : '';
+  return done ? `Cast ${spell.name}${on}: ${done}.${save}` : `Cast ${spell.name}${on}.${save}`;
 }
 
 /** How a message about using an item starts: "Drank …", "Gave Ysolde …" or "Used … on Ysolde". */
