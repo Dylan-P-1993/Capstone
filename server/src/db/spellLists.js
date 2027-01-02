@@ -1,43 +1,53 @@
-// Spells the rules library leaves off a class's list, by spell level, from the lists on Archives of Nethys.
-// Added at every start. (The occult classes' knacks come from data/pf1e-extra-fixes.)
-const ALLIES = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-const MALEDICTION = { 4: ['Malediction'] };
-export const MISSING_SPELL_LEVELS = {
-  shaman: {
-    0: ['Arcane Mark', 'Bleed', 'Create Water', 'Dancing Lights', 'Daze', 'Detect Magic', 'Detect Poison', 'Guidance', 'Know Direction',
-      'Light', 'Mending', 'Purify Food and Drink', 'Read Magic', 'Resistance', 'Stabilize', 'Touch of Fatigue', 'Virtue'],
-    ...Object.fromEntries(ALLIES.map((n, i) => [i + 2, [`Summon Nature's Ally ${n}`, ...(i + 2 === 3 ? ['Remove Disease'] : i + 2 === 4 ? ['Malediction'] : [])]])),
-  },
-  cleric: MALEDICTION, oracle: MALEDICTION, warpriest: MALEDICTION, antipaladin: MALEDICTION,
-  bard: { 4: ['Heroic Fortune, Mass'] }, skald: { 4: ['Heroic Fortune, Mass'] },
-  ranger: { 4: ['Borrow Corruption'] },
-  summoner: {
-    1: ['Blurred Movement', 'Glue Seal', 'Long Arm'], 2: ['Blood Armor', 'Time Shudder', 'Whip of Spiders'], 3: ['Creeping Ice'],
-    4: ['Adjustable Polymorph'], 5: ['Whip of Centipedes'], 6: ['Dimensional Bounce', 'Whip of Ants'],
-  },
-  witch: { 3: ['Deflect Blame'] },
-  wizard: { 5: ['Deceitful Veneer'] }, sorcerer: { 5: ['Deceitful Veneer'] }, arcanist: { 5: ['Deceitful Veneer'] },
-};
+// Spells the rules library leaves off a class's list, or has at the wrong level, from the lists on Archives of Nethys.
+// They're in data/pf1e-spell-lists.json and put right at every start. (The occult classes' knacks are in data/pf1e-extra-fixes.)
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
-// One entry per spell name: the one on the most lists, which is the main version. Its tags name the list too.
-const ADD_SQL = `
-  UPDATE rule_entries SET data = jsonb_set(coalesce(data, '{}'), '{levels}', coalesce(data->'levels', '[]') || $1::jsonb),
-    tags = CASE WHEN $3 = ANY(tags) THEN tags ELSE array_append(tags, $3) END
-  WHERE id IN (
-    SELECT DISTINCT ON (lower(name)) id FROM rule_entries
-    WHERE kind = 'spell' AND lower(name) = ANY($2)
-    ORDER BY lower(name), jsonb_array_length(coalesce(data->'levels', '[]')) DESC, id)
-  AND NOT coalesce(data->'levels', '[]') @> $1::jsonb`;
+const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../data/pf1e-spell-lists.json');
 
-/** Puts the missing spells on their lists. Returns how many spells it changed. */
+/** { add: { list: { level: [names] } }, set: { name: { list: level } } } */
+export const SPELL_LISTS = JSON.parse(readFileSync(FILE, 'utf8'));
+
+// One entry per spell name: the one on the most lists, which is the main version.
+const MAIN = `
+  want AS (SELECT list, level, lower(name) AS name FROM jsonb_to_recordset($1::jsonb) AS x(list text, level int, name text)),
+  main AS (
+    SELECT DISTINCT ON (lower(name)) id, lower(name) AS name, coalesce(data->'levels', '[]') AS levels FROM rule_entries
+    WHERE kind = 'spell' AND lower(name) IN (SELECT name FROM want)
+    ORDER BY lower(name), jsonb_array_length(coalesce(data->'levels', '[]')) DESC, id)`;
+
+// Puts each spell on the lists it's missing from. Its tags name the list and level too, for searching.
+const ADD_SQL = `WITH ${MAIN},
+  more AS (
+    SELECT m.id, jsonb_agg(jsonb_build_object('list', w.list, 'level', w.level)) AS levels,
+      array_agg('list:' || w.list) || array_agg('level:' || w.level) AS tags
+    FROM main m JOIN want w USING (name)
+    WHERE NOT m.levels @> jsonb_build_array(jsonb_build_object('list', w.list))
+    GROUP BY m.id)
+  UPDATE rule_entries r SET data = jsonb_set(coalesce(r.data, '{}'), '{levels}', coalesce(r.data->'levels', '[]') || more.levels),
+    tags = ARRAY(SELECT DISTINCT unnest(coalesce(r.tags, '{}') || more.tags))
+  FROM more WHERE r.id = more.id`;
+
+// Moves a spell to its right level on one list.
+const SET_SQL = `WITH ${MAIN},
+  fixed AS (
+    SELECT m.id, jsonb_agg(CASE WHEN w.list IS NULL THEN l ELSE jsonb_build_object('list', w.list, 'level', w.level) END ORDER BY at) AS levels,
+      array_agg(DISTINCT 'level:' || coalesce(w.level, (l->>'level')::int)) AS tags
+    FROM main m CROSS JOIN jsonb_array_elements(m.levels) WITH ORDINALITY AS x(l, at) LEFT JOIN want w ON w.name = m.name AND w.list = l->>'list'
+    GROUP BY m.id)
+  UPDATE rule_entries r SET data = jsonb_set(r.data, '{levels}', fixed.levels),
+    tags = ARRAY(SELECT DISTINCT unnest(coalesce(r.tags, '{}') || fixed.tags))
+  FROM fixed WHERE r.id = fixed.id AND r.data->'levels' <> fixed.levels`;
+
+/** Puts the missing spells on their lists and the misplaced ones at their level. Returns how many spells it changed. */
 export async function addSpellLevels(client, { log = console.log } = {}) {
-  let changed = 0;
-  for (const [list, levels] of Object.entries(MISSING_SPELL_LEVELS)) {
-    for (const [level, names] of Object.entries(levels)) {
-      const { rowCount } = await client.query(ADD_SQL, [JSON.stringify([{ list, level: Number(level) }]), names.map((n) => n.toLowerCase()), `list:${list}`]);
-      changed += rowCount;
-    }
-  }
-  if (changed) log(`${changed} spells added to class lists they were missing from`);
+  const add = Object.entries(SPELL_LISTS.add).flatMap(([list, levels]) => Object.entries(levels)
+    .flatMap(([level, names]) => names.map((name) => ({ list, level: Number(level), name }))));
+  const set = Object.entries(SPELL_LISTS.set).flatMap(([name, lists]) => Object.entries(lists).map(([list, level]) => ({ list, level, name })));
+  const added = await client.query(ADD_SQL, [JSON.stringify(add)]);
+  const moved = await client.query(SET_SQL, [JSON.stringify(set)]);
+  const changed = added.rowCount + moved.rowCount;
+  if (changed) log(`${changed} spells put right on the class lists`);
   return changed;
 }

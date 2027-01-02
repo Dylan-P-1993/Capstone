@@ -31,9 +31,9 @@ test('protection from evil and resist energy are noted, since they only count so
   assert.match(at('resist-energy', 7).lasting.note, /Resist 20/);
 });
 
-test('the unchained summoner casts from the summoner list', () => {
+test('the unchained summoner casts like a summoner, from its own list', () => {
   const id = 'pf1e:pu:classes/summoner-unchained';
-  assert.equal(spellListOf(id), 'summoner');
+  assert.equal(spellListOf(id), 'summoner-unchained');
   assert.ok(castsSpontaneously(id));
   assert.ok(castsSpells({ id, spellStat: 'cha' }));
 });

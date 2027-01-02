@@ -2,7 +2,7 @@
 // No database here, so the server and the browser both use it.
 import { parseDice, roll } from './dice.js';
 
-// The unchained summoner casts like the summoner, from the same list.
+// The unchained summoner casts like the summoner, but from its own list.
 const SAME_AS = { 'summoner-unchained': 'summoner' };
 const slug = (id) => { const s = String(id ?? '').split('/').pop(); return SAME_AS[s] || s; };
 
@@ -18,7 +18,7 @@ const SPONTANEOUS = new Set([
 export const castsSpontaneously = (classId) => SPONTANEOUS.has(slug(classId));
 
 /** The spell list a class casts from, like 'wizard'. It's the last part of the class's id. */
-export const spellListOf = (classId) => slug(classId);
+export const spellListOf = (classId) => String(classId ?? '').split('/').pop();
 
 // These classes start casting at 4th level, with a caster level 3 lower than their class level.
 const LATE_CASTERS = new Set(['paladin', 'ranger', 'bloodrager', 'antipaladin']);

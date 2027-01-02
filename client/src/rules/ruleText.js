@@ -1,4 +1,5 @@
 // Helpers for showing rules: tidy labels, stat blocks, and rule text that's safe to put on the page.
+import { spellListName } from '../../../shared/pf1e/words.js';
 
 /** Turns codes like "class-feature" or "castingTime" into "Class feature" or "Casting time". */
 export function humanize(text) {
@@ -32,7 +33,7 @@ function spellRows(d) {
   const [, targetLabel = 'Target', target = d.target] = /^(\w[\w ,]*?):\s*(.*)$/.exec(d.target || '') || [];
   return clean([
     ['School', school],
-    ['Level', d.levels?.map((l) => `${l.list} ${l.level}`).join(', ')],
+    ['Level', d.levels?.map((l) => `${spellListName(l.list)} ${l.level}`).join(', ')],
     ['Casting time', d.castingTime],
     ['Components', d.components],
     ['Range', d.range],

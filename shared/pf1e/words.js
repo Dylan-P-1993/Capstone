@@ -13,6 +13,10 @@ export const minusSigns = (s) => String(s).replace(/(^|[\s(,;])-(\d)/g, '$1−$2
 export const featLabel = (id) => String(id).split('/').pop().split('-')
   .map((w, i) => (i > 0 && ['of', 'the', 'and', 'a', 'an', 'to', 'in', 'with'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
 
+// A spell list's name, for the lists whose name in the library isn't how to write it.
+const LIST_NAMES = { 'summoner-unchained': 'summoner (unchained)', redmantisassassin: 'assassin (order of assassins)', sahirafiyun: 'desert alchemist', 'elementalist wizard': 'wizard (elementalist)' };
+export const spellListName = (list) => LIST_NAMES[list] || list;
+
 // Names in a sentence: "Ana", "Ana and Bo", "Ana, Bo and Cy".
 export const andList = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 

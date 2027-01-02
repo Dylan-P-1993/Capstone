@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spiritMagicIn } from '../src/lib/classOptions.js';
 import { spellKey } from '../src/lib/spiritMagic.js';
-import { MISSING_SPELL_LEVELS } from '../src/db/spellLists.js';
+import { SPELL_LISTS } from '../src/db/spellLists.js';
 import { readRuleBatches, CLASS_OPTIONS_FILE, EXTRA_FILES, RULES_FILE } from '../src/db/seedRules.js';
 import { computeCharacter } from '../../shared/pf1e/character.js';
 
@@ -39,7 +39,10 @@ test('every spirit’s nine spells, and every spell added to a class list, are i
     for (const x of list) assert.ok(keys.has(spellKey(x.name)), `${s.name}: ${x.name}`);
   }
   const names = new Set(spells.map((r) => r.name.toLowerCase()));
-  for (const levels of Object.values(MISSING_SPELL_LEVELS)) for (const n of Object.values(levels).flat()) assert.ok(names.has(n.toLowerCase()), n);
+  const listed = [...Object.values(SPELL_LISTS.add).flatMap((levels) => Object.values(levels).flat()), ...Object.keys(SPELL_LISTS.set)];
+  for (const n of listed) assert.ok(names.has(n.toLowerCase()), n);
+  // The unchained summoner has its own list, with spells at every level of it.
+  for (let i = 0; i <= 6; i++) assert.ok(SPELL_LISTS.add['summoner-unchained'][i].length > 5, `summoner-unchained ${i}`);
 });
 
 test('the sheet puts each spirit’s spells under their level, with the day’s one cast', () => {

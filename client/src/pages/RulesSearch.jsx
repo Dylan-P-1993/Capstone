@@ -4,6 +4,7 @@ import { useApi } from '../hooks/useApi.js';
 import { useRulesBase } from '../hooks/useRulesBase.js';
 import Loading, { ErrorNote } from '../components/Loading.jsx';
 import { humanize } from '../rules/ruleText.js';
+import { spellListName } from '../../../shared/pf1e/words.js';
 import { Spread } from '../components/Book.jsx';
 import { useAuth } from '../auth/AuthContext.jsx';
 import BookmarkList from './Bookmarks.jsx';
@@ -118,7 +119,7 @@ export default function RulesSearch() {
                   <option value="">Any class</option>
                   {choices.spellLists.map((l) => (
                     <option key={l.list} value={l.list}>
-                      {humanize(l.list)}
+                      {humanize(spellListName(l.list))}
                     </option>
                   ))}
                 </select>

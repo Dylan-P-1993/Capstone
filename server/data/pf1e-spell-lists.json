@@ -1,0 +1,227 @@
+{
+ "add": {
+  "antipaladin": {
+   "4": [ "Malediction"
+   ]
+  },
+  "arcanist": {
+   "1": [ "Adhesive Spittle", "Alter Musical Instrument", "Aphasia", "Auditory Hallucination", "Blurred Movement", "Body Capacitance", "Decrepit Disguise", "Deja Vu", "Desperate Weapon", "Discern Next of Kin", "Disguise Weapon", "Fabricate Disguise", "Gentle Breeze", "Glue Seal", "Grasping Corpse", "Handy Grapnel", "Heightened Awareness", "Invisibility Alarm", "Line in the Sand", "Long Arm", "Memorize Page", "Mindlink", "Mirror Polish", "Monkey Fish", "Obscure Poison", "Open and Shut", "Phantom Blood", "Quintessence", "Refine Improvised Weapon", "Repair Undead", "Snowball", "Stunning Barrier", "Sunder Breaker", "Sundering Shards", "Thunderstomp", "Wave Shield", "Wizened Appearance"
+   ],
+   "2": [ "Adhesive Blood", "Aggressive Thundercloud", "Air Step", "Anticipate Thoughts", "Apport Object", "Blood Armor", "Blood Transcription", "Bloodbath", "Boneshaker", "Bullet Ward", "Buoyancy", "Callback", "Codespeak", "Companion Life Link", "Compulsive Liar", "Contact Entity I", "Crimson Confession", "Curse Terrain (Lesser)", "Dark Whispers", "Demand Offering", "Detect Magic (Greater)", "Dress Corpse", "Euphoric Cloud", "Extreme Flexibility", "Flickering Lights", "Ghost Whip", "Grasping Vine", "Greensight", "Hidden Presence", "Investigative Mind", "Know Peerage", "Languid Venom", "Life Pact", "Merge with Familiar", "Mirror Hideaway", "Molten Orb", "Paranoia", "Pouncing Fury", "Psychic Reading", "Quick Change", "River Whip", "Shifted Steps", "Silent Table", "Sonic Scream", "Stone Discus", "Stricken Heart", "Time Shudder", "Twilight Haze", "Vine Strike", "Whip of Spiders", "With the Wind"
+   ],
+   "3": [ "Adjustable Disguise", "Air Geyser", "Anchored Step", "Appearance of Life", "Apport Animal", "Assume Appearance", "Audiovisual Hallucination", "Aura Sight", "Aversion", "Babble", "Barrow Haze", "Bleed for Your Master", "Blood Sentinel", "Catatonia", "Conjure Carriage", "Contact Entity II", "Contagious Zeal", "Contingent Action", "Deflect Blame", "Detect Anxieties", "Detect Desires", "Detect Mindscape", "Disable Construct", "Earth Tremor", "Ectoplasmic Snare", "Heart of the Metal", "Inflict Pain", "Iron Stake", "Leshy Swarm", "Matchmaker", "Mindlocked Messenger", "Nauseating Trail", "Oneiric Horror", "Open Book", "Pack Empathy", "Phantasmal Affliction", "Pierce Disguise", "Polymorph Familiar", "Seed Spies", "Selective Alarm", "Silver Darts", "Stunning Barrier (Greater)", "Symbol of Exsanguination", "Thunderstomp (Greater)", "Unliving Rage", "Urban Step", "Voluminous Vocabulary", "Wall of Nausea", "Waves of Blood"
+   ],
+   "4": [ "Adjustable Polymorph", "Aggressive Thundercloud (Greater)", "Assume Appearance (Greater)", "Aura of the Unremarkable", "Bloatbomb", "Complex Hallucination", "Conjuration Foil", "Contingent Scroll", "Contingent Venom", "Controlled Fireball", "Creeping Ice", "Curse Terrain", "Curse of Burning Sleep", "Deadman's Contingency", "Demanding Message", "Dreadscape", "Enchantment Foil", "Eyes of the Void", "Fey Form I", "Flaming Sphere (Greater)", "Flesh Puppet", "Hollow Heroism", "Horrific Doubles", "Hunger for Flesh", "Hypercognition", "Illusion of Treachery", "Insect Spies", "Instant Fake", "Mad Sultan's Melody", "Magic Aura (Greater)", "Majestic Image", "Meticulous Match", "Mindscape Door", "Mindwipe", "Mirror Transport", "Object Possession (Lesser)", "Purge Spirit", "Pyrotechnic Eruption", "Quieting Weapons", "Riding Possession", "Rigor Mortis", "Spellcrash (Lesser)", "Symbol of Laughter", "Tail Current", "Tailwind", "Telekinetic Maneuver", "Temporary Graft", "Thaumaturgic Circle", "Trade Items", "Triggered Suggestion", "Unbearable Brightness", "Vicarious View", "Wall of Blindness/Deafness"
+   ],
+   "5": [ "Callback (Greater)", "Charm Person (Mass)", "Charnel House", "Compelling Rant", "Condensed Ether", "Conditional Curse", "Contact Entity III", "Create Mindscape", "Decollate", "False Future", "Feast on Fear", "Flesh Puppet Horde", "Glimpse of Truth", "Impossible Angles", "Locate Gate", "Mind Probe", "Object Possession", "Oneiric Horror (Greater)", "Ooze Form I", "Parchment Swarm", "Peacebond (Greater)", "Pessimism", "Possession", "Red Hand of the Killer", "Repair Undead (Mass)", "Scripted Hallucination", "Shapechanger's Gift", "Sleepwalking Suggestion", "Slough", "Straitjacket", "Thoughtsense", "Torpid Reanimation", "Trace Teleport", "Vampiric Shadow Shield", "Vile Dog Transformation", "Waft", "Wall of Ectoplasm", "Whip of Centipedes"
+   ],
+   "6": [ "Banshee Blast", "Break (Greater)", "Cruel Jaunt", "Curse Terrain (Greater)", "Decapitate", "Delectable Flesh", "Dream Scan", "Explode Head", "Fey Form II", "Flesh Wall", "Illusion of Treachery (Greater)", "Mage's Decree", "Mind Swap", "Night Terrors", "Ooze Form II", "Phantasmal Putrefaction", "Phobia", "Psychic Asylum", "Sonic Form", "Spellcrash", "Telepathy", "Treacherous Teleport", "Triggered Hallucination", "Whip of Ants", "Wither Limb"
+   ],
+   "7": [ "Awaken Construct", "Contact Entity IV", "Create Mindscape (Greater)", "Crime Wave", "Demanding Message (Mass)", "Dimensional Bounce", "Dream Council", "False Vision (Greater)", "Fey Form III", "Hollow Heroism (Greater)", "Hunger for Flesh (Mass)", "Inflict Pain (Mass)", "Insect Spies (Greater)", "Magical Beast Shape", "Object Possession (Greater)", "Ooze Form III", "Permanent Hallucination", "Plundered Power", "Pox of Rumors", "Retrocognition", "Shadow Body", "Shapechanger's Gift (Greater)"
+   ],
+   "8": [ "Curse Terrain (Supreme)", "Curse of Night", "Death Clutch", "Fey Gate", "Instant Summons (Greater)", "Life of Crime", "Possession (Greater)", "Spellcrash (Greater)", "Wandering Weather"
+   ],
+   "9": [ "Bilocation", "Curse of Fell Seasons", "Fey Form IV", "Massacre", "Maze of Madness and Suffering", "Resplendent Mansion"
+   ]
+  },
+  "bard": {
+   "4": [ "Heroic Fortune, Mass"
+   ]
+  },
+  "cleric": {
+   "4": [ "Malediction"
+   ]
+  },
+  "hunter": {
+   "1": [ "Animal Purpose Training", "Desperate Weapon", "Detect the Faithful", "Echo", "Gentle Breeze", "Handy Grapnel", "Heightened Awareness", "Hidden Spring", "Invisibility Alarm", "Monkey Fish", "Nauseating Dart", "Obscure Poison", "Refine Improvised Weapon", "Snowball", "Tamer's Lash", "Thorn Javelin", "Thunderstomp", "Underbrush Decoy", "Wave Shield"
+   ],
+   "2": [ "Aggressive Thundercloud", "Air Step", "Alpha Instinct", "Aquatic Cavalry", "Beastspeak", "Bullet Ward", "Climbing Beanstalk", "Companion Life Link", "Curse Terrain (Lesser)", "Detect Magic (Greater)", "Enemy Insight", "Euphoric Cloud", "Grasping Vine", "Greensight", "Iron Stake", "Pack Empathy", "Pouncing Fury", "Quick Change", "Replay Tracks", "Ropeweave", "Scamper", "Sea Steed", "Seed Spies", "Selective Alarm", "Sense Fear", "Sickening Entanglement", "Stone Discus", "Undetectable Trap", "Vine Strike", "Whip of Spiders", "Wing Bounty", "Winter Grasp", "With the Wind"
+   ],
+   "3": [ "Aerial Tracks", "Air Geyser", "Anchored Step", "Animal Ambassador", "Apport Animal", "Aversion", "Bleed for Your Master", "Chameleon Stride (Greater)", "Earth Tremor", "Enshroud Thoughts", "Fey Form I", "Flashfire", "Forest's Sense", "Insect Spies", "Instant Fake", "Leshy Swarm", "Life Blast", "Longstrider (Greater)", "Meticulous Match", "Mirage", "Pocketful of Vipers", "Quieting Weapons", "Signs of the Land", "Soothing Mud", "Stench of Prey", "Tail Current", "Tailwind", "Thorny Entanglement", "Thunderstomp (Greater)", "Vigilant Rest", "Wing Thorns"
+   ],
+   "4": [ "Aggressive Thundercloud (Greater)", "Borrow Corruption", "Bountiful Banquet", "Creeping Ice", "Curse Terrain", "Entice Fey (Lesser)", "Explosion of Rot", "Flaming Sphere (Greater)", "Green Caress", "Overwhelming Poison", "Sea Stallion", "Slowing Mud", "Sturdy Tree Fort", "Unerring Tracker", "Wooden Wing Shield"
+   ],
+   "5": [ "Blood Ties", "Cave Fangs", "Fey Form II", "Glimpse of Truth", "Poisonous Balm", "Swallow Poison", "Tidal Surge", "Vile Dog Transformation", "Waft", "Whip of Centipedes"
+   ],
+   "6": [ "Blazing Rainbow", "Curse Terrain (Greater)", "Fey Form III", "Insect Spies (Greater)", "Primal Regression", "Reincarnate Spy", "Whip of Ants"
+   ]
+  },
+  "investigator": {
+   "1": [ "Adhesive Spittle", "Blurred Movement", "Body Capacitance", "Comprehend Languages", "Cure Light Wounds", "Detect Secret Doors", "Detect Undead", "Disguise Self", "Endure Elements", "Enlarge Person", "Expeditious Retreat", "Fabricate Disguise", "Heightened Awareness", "Identify", "Invisibility Alarm", "Jump", "Long Arm", "Monkey Fish", "Obscure Poison", "Phantom Blood", "Reduce Person", "Shield", "True Strike", "Wizened Appearance"
+   ],
+   "2": [ "Adhesive Blood", "Aid", "Air Step", "Alter Self", "Barkskin", "Bear's Endurance", "Blood Armor", "Blur", "Bull's Strength", "Cat's Grace", "Catatonia", "Cure Moderate Wounds", "Darkvision", "Delay Poison", "Detect Thoughts", "Eagle's Splendor", "Enshroud Thoughts", "Extreme Flexibility", "False Life", "Focused Scrutiny", "Fox's Cunning", "Grasping Vine", "Investigative Mind", "Invisibility", "Languid Venom", "Levitate", "Owl's Wisdom", "Pouncing Fury", "Protection From Arrows", "Quick Change", "Resist Energy", "Restoration, Lesser", "See Invisibility", "Shifted Steps", "Spider Climb", "Undetectable Alignment", "Vine Strike"
+   ],
+   "3": [ "Adjustable Disguise", "Anchored Step", "Arcane Sight", "Assume Appearance", "Aura Sight", "Beast Shape I", "Blood Sentinel", "Cure Serious Wounds", "Disable Construct", "Displacement", "Fey Form I", "Fly", "Gaseous Form", "Haste", "Heroism", "Hypercognition", "Nauseating Trail", "Nondetection", "Protection From Energy", "Rage", "Remove Blindness/Deafness", "Remove Curse", "Remove Disease", "Temporary Graft", "Tongues", "Voluminous Vocabulary", "Water Breathing", "Wing Thorns"
+   ],
+   "4": [ "Adjustable Polymorph", "Air Walk", "Arcane Eye", "Assume Appearance (Greater)", "Beast Shape II", "Cure Critical Wounds", "Death Ward", "Decollate", "Discern Lies", "Elemental Body I", "Enchantment Foil", "Eyes of the Void", "Fire Shield", "Freedom Of Movement", "Invisibility, Greater", "Neutralize Poison", "Persistent Vigor", "Restoration", "Spell Immunity", "Stoneskin", "Unbearable Brightness"
+   ],
+   "5": [ "Beast Shape III", "Contact Other Plane", "Dream", "Elemental Body II", "Fey Form II", "Glimpse of Truth", "Magic Jar", "Nightmare", "Ooze Form I", "Overland Flight", "Plant Shape I", "Polymorph", "Sending", "Shapechanger's Gift", "Spell Resistance", "Swallow Poison", "Unerring Tracker"
+   ],
+   "6": [ "Analyze Dweomer", "Beast Shape IV", "Elemental Body III", "Eyebite", "Fey Form III", "Form Of The Dragon I", "Giant Form I", "Heal", "Mislead", "Ooze Form II", "Plant Shape II", "Shadow Walk", "Sonic Form", "Statue", "Transformation", "True Seeing", "Verminous Transformation", "Wind Walk"
+   ]
+  },
+  "oracle": {
+   "1": [ "Barbed Chains", "Blessed Fist", "Desperate Weapon", "Grasping Corpse", "Hedging Weapons", "Hidden Spring", "Obscure Poison", "Refine Improvised Weapon", "Stunning Barrier"
+   ],
+   "2": [ "Air Step", "Bloodbath", "Boneshaker", "Build Trust", "Calm Spirit", "Conditional Favor", "Contact Entity I", "Curse Terrain (Lesser)", "Dark Whispers", "Detect Magic (Greater)", "Dress Corpse", "Flickering Lights", "Ghost Whip", "Holy Ice Weapon", "Know Peerage", "Life Pact", "Marching Chant", "Muffle Sound", "Path of Glory", "Sense Fear", "Sense Madness", "Shield of Fortification", "Silent Table", "Stave Off Corruption", "Unholy Ice Weapon", "Unliving Rage"
+   ],
+   "3": [ "Align Weapon (Communal)", "Appearance of Life", "Aura Sight", "Catatonia", "Contact Entity II", "Contagious Zeal", "Damnation", "Detect Anxieties", "Detect Desires", "Disrupt Silence", "Flesh Puppet", "Holy Javelin", "Iron Stake", "Mantle of Calm", "Mark of Obvious Ethics", "Screaming Flames", "Stunning Barrier (Greater)", "Symbol of Exsanguination", "Voluminous Vocabulary"
+   ],
+   "4": [ "Absolution", "Anti-Incorporeal Shell", "Bloatbomb", "Borrow Corruption", "Bountiful Banquet", "Conditional Curse", "Curse Terrain", "Deadman's Contingency", "Enchantment Foil", "False Future", "Flesh Puppet Horde", "Glimpse of Truth", "Guardian of Faith", "Hunger for Flesh", "Majestic Image", "Malediction", "Path of Glory (Greater)", "Persistent Vigor", "Poisonous Balm", "Quieting Weapons", "Red Hand of the Killer", "Rigor Mortis", "Shield of Fortification (Greater)", "Speak with Haunt", "Spellcrash (Lesser)", "Tail Current", "Tailwind", "Thaumaturgic Circle", "Torpid Reanimation"
+   ],
+   "5": [ "Ban Corruption", "Blood Ties", "Call Spirit", "Charnel House", "Compelling Rant", "Contact Entity III", "Decollate", "Locate Gate", "Planeslayer's Call", "Profane Nimbus", "Sacred Nimbus", "Sessile Spirit", "Slough", "Vile Dog Transformation", "Waft", "Wall of Blindness/Deafness", "Wall of Ectoplasm"
+   ],
+   "6": [ "Cruel Jaunt", "Curse Terrain (Greater)", "Curse of the Outcast", "Flesh Wall", "Mage's Decree", "Overwhelming Poison", "Prognostication", "Spellcrash", "Wither Limb"
+   ],
+   "7": [ "Awaken Construct", "Contact Entity IV", "False Resurrection", "Hunger for Flesh (Mass)", "Plundered Power", "Pox of Rumors"
+   ],
+   "8": [ "Curse Terrain (Supreme)", "Curse of Night", "Death Clutch", "Fey Gate", "Sacramental Seal", "Spellcrash (Greater)", "True Prognostication", "Wandering Weather"
+   ],
+   "9": [ "False Resurrection (Greater)", "Massacre"
+   ]
+  },
+  "ranger": {
+   "4": [ "Borrow Corruption"
+   ]
+  },
+  "redmantisassassin": {
+   "1": [ "Alchemical Tinkering", "Alter Musical Instrument", "Alter Winds", "Animate Rope", "Ant Haul", "Blend", "Blurred Movement", "Body Capacitance", "Break", "Color Spray", "Crafter's Curse", "Crafter's Fortune", "Damp Powder", "Dancing Lantern", "Disguise Self", "Disguise Weapon", "Enlarge Person", "Erase", "Expeditious Excavation", "Expeditious Retreat", "Fabricate Bullets", "Feather Fall", "Forced Quiet", "Gravity Bow", "Illusion Of Calm", "Jump", "Jury-Rig", "Liberating Command", "Long Arm", "Longshot", "Magic Aura", "Magic Weapon", "Marid's Mastery", "Mirror Polish", "Mirror Strike", "Monkey Fish", "Negative Reaction", "Polypurpose Panacea", "Recharge Innate Magic", "Reduce Person", "Refine Improvised Weapon", "Reinforce Armaments", "Shadow Weapon", "Silent Image", "Snapdragon Fireworks", "Stone Fist", "Strong Wings", "Sundering Shards", "Touch Of Gracelessness", "Touch Of The Sea", "Unerring Weapon", "Urban Grace", "Vanish", "Ventriloquism", "Vocal Alteration", "Weaken Powder", "Windy Escape", "Youthful Appearance"
+   ],
+   "2": [ "Aboleth's Lung", "Accelerate Poison", "Adhesive Blood", "Air Step", "Alter Self", "Animal Aspect", "Ant Haul, Communal", "Badger's Ferocity", "Bear's Endurance", "Blood Armor", "Blood Blaze", "Blur", "Boiling Blood", "Bull's Strength", "Buoyancy", "Cat's Grace", "Certain Grip", "Darkvision", "Destabilize Powder", "Disfiguring Touch", "Disguise Other", "Eagle's Splendor", "Extreme Flexibility", "Fox's Cunning", "Ghostly Disguise", "Glide", "Haunting Mists", "Hypnotic Pattern", "Invisibility", "Jitterbugs", "Kinetic Reverberation", "Knock", "Levitate", "Mad Hallucination", "Magic Mouth", "Magic Siege Engine", "Make Whole", "Masterwork Transformation", "Minor Image", "Mirror Hideaway", "Mirror Image", "Misdirection", "Owl's Wisdom", "Phantom Trap", "Pyrotechnics", "Recoil Fire", "Reinforce Armaments, Communal", "Rope Trick", "Sculpt Simulacrum", "Shadow Anchor", "Silent Table", "Silk To Steel", "Spider Climb", "Squeeze", "Stabilize Powder", "Steal Breath", "Symbol Of Mirroring", "Telekinetic Assembly", "Thunder Fire", "Time Shudder", "Twilight Haze", "Twisted Space", "Whispering Wind"
+   ],
+   "3": [ "Adjustable Disguise", "Ancestral Regression", "Anchored Step", "Anthropomorphic Animal", "Beast Shape I", "Blink", "Blood Scent", "Blood Sentinel", "Burrow", "Countless Eyes", "Darkvision, Communal", "Devolution", "Disable Construct", "Displacement", "Dream", "Enter Image", "Eruptive Pustules", "Excruciating Deformation", "Fearsome Duplicate", "Fins To Feet", "Fire Trail", "Flame Arrow", "Flash Fire", "Fly", "Gaseous Form", "Haste", "Heart of the Metal", "Hostile Levitation", "Illusory Script", "Improve Trap", "Invisibility Sphere", "Keen Edge", "Loathsome Veil", "Magic Weapon, Greater", "Major Image", "Minor Dream", "Monstrous Physique I", "Paragon Surge", "Polymorph Familiar", "Prehensile Pilfer", "Pup Shape", "Raging Rubble", "Resinous Skin", "Restore Mythic Power", "Secret Page", "Share Glory", "Shifting Sand", "Shrink Item", "Slow", "Spider Climb, Communal", "Strangling Hair", "Touch Injection", "Undead Anatomy I", "Versatile Weapon", "Vision Of Hell", "Wall of Nausea", "Water Breathing"
+   ],
+   "4": [ "Absorbing Inhalation", "Adjustable Polymorph", "Age Resistance, Lesser", "Animal Aspect, Greater", "Beast Shape II", "Calcific Touch", "Cloud Shape", "Curse of Burning Sleep", "Darkvision, Greater", "Earth Glide", "Elemental Body I", "Enlarge Person, Mass", "Eyes of the Void", "Firefall", "Hallucinatory Terrain", "Hellmouth Lash", "Illusory Wall", "Invisibility, Greater", "Magic Siege Engine, Greater", "Make Whole, Greater", "Malfunction", "Miasmatic Form", "Minor Phantom Object", "Mirror Transport", "Monstrous Physique II", "Obsidian Flow", "Phantasmal Killer", "Rainbow Pattern", "Reduce Person, Mass", "Resilient Reservoir", "Ride The Waves", "Scorching Ash Form", "Shadow Conjuration", "Shadow Step", "Shadowy Haven", "Shocking Image", "Simulacrum, Lesser", "Stone Shape", "Symbol Of Slowing", "Vermin Shape I", "Wandering Star Motes"
+   ]
+  },
+  "sahirafiyun": {
+   "1": [ "Confusion, Lesser", "Ray Of Sickening", "Remove Fear", "Sleep"
+   ],
+   "2": [ "Augury", "Calm Emotions", "Euphoric Cloud"
+   ],
+   "3": [ "Deep Slumber"
+   ],
+   "4": [ "Absorbing Inhalation", "Confusion", "Divination"
+   ],
+   "5": [ "Symbol Of Sleep"
+   ]
+  },
+  "shaman": {
+   "0": [ "Arcane Mark", "Bleed", "Create Water", "Dancing Lights", "Daze", "Detect Magic", "Detect Poison", "Guidance", "Know Direction", "Light", "Mending", "Purify Food And Drink", "Read Magic", "Resistance", "Stabilize", "Touch Of Fatigue", "Virtue"
+   ],
+   "2": [ "Summon Nature's Ally II"
+   ],
+   "3": [ "Remove Disease", "Summon Nature's Ally III"
+   ],
+   "4": [ "Malediction", "Summon Nature's Ally IV"
+   ],
+   "5": [ "Summon Nature's Ally V"
+   ],
+   "6": [ "Summon Nature's Ally VI"
+   ],
+   "7": [ "Summon Nature's Ally VII"
+   ],
+   "8": [ "Summon Nature's Ally VIII"
+   ],
+   "9": [ "Summon Nature's Ally IX"
+   ]
+  },
+  "skald": {
+   "1": [ "Alter Musical Instrument", "Aphasia", "Auditory Hallucination", "Blurred Movement", "Compulsive Liar", "Decrepit Disguise", "Deja Vu", "Desperate Weapon", "Discern Next of Kin", "Disguise Weapon", "Echo", "Fabricate Disguise", "Glue Seal", "Heightened Awareness", "Invisibility Alarm", "Know Peerage", "Memorize Page", "Obscure Poison", "Open and Shut", "Quintessence", "Tamer's Lash", "Wizened Appearance"
+   ],
+   "2": [ "Absurdity", "Air Step", "Alpha Instinct", "Animal Purpose Training", "Anonymous Interaction", "Anticipate Thoughts", "Apport Object", "Aversion", "Babble", "Build Trust", "Bullet Ward", "Buoyancy", "Catatonia", "Codespeak", "Conditional Favor", "Contagious Zeal", "Dark Whispers", "Deflect Blame", "Demand Offering", "Detect Desires", "Detect Magic (Greater)", "Disrupt Silence", "Enshroud Thoughts", "False Belief", "Flickering Lights", "Focused Scrutiny", "Heightened Reflexes", "Hidden Presence", "Investigative Mind", "Languid Venom", "Marching Chant", "Matchmaker", "Mental Block", "Mindlocked Messenger", "Muffle Sound", "Oneiric Horror", "Open Book", "Paranoia", "Path of Glory", "Psychic Reading", "Quick Change", "Rumormonger", "Shamefully Overdressed", "Shifted Steps", "Silent Table", "Sonic Scream", "Urban Step", "Voluminous Vocabulary", "Whip of Spiders"
+   ],
+   "3": [ "Adjustable Disguise", "Assume Appearance", "Audiovisual Hallucination", "Aura of the Unremarkable", "Conjure Carriage", "Contingent Action", "Demanding Message", "Detect Anxieties", "Dreadscape", "False Future", "Flexible Fury", "Hollow Heroism", "Hypercognition", "Leshy Swarm", "Magic Aura (Greater)", "Meticulous Match", "Mirage", "Pierce Disguise", "Selective Alarm", "They Know", "Trade Items", "Triggered Suggestion", "Wall of Nausea"
+   ],
+   "4": [ "Adjustable Polymorph", "Animal Ambassador", "Assume Appearance (Greater)", "Bountiful Banquet", "Charm Person (Mass)", "Complex Hallucination", "Conjuration Foil", "Contingent Scroll", "Deadman's Contingency", "Deceitful Veneer", "Entice Fey (Lesser)", "Feast on Fear", "Ghost Brand", "Mad Sultan's Melody", "Majestic Image", "Oneiric Horror (Greater)", "Path of Glory (Greater)", "Pessimism", "Quieting Weapons", "Red Hand of the Killer", "Vicarious View", "Vigilant Rest", "Wall of Blindness/Deafness"
+   ],
+   "5": [ "Curse of the Outcast", "Locate Gate", "Mage's Decree", "Phobia", "Pox of Rumors", "Repress Memory", "Scripted Hallucination", "Shadowbard", "Unshakable Zeal", "Whip of Centipedes"
+   ],
+   "6": [ "Demanding Message (Mass)", "Dream Council", "Dream Scan", "Entice Fey", "False Vision (Greater)", "Fey Gate", "Hollow Heroism (Greater)", "Life of Crime", "Magnifying Chime", "Night Terrors", "Sonic Form", "Whip of Ants"
+   ]
+  },
+  "summoner-unchained": {
+   "0": [ "Acid Splash", "Arcane Mark", "Daze", "Detect Magic", "Guidance", "Light", "Mage Hand", "Mending", "Message", "Open/Close", "Read Magic", "Resistance"
+   ],
+   "1": [ "Alarm", "Ant Haul", "Barbed Chains", "Batrachian Surge", "Bestow Planar Infusion I", "Blurred Movement", "Celestial Companion", "Compel Hostility", "Corrosive Touch", "Daze Monster", "Detect Metal", "Endure Elements", "Enlarge Person", "Enlarge Tail", "Expeditious Retreat", "Feather Fall", "Glue Seal", "Grease", "Hanspur's Flotsam Vessel", "Icicle Dagger", "Identify", "Infernal Healing", "Instant Portrait", "Jump", "Jury-Rig", "Life Conduit", "Lighten Object", "Long Arm", "Lucky Number", "Mage Armor", "Magic Fang", "Magic Mouth", "Mount", "Obscuring Mist", "Planar Orientation", "Positive Pulse", "Protection From Chaos", "Protection From Evil", "Protection From Good", "Protection From Law", "Ray Of Sickening", "Reduce Person", "Rejuvenate Eidolon, Lesser", "Shadowfade", "Shield", "Snowball", "Stone Shield", "Summon Minor Monster", "Summon Monster I", "Unfetter", "Unseen Servant", "Ventriloquism"
+   ],
+   "2": [ "Alter Self", "Ant Haul, Communal", "Anti-Summoning Shield", "Aquatic Cavalry", "Barkskin", "Bear's Endurance", "Blade Tutor's Spirit", "Blood Armor", "Blur", "Bull's Strength", "Cat's Grace", "Contact Entity I", "Covetous Urge", "Create Pit", "Cushioning Bands", "Dark Whispers", "Detect Magic (Greater)", "Detect Thoughts", "Eagle's Splendor", "Evolution Surge, Lesser", "Fog Cloud", "Force Anchor", "Fox's Cunning", "Ghost Wolf", "Glide", "Glitterdust", "Hidden Blades", "Influence Wild Magic", "Invisibility", "Invisibility Bubble", "Levitate", "Locate Portal", "Misdirection", "Mount, Communal", "Nondetection, Lesser", "Overstimulate", "Owl's Wisdom", "Phantom Steed", "Planetarium", "Protection From Arrows", "Protection From Chaos, Communal", "Protection From Evil, Communal", "Protection From Good, Communal", "Protection From Law, Communal", "Quick Change", "Resist Energy", "Restore Eidolon, Lesser", "See Invisibility", "Share Glory", "Slick Walls", "Spider Climb", "Stabilize Pressure", "Summon Cacodaemon", "Summon Eidolon", "Summon Monster II", "Summon Swarm", "Time Shudder", "Twisted Space", "Unseen Engineers", "Warding Weapon", "Web Shelter", "Whip of Spiders", "Wicker Horse"
+   ],
+   "3": [ "Ablative Barrier", "Air Breathing", "Allied Cloak", "Aqueous Orb", "Assume Appearance", "Bite the Hand", "Collaborative Thaumaturgy", "Conjuration Foil", "Conjure Carriage", "Contact Entity II", "Control Summoned Creature", "Devolution", "Dispel Magic", "Displacement", "Draconic Ally", "Evolution Surge", "Fiendish Wrath", "Fly", "Haste", "Heroism", "Infernal Challenger", "Insect Scouts", "Insect Spies", "Invisibility Sphere", "Irradiate", "Life Conduit, Improved", "Mad Monkeys", "Magic Circle Against Chaos", "Magic Circle Against Evil", "Magic Circle Against Good", "Magic Circle Against Law", "Magic Fang, Greater", "Marionette Possession", "Mark of Buoyancy", "Minor Creation", "Night of Blades", "Nondetection", "Pack Empathy", "Pellet Blast", "Phantom Steed, Communal", "Planar Inquiry", "Pressure Adaptation", "Protection From Arrows, Communal", "Protection From Energy", "Protection from Natural Attacks", "Rage", "Rain Of Frogs", "Rejuvenate Eidolon", "Resist Energy, Communal", "Restore Eidolon", "Scales of Deflection", "Seek Thoughts", "Selective Alarm", "Shared Sacrifice", "Shield Companion (ACG)", "Siphon Might", "Slow", "Speak with Plane", "Spider Climb, Communal", "Spiked Pit", "Stinking Cloud", "Summon Genie, Lesser", "Summon Monster IV", "Summon Ship", "Summon Totem Creature (tribal)", "Sundered Serpent Coil", "Swarm of Fangs", "Thunderous Footfalls", "Tongues", "Toxic Blood", "Trade Items", "Urban Step", "Vomit Twin", "Water Breathing", "Wind Wall"
+   ],
+   "4": [ "Absorbing Barrier", "Acid Pit", "Adjustable Polymorph", "Agonize", "Anywhere but Here", "Assume Appearance (Greater)", "Beanstalk", "Bind Sage", "Black Tentacles", "Calm Air", "Caustic Blood", "Charm Monster", "Cold Iron Fetters", "Concealed Breath", "Contact Entity III", "Creeping Ice", "Damnation Stride", "Daze, Mass", "Dimension Door", "Dimensional Anchor", "Divine Blessing", "Enlarge Person, Mass", "Evolution Surge, Greater", "Fire Shield", "Flaming Aura", "Frosty Aura", "Hollow Heroism", "Invisibility, Greater", "Lend Path", "Locate Creature", "Major Creation", "Mischievous Shadow", "Nixie's Lure", "Obsidian Flow", "Planar Aegis", "Poisonous Cloud", "Positive Pulse, Greater", "Protection From Energy, Communal", "Purified Calling", "Reboot", "Reduce Person, Mass", "Rising Water", "Seek Shelter", "Shadow Invasion", "Shadow Jaunt", "Skeleton Crew", "Solid Fog", "Stoneskin", "Summon Accuser", "Summon Ceustodaemon", "Summon Lesser Demon", "Summon Lesser Psychopomp", "Summon Monster V", "Summon Stampede", "Summoner Conduit", "Surface Excursion", "Tongues, Communal", "Transmogrify", "Vitriolic Mist", "Wall Of Fire", "Wall Of Ice"
+   ],
+   "5": [ "Baleful Polymorph", "Cloudkill", "Commune with Plane", "Conjure Black Pudding", "Contact Other Plane", "Dismissal", "Dispel Magic, Greater", "Eaglesoul", "Flesh Wall", "Geniekind", "Hammer of Mending", "Hold Monster", "Hostile Juxtaposition", "Hungry Pit", "Insect Plague", "Janni's Jaunt", "Life Conduit, Greater", "Locate Gate", "Mage's Decree", "Mage's Faithful Hound", "Magic Jar", "Overland Flight", "Planar Adaptation", "Planar Binding, Lesser", "Planetary Adaptation", "Rejuvenate Eidolon, Greater", "Release the Hounds", "Roaming Pit", "Sending", "Stoneskin, Communal", "Straitjacket", "Summon Infernal Host", "Summon Monster VI", "Summon Vanth", "Teleport", "Unleash Pandemonium", "Unseen Crew", "Vengeful Stinger", "Wall Of Stone", "Whip of Centipedes", "Wreath Of Blades"
+   ],
+   "6": [ "Acid Fog", "Banishment", "Bear's Endurance, Mass", "Bull's Strength, Mass", "Cat's Grace, Mass", "Contact Entity IV", "Create Demiplane, Lesser", "Creeping Doom", "Dimensional Bounce", "Eagle Aerie", "Eagle's Splendor, Mass", "Ethereal Jaunt", "Expel Blood", "Fey Gate", "Fox's Cunning, Mass", "Frost Mammoth", "Grim Stalker", "Heroism, Greater", "Ice Crystal Teleport", "Insect Spies (Greater)", "Invisibility, Mass", "Magnetic Field", "Owl's Wisdom, Mass", "Planar Adaptation, Mass", "Planar Binding", "Plane Shift", "Plundered Power", "Repulsion", "Sequester", "Spell Turning", "Summon Erodaemon", "Summon Flight of Eagles", "Summon Meladaemon", "Summon Monster VII", "Tar Pool", "Teleport, Greater", "Treacherous Teleport", "True Seeing", "Uncanny Reminder", "Vermicious Assumption", "Wall Of Iron", "Whip of Ants"
+   ]
+  },
+  "summoner": {
+   "1": [ "Blurred Movement", "Glue Seal", "Long Arm"
+   ],
+   "2": [ "Blood Armor", "Time Shudder", "Whip of Spiders"
+   ],
+   "3": [ "Creeping Ice"
+   ],
+   "4": [ "Adjustable Polymorph"
+   ],
+   "5": [ "Whip of Centipedes"
+   ],
+   "6": [ "Dimensional Bounce", "Whip of Ants"
+   ]
+  },
+  "warpriest": {
+   "1": [ "Blessed Fist", "Desperate Weapon", "Detect the Faithful", "Grasping Corpse", "Hedging Weapons", "Hidden Spring", "Obscure Poison", "Refine Improvised Weapon", "Stunning Barrier"
+   ],
+   "2": [ "Air Step", "Bloodbath", "Boneshaker", "Build Trust", "Calm Spirit", "Conditional Favor", "Contact Entity I", "Curse Terrain (Lesser)", "Dark Whispers", "Detect Magic (Greater)", "Dress Corpse", "Flickering Lights", "Ghost Whip", "Holy Ice Weapon", "Know Peerage", "Life Pact", "Marching Chant", "Muffle Sound", "Path of Glory", "Sense Madness", "Shield of Fortification", "Silent Table", "Stave Off Corruption", "Unholy Ice Weapon", "Unliving Rage"
+   ],
+   "3": [ "Align Weapon (Communal)", "Appearance of Life", "Aura Sight", "Catatonia", "Contact Entity II", "Contagious Zeal", "Damnation", "Detect Anxieties", "Detect Desires", "Disrupt Silence", "Flesh Puppet", "Holy Javelin", "Iron Stake", "Mantle of Calm", "Mark of Obvious Ethics", "Pack Empathy", "Screaming Flames", "Stunning Barrier (Greater)", "Symbol of Exsanguination", "Voluminous Vocabulary"
+   ],
+   "4": [ "Absolution", "Anti-Incorporeal Shell", "Bloatbomb", "Borrow Corruption", "Bountiful Banquet", "Conditional Curse", "Curse Terrain", "Deadman's Contingency", "Enchantment Foil", "False Future", "Flesh Puppet Horde", "Glimpse of Truth", "Guardian of Faith", "Hunger for Flesh", "Majestic Image", "Malediction", "Path of Glory (Greater)", "Persistent Vigor", "Quieting Weapons", "Red Hand of the Killer", "Rigor Mortis", "Shield of Fortification (Greater)", "Speak with Haunt", "Spellcrash (Lesser)", "Tail Current", "Tailwind", "Thaumaturgic Circle", "Torpid Reanimation"
+   ],
+   "5": [ "Ban Corruption", "Blood Ties", "Call Spirit", "Charnel House", "Compelling Rant", "Contact Entity III", "Decollate", "Locate Gate", "Planeslayer's Call", "Profane Nimbus", "Sacred Nimbus", "Sessile Spirit", "Slough", "Vile Dog Transformation", "Waft", "Wall of Blindness/Deafness", "Wall of Ectoplasm"
+   ],
+   "6": [ "Alleviate Corruption", "Cruel Jaunt", "Curse Terrain (Greater)", "Curse of the Outcast", "Flesh Wall", "Mage's Decree", "Overwhelming Poison", "Prognostication", "Spellcrash", "Wither Limb"
+   ]
+  },
+  "witch": {
+   "3": [ "Deflect Blame"
+   ]
+  },
+  "wizard": {
+   "5": [ "Deceitful Veneer"
+   ]
+  }
+ },
+ "set": {
+  "Nixie's Lure": {
+   "arcanist": 4,
+   "bard": 3,
+   "druid": 4,
+   "hunter": 4,
+   "skald": 3,
+   "sorcerer": 4,
+   "witch": 4,
+   "wizard": 4
+  },
+  "Waters of the mother of monsters": {
+   "investigator": 3
+  },
+  "Alpha Instinct": {
+   "mesmerist": 2
+  },
+  "Horrific Doubles": {
+   "mesmerist": 3,
+   "psychic": 3
+  },
+  "Withdraw Affliction": {
+   "spiritualist": 5
+  },
+  "Wither Limb": {
+   "spiritualist": 6
+  },
+  "Malediction": {
+   "witch": 4
+  }
+ }
+}
