@@ -18,6 +18,9 @@ import { inspirationAction } from './inspiration.js';
 import { blessingActions, aspectActions } from './optionActions.js';
 import { mythicBoosts, mythicSheet, mythicEffects } from './mythic.js';
 import { castsSpontaneously, casterLevelOf, spellListOf, sumEffects, castsSpells } from './magic.js';
+import { withArchetypeCasting } from './archetypeSpells.js';
+import { prestigeRaises } from './prestigeCasting.js';
+import { borrowCount, prepareProblem, slotsFilled, spellsAt } from './bonusSpells.js';
 import { featureAt } from './featureEffects.js';
 import { dailyUses, spiritMagicKey } from './dailyUses.js';
 import { shownMath, textMath } from './sheetMath.js';
@@ -200,19 +203,29 @@ function allClassFeatures(classes, choices = {}) {
  * Spells per day, bonus spells, save DCs and concentration for each spellcasting class,
  * with the spells the character has at each level and how many they can still cast today.
  */
-function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer = new Set()) {
-  return classes.filter(castsSpells).map((c) => {
-    const abMod = m[c.spellStat];
-    const table = c.spellsPerDay?.[c.levels];
-    const cl = casterLevelOf(c.id, c.levels);
-    const spontaneous = castsSpontaneously(c.id);
+function spellcasting(classes, m, scores, { spellbook = [], slotsUsed = {}, fewer = new Set(), choices = {}, grants = {}, feats = [] } = {}) {
+  const raises = prestigeRaises(classes, choices, feats);
+  return classes.map((k) => withArchetypeCasting(k, choices, k.castingTables, scores)).filter(castsSpells).map((c) => {
+    // A scarred witch doctor casts as if her Intelligence were 2 higher.
+    const score = scores[c.spellStat] + (c.castPlus || 0);
+    const abMod = m[c.spellStat] + Math.floor((c.castPlus || 0) / 2);
+    const mine = grants[c.id];
+    const slotWord = mine?.slots?.word || 'domain';
+    // A prestige class can raise the class's spellcasting, like an eldritch knight's.
+    const raise = raises[c.id] || { levels: 0, caster: 0, from: [] };
+    const castLevels = Math.min(20, c.levels + raise.levels);
+    const table = c.spellsPerDay?.[castLevels];
+    const casterAt = (n) => Math.min(casterLevelOf(c.id, n), c.castTable ? casterLevelOf(c.castTable, n) : 99);
+    const cl = casterAt(Math.min(20, c.levels + raise.caster));
+    const fromRaise = raise.from.map(([name]) => name).join(' and ');
+    const spontaneous = c.castStyle ? c.castStyle === 'known' : castsSpontaneously(c.id);
     const out = {
       classId: c.id, className: c.name, ability: c.spellStat, casterLevel: cl, concentration: cl + abMod,
-      spontaneous, list: spellListOf(c.id), dcBase: 10 + abMod, levels: [],
+      spontaneous, list: c.castList || spellListOf(c.id), dcBase: 10 + abMod, slotWord, levels: [],
     };
     const abWord = `${ABILITY_WORDS[c.spellStat] || 'Ability'} modifier`;
     out.math = {
-      casterLevel: shownMath(cl, [[`${c.name} caster level`, cl]]),
+      casterLevel: shownMath(cl, [[`${c.name} caster level`, casterAt(c.levels)], [fromRaise, cl - casterAt(c.levels)]]),
       concentration: shownMath(cl + abMod, [['Caster level', cl], [abWord, abMod]]),
       dc: shownMath(10 + abMod, [['Base', 10], [abWord, abMod]], 'Add the spell’s level for its save DC.'),
     };
@@ -228,9 +241,12 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
       const bonus = spellLevel > 0 && abMod >= spellLevel ? Math.floor((abMod - spellLevel) / 4) + 1 : 0;
       // Some archetypes cast one fewer spell of each level (diminished spellcasting).
       const fewerOne = fewer.has(c.id) && spellLevel > 0 && Number(m2[1]) > 0 ? -1 : 0;
-      const perDay = Math.max(0, Number(m2[1]) + fewerOne) + bonus;
-      const domain = Number(m2[2] || 0);
-      const spells = spellbook.filter((s) => s.classId === c.id && s.level === spellLevel).sort((a, b) => a.name.localeCompare(b.name));
+      let perDay = Math.max(0, Number(m2[1]) + fewerOne) + bonus;
+      // Extra slots: a cleric's are in the table ("2+1"); a druid's domain, a wizard's school and a few archetypes add theirs.
+      const topUp = spellLevel > 0 ? (mine?.slots?.each || 0) + (spellLevel <= (mine?.slots?.top || 0) ? 1 : 0) : 0;
+      const domain = mine?.slots?.noDomain ? 0 : Number(m2[2] || 0) || (spellLevel > 0 ? mine?.slots?.domain || 0 : 0);
+      const spells = spellsAt(c.id, spellLevel, spellbook, mine);
+      perDay += topUp;
       // Spontaneous casters use up slots; prepared casters use up the copies they prepared.
       const prepared = spells.reduce((s, sp) => s + sp.prepared, 0);
       const used = spontaneous ? Number(slotsUsed[c.id]?.[spellLevel]) || 0 : spells.reduce((s, sp) => s + sp.cast, 0);
@@ -241,34 +257,50 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
         domain,
         slots: perDay + domain,
         prepared,
+        // Slots the prepared copies fill: an opposition school's spell takes two.
+        filled: slotsFilled(spells),
         used,
         left: Math.max(0, (spontaneous ? perDay + domain : prepared) - used),
         dc: 10 + spellLevel + abMod,
         dcMath: shownMath(10 + spellLevel + abMod, [['Base', 10], ['Spell level', spellLevel], [abWord, abMod]]),
         // Bonus spells from the ability score, on top of the class table.
-        perDayMath: shownMath(perDay, [[`${c.name} table`, perDay - bonus], [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'})`, bonus]]),
+        perDayMath: shownMath(perDay, [[`${c.name} table`, perDay - bonus - topUp], ['Archetype slot', topUp], [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'})`, bonus]]),
         // Every slot of this level, domain or school slot included.
-        slotsMath: shownMath(perDay + domain, [[`${c.name} ${c.levels} table`, Number(m2[1])], ['Diminished spellcasting', fewerOne],
-          [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'} modifier ${abMod >= 0 ? '+' : ''}${abMod})`, bonus], ['Domain or school slot', domain]]),
+        slotsMath: shownMath(perDay + domain, [[`${c.name} ${castLevels} table${raise.levels ? ` (${c.levels} + ${raise.levels} from ${fromRaise})` : ''}`, Number(m2[1])], ['Diminished spellcasting', fewerOne],
+          [`Bonus spells (${ABILITY_WORDS[c.spellStat] || 'ability'} modifier ${abMod >= 0 ? '+' : ''}${abMod})`, bonus], ['Archetype slot', topUp], [`${slotWord === 'school' ? 'School' : 'Domain'} slot`, domain]]),
         // You need a score of at least 10 + the spell's level to cast it.
-        castable: scores[c.spellStat] >= 10 + spellLevel,
+        castable: score >= 10 + spellLevel,
         spells,
       });
+      // Whether another copy of each spell fits, and why not.
+      const lvl = out.levels.at(-1);
+      if (!spontaneous) for (const s of spells) s.full = s.banned || prepareProblem(lvl, spells.map((x) => (x === s ? { ...s, prepared: s.prepared + 1 } : x)), slotWord);
+      // A wizard spell a shaman learns needs Intelligence too.
+      for (const s of spells) if (s.needs && scores[s.needs] < 10 + spellLevel) s.cant = `Needs ${ABILITY_WORDS[s.needs]} ${10 + spellLevel} or more to cast`;
     });
     // Spontaneous casters' tables start at 1st level, but they know cantrips (or orisons, or knacks) and cast them at
     // will; only the bloodrager has none.
-    if (spontaneous && start === 1 && !c.id.endsWith('/bloodrager')) {
-      const spells = spellbook.filter((s) => s.classId === c.id && s.level === 0).sort((a, b) => a.name.localeCompare(b.name));
+    if (spontaneous && start === 1 && (c.knowsZero || !c.id.endsWith('/bloodrager'))) {
+      const spells = spellsAt(c.id, 0, spellbook, mine);
       out.levels.unshift({
-        level: 0, perDay: 0, bonus: 0, domain: 0, slots: 0, prepared: 0, used: 0, left: 0,
+        level: 0, perDay: 0, bonus: 0, domain: 0, slots: 0, prepared: 0, filled: 0, used: 0, left: 0,
         dc: 10 + abMod,
         dcMath: shownMath(10 + abMod, [['Base', 10], ['Spell level', 0], [abWord, abMod]]),
         perDayMath: shownMath(0, [], 'Cast at will.'),
         slotsMath: shownMath(0, [], 'Cast at will.'),
-        castable: scores[c.spellStat] >= 10,
+        castable: score >= 10,
         spells,
       });
     }
+    const top = Math.max(0, ...out.levels.filter((l) => l.slots > 0).map((l) => l.level));
+    // Spells the class's list gains, what a prepared spell can be lost for, and picks from other classes' lists.
+    out.extra = (mine?.extra || []).filter((s) => s.level <= top);
+    out.swaps = (mine?.swaps || []).filter((s) => s.level <= top);
+    out.borrow = (mine?.borrow || []).map(({ own: _own, orKeys: _orKeys, ...b }) => ({
+      key: b.key, label: b.label, one: b.one, top: Math.max(0, top - (b.under || 0)) + (b.under ? b.up || 0 : 0),
+      count: borrowCount(b, { levels: c.levels, mods: m, ownStat: c.spellStat, spellLevels: top }),
+      used: spellbook.filter((s) => s.classId === c.id && s.source === `borrow:${b.key}`).length,
+    }));
     return out;
   });
 }
@@ -296,6 +328,7 @@ function spellcasting(classes, m, scores, spellbook = [], slotsUsed = {}, fewer 
  * @param {Array}  [c.effects]       spells and potions working on the character: [{ name, bonuses: [{ stat, type, value }] }]
  * @param {Array}  [c.spellbook]     spells known or prepared: [{ id, classId, spellId, name, level, prepared, cast }]
  * @param {Array}  [c.spiritSpells]  spells a shaman's spirits grant: [{ classId, level, spellId, name, from }]
+ * @param {object} [c.spellGrants]   bonus spells and extra slots by class id, from the server (see spellGrants.js)
  * @param {object} [c.spellSlotsUsed] spontaneous casters' slots used today: { classId: { level: used } }
  * @param {Array}  [c.companionGifts] what companions give the character, like a cat familiar's Stealth: [{ name, bonuses, notes }]
  */
@@ -1033,7 +1066,9 @@ function computeOnce(input) {
   })]));
 
   const languages = languagesOf(race, classes, m, c.skills, choices.languages, warnings);
-  const spells = spellcasting(classes, m, scores, c.spellbook, c.spellSlotsUsed, new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)));
+  const spells = spellcasting(classes, m, scores, {
+    spellbook: c.spellbook, slotsUsed: c.spellSlotsUsed, choices, feats: c.feats, grants: c.spellGrants, fewer: new Set(archDone.filter((p) => p.r.fewerSpells).map((p) => p.cls.id)),
+  });
   // Negative levels lower caster level too.
   if (negativeLevels) {
     const less = (mm, total) => shownMath(total, [...mm.parts, [`${negativeLevels} negative level${negativeLevels === 1 ? '' : 's'}`, -negativeLevels]], mm.note, 'Can’t go below 0');

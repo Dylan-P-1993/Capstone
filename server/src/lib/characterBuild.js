@@ -11,6 +11,7 @@ import { classOptionsFor, forgetClassOptions } from './classOptions.js';
 import { EQUIPMENT } from '../../../shared/pf1e/equipment.js';
 import { MYTHIC_PATHS, pathAbilityTier } from '../../../shared/pf1e/mythic.js';
 import { BORROWED_TABLES, SPELL_STATS } from '../../../shared/pf1e/magic.js';
+import { CASTING_TABLES } from '../../../shared/pf1e/archetypeSpells.js';
 import { spellTableFromHtml } from '../../../shared/pf1e/spellTable.js';
 import { featInfo } from '../../../shared/pf1e/feats.js';
 import { featLabel } from '../../../shared/pf1e/words.js';
@@ -46,6 +47,18 @@ export async function borrowedTables(db) {
     tableCache = Object.fromEntries(pages.map((p) => [p.id, spellTableFromHtml(p.body_html) || byId[BORROWED_TABLES[p.id]] || null]));
   }
   return tableCache;
+}
+
+let archTables = null;
+
+/** The spells-per-day tables archetypes borrow (an eldritch scion casts from the bard's), by class id. */
+export async function archetypeTables(db) {
+  if (!archTables) {
+    const read = await borrowedTables(db);
+    const { rows } = await db.query("SELECT id, data->'progression'->'spellsPerDay' AS table FROM rule_entries WHERE id = ANY($1)", [CASTING_TABLES]);
+    archTables = Object.fromEntries(rows.map((r) => [r.id, r.table || read[r.id]]).filter(([, t]) => t));
+  }
+  return archTables;
 }
 
 /** Adds a borrowed spells-per-day table to a class that has a spellcasting ability but no table. */

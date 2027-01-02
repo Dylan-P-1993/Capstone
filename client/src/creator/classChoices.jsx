@@ -42,16 +42,16 @@ export default function ClassChoices({ cls, levels, build, update, fresh = null,
                 <label className="inline-label">
                   {slot.feat || (g.slots.length > 1 || slot.level > 1 ? `${ordinal(slot.level)} level` : 'Pick')}
                   <select value={id} onChange={(e) => setPick(g, i, e.target.value)} aria-label={`${cls.name} ${g.label.toLowerCase()} ${i + 1}`}>
-                    <option value="">Choose…</option>
+                    <option value="">{g.follows && i > 0 ? 'Same as above' : g.optional ? 'None' : 'Choose…'}</option>
                     {open.map((o) => (
-                      <option key={o.id} value={o.id} disabled={taken.has(o.id)}>
+                      <option key={o.id} value={o.id} disabled={!g.repeat && taken.has(o.id)}>
                         {o.name}{o.minLevel ? ` (level ${o.minLevel}+)` : ''}
                       </option>
                     ))}
                   </select>
                 </label>
                 {fresh === slot.level && !id && <span className="muted small"> new at this level</span>}
-                {picked && <Picked option={picked} path={g.path} levels={levels} />}
+                {picked && !g.repeat && <Picked option={picked} path={g.path} levels={levels} />}
               </div>
             );
           })}

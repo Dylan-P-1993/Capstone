@@ -3,6 +3,7 @@
 // What each option does is read from its text the same way as archetype features (see featureEffects.js).
 import { levelOf, plain } from './archetypes.js';
 import { featureNameKey } from './classFeatureText.js';
+import { OPTION_DATA } from './optionSpellData.js';
 import { readFeature } from '../../../shared/pf1e/featureEffects.js';
 
 const CLERIC = 'pf1e:crb:classes/cleric';
@@ -55,6 +56,22 @@ const CAVALIER_ORDERS = [{ page: ['Cavalier Orders'], of: 'pf1e:apg:classes/cava
   { bundle: 'pf1e:oa:abilities/order-of-the-shroud', name: 'Order of the Shroud' },
   { bundle: 'pf1e:uw:abilities/order-of-the-green', name: 'Order of the Green' }, extra('cavalier-orders')];
 
+const DRUID_BONDS = [{ page: ['Domains'], of: CLERIC, only: DRUID_DOMAINS }, { under: `${UM}/druid/animal-and-terrain-domains` }, extra('druid-domains')];
+const WITCH_PATRONS = [{ page: ['Patron Spells'], of: 'pf1e:apg:classes/witch' }, { under: `${UM}/witch/witch-patron-themes` }, extra('witch-patrons'), extra('witch-unique-patrons')];
+const ORACLE_CURSES = [{ page: ["Oracle's Curse"], of: 'pf1e:apg:classes/oracle' }, { under: `${UM}/oracle/curses` }, extra('oracle-curses')];
+const SORCERER_BLOODLINES = [{ page: ['Sorcerer Bloodlines'], of: 'pf1e:crb:classes/sorcerer' }, { under: `${APG}/sorcerer/bloodlines` },
+  { under: 'pf1e:mc:rules/ghouls/new-rules/ghoul-sorcerer-bloodline' }, extra('sorcerer-bloodlines')];
+const SPIRITS = [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')];
+// A choice that only comes with one archetype, like a divine hunter's domain.
+const lent = (archetype, key, label, from, level = 1, more = {}) => ({ key, label, path: true, slots: [level], feature: `${archetype} ${key}`, archetype, from, ...more });
+const HEXES = [{ under: 'pf1e:acg:class-features/shaman-hex' }, { under: 'pf1e:acg:class-features/shaman-spirit-hex' }, { under: 'pf1e:uw:class-features/shaman-spirit-hex' }, extra('shaman-hexes')];
+const spiritHex = (archetype, level) => ({ key: 'spiritHex', label: 'Spirit hex', slots: [level], feature: `${archetype} hex`, archetype, limit: { groups: ['spirit'], field: 'hexes', only: true }, from: HEXES });
+// Cure or inflict: which spells a cleric or warpriest can swap a prepared one for, and which an oracle knows.
+const ENERGY = { key: 'energy', label: 'Cure or inflict spells', path: true, slots: [1], feature: 'cure or inflict', ask: 'cure or inflict spells', from: [{ made: [
+  { name: 'Cure spells', text: 'Good characters, and neutral ones who choose it, work with positive energy: cure spells.' },
+  { name: 'Inflict spells', text: 'Evil characters, and neutral ones who choose it, work with negative energy: inflict spells.' }] }] };
+const SCHOOLS = ['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation'];
+
 // Rage powers work while raging and aspects while assumed, so their bonuses are shown, not added to the sheet.
 export const OPTION_GROUPS = {
   alchemist: [{ key: 'discovery', label: 'Discoveries', slots: /^discovery/i, from: [{ page: ['Discovery'] },
@@ -64,43 +81,57 @@ export const OPTION_GROUPS = {
   skald: [{ key: 'ragePower', label: 'Rage powers', slots: every(3, 3, 18), situational: true, from: RAGE_POWERS }],
   cavalier: [{ key: 'order', label: 'Order', path: true, slots: [1], feature: 'order', from: CAVALIER_ORDERS }],
   samurai: [{ key: 'order', label: 'Order', path: true, slots: [1], feature: 'order', from: [{ page: ['Samurai Orders'] }, ...CAVALIER_ORDERS] }],
-  cleric: [{ key: 'domain', label: 'Domains', path: true, slots: [1, 1], feature: 'domains', from: CLERIC_DOMAINS }],
+  cleric: [{ key: 'domain', label: 'Domains', path: true, slots: [1, 1], feature: 'domains', from: CLERIC_DOMAINS }, ENERGY],
   druid: [{ key: 'natureBond', label: 'Nature bond', path: true, slots: [1], feature: 'nature bond', from: [
     { made: [{ name: 'Animal companion', text: 'You gain an animal companion: a loyal animal that fights beside you and grows stronger as your druid level rises. Your druid level is your effective level for the companion.' }] },
-    { page: ['Domains'], of: CLERIC, only: DRUID_DOMAINS }, { under: `${UM}/druid/animal-and-terrain-domains` }, extra('druid-domains')] }],
+    ...DRUID_BONDS] }],
   inquisitor: [{ key: 'domain', label: 'Domain or inquisition', path: true, slots: [1], feature: 'domain', from: [
-    ...CLERIC_DOMAINS, { under: `${UM}/inquisitor/inquisitions` }, { under: `${UC}/inquisitor/inquisitions` }, extra('inquisitions')] }],
-  magus: [{ key: 'arcana', label: 'Magus arcana', slots: /^magus arcana/i, from: [{ page: ['Magus Arcana'] }, { under: `${UC}/magus/magus-arcana` }, extra('magus-arcana')] }],
+    ...CLERIC_DOMAINS, { under: `${UM}/inquisitor/inquisitions` }, { under: `${UC}/inquisitor/inquisitions` }, extra('inquisitions')] },
+  lent('green-faith-marshal', 'natureDomain', 'Nature domain', DRUID_BONDS)],
+  hunter: [lent('divine-hunter', 'domain', 'Domain', CLERIC_DOMAINS, 3)],
+  medium: [lent('storm-dreamer', 'domain', 'Domain', [{ page: ['Domains'], of: CLERIC, only: ['Air Domain', 'Animal Domain', 'Plant Domain', 'Water Domain', 'Weather Domain'] }], 1, { first: true })],
+  'summoner-unchained': [lent('soulbound-summoner', 'curse', 'Curse', ORACLE_CURSES), lent('spirit-summoner', 'spirit', 'Spirit', SPIRITS, 1, { magic: true, hexList: /^hexes$/i, parts: { spirit: 1, greater: 9, true: 17 } }), spiritHex('spirit-summoner', 6)],
+  summoner: [lent('spirit-summoner', 'spirit', 'Spirit', SPIRITS, 1, { magic: true, hexList: /^hexes$/i, parts: { spirit: 1, greater: 9, true: 17 } }), spiritHex('spirit-summoner', 6)],
+  magus: [{ key: 'arcana', label: 'Magus arcana', slots: /^magus arcana/i, from: [{ page: ['Magus Arcana'] }, { under: `${UC}/magus/magus-arcana` }, extra('magus-arcana')] },
+  lent('eldritch-scion', 'bloodline', 'Bloodline', [{ under: 'pf1e:extra:class-options/bloodrager-bloodlines' }], 1, { situational: true, ladder: [1, 4, 8, 12, 16, 20] })],
   ninja: [{ key: 'trick', label: 'Ninja tricks', slots: /^ninja trick/i, from: [{ page: ['Ninja Tricks'] }, { page: ['Master Tricks'], minLevel: 10 }, extra('ninja-tricks'), extra('ninja-tricks-level-10', 10)] }],
   oracle: [
     { key: 'mystery', label: 'Mystery', path: true, slots: [1], feature: 'mystery', from: [{ page: ['Mysteries'] }, { under: `${UM}/oracle/mysteries` }, extra('oracle-mysteries')],
       sub: { key: 'revelation', label: 'Revelations', match: /^revelations$/i, slots: /^revelation/i } },
-    { key: 'curse', label: 'Curse', path: true, slots: [1], feature: "oracle's curse", from: [{ page: ["Oracle's Curse"] }, { under: `${UM}/oracle/curses` }, extra('oracle-curses')] },
+    { key: 'curse', label: 'Curse', path: true, slots: [1], feature: "oracle's curse", from: ORACLE_CURSES },
+    // The Elemental Imbalance curse's element.
+    { key: 'curseElement', label: 'Curse element', path: true, slots: [1], feature: "oracle's curse", limit: { groups: ['curse'], field: 'elements', only: true }, hide: true,
+      from: [{ made: made(['Air', 'Earth', 'Fire', 'Water'], (n) => `Your curse is an imbalance of ${n.toLowerCase()}.`) }] },
+    ENERGY,
+    lent('spirit-guide', 'spirit', 'Spirit', SPIRITS, 3, { magic: true, hexList: /^hexes$/i, parts: { spirit: 7, greater: 15 } }), spiritHex('spirit-guide', 3),
   ],
   paladin: [{ key: 'mercy', label: 'Mercies', slots: /^mercy/i, levels: CONDITION_LEVELS, from: [{ page: ['Mercy'] },
-    extra('paladin-mercies'), extra('paladin-mercies-level-6', 6), extra('paladin-mercies-level-9', 9), extra('paladin-mercies-level-12', 12)] }],
+    extra('paladin-mercies'), extra('paladin-mercies-level-6', 6), extra('paladin-mercies-level-9', 9), extra('paladin-mercies-level-12', 12)] },
+  lent('sacred-servant', 'domain', 'Domain', CLERIC_DOMAINS, 4)],
   antipaladin: [{ key: 'cruelty', label: 'Cruelties', slots: every(3, 3, 18), levels: CONDITION_LEVELS,
     from: [{ under: `${APG}/paladin/antipaladin/class-features/cruelty` }] }],
   ranger: [
     { key: 'favoredEnemy', label: 'Favored enemies', slots: [1, 5, 10, 15, 20], from: [{ made: made(ENEMIES, (n) => `You gain a +2 bonus on Bluff, Knowledge, Perception, Sense Motive, and Survival checks against ${n.toLowerCase()} creatures, and a +2 bonus on weapon attack and damage rolls against them. Each time you gain a new favored enemy, the bonus against one of your favored enemies (your choice) goes up by 2.`) }] },
     { key: 'combatStyle', label: 'Combat style', slots: [2], from: [{ page: ['Combat Style Feat'] }, { under: `${APG}/ranger/new-combat-styles` }, extra('ranger-combat-styles')] },
+    lent('witchguard', 'patron', 'Patron', WITCH_PATRONS, 4),
     { key: 'favoredTerrain', label: 'Favored terrains', slots: [3, 8, 13, 18], from: [{ made: made(TERRAINS, () => 'While in this terrain you gain a +2 bonus on initiative checks and on Knowledge (geography), Perception, Stealth, and Survival checks, and you leave no trail. Each time you gain a new favored terrain, the bonus in one of your favored terrains (your choice) goes up by 2.') }] },
   ],
   rogue: [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i, from: [...ROGUE_TALENTS, ...ADVANCED_TALENTS] }],
   'rogue-unchained': [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i,
     from: [{ under: 'pf1e:pu:abilities/unchained-rogue-talent' }, extra('unchained-rogue-talents'), extra('unchained-rogue-talents-level-10', 10), ...ROGUE_TALENTS, ...ADVANCED_TALENTS] }],
   shadowdancer: [{ key: 'talent', label: 'Rogue talents', slots: /^rogue talent/i, from: ROGUE_TALENTS }],
-  sorcerer: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', from: [{ page: ['Sorcerer Bloodlines'] },
-    { under: `${APG}/sorcerer/bloodlines` }, { under: 'pf1e:mc:rules/ghouls/new-rules/ghoul-sorcerer-bloodline' }, extra('sorcerer-bloodlines')] }],
+  sorcerer: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', from: SORCERER_BLOODLINES }],
   // Not in the rules library, so added from data/pf1e-class-options.ndjson.gz. Bloodline powers work while bloodraging
   // and blessings when called on, so they're shown, not added.
   bloodrager: [{ key: 'bloodline', label: 'Bloodline', path: true, slots: [1], feature: 'bloodline', situational: true, ladder: [1, 4, 8, 12, 16, 20],
     from: [{ under: 'pf1e:extra:class-options/bloodrager-bloodlines' }] }],
   warpriest: [{ key: 'blessing', label: 'Blessings', path: true, slots: [1, 1], feature: 'blessings', situational: true,
-    from: [{ under: 'pf1e:extra:class-options/warpriest-blessings' }] }],
+    from: [{ under: 'pf1e:extra:class-options/warpriest-blessings' }] }, ENERGY],
   'stalwart-defender': [{ key: 'power', label: 'Defensive powers', slots: /^defensive power/i, from: [{ page: ['Defensive Powers'] }] }],
   witch: [
-    { key: 'patron', label: 'Patron', path: true, slots: [1], feature: 'patron', from: [{ page: ['Patron Spells'] }, { under: `${UM}/witch/witch-patron-themes` }, extra('witch-patrons'), extra('witch-unique-patrons')] },
+    { key: 'patron', label: 'Patron', path: true, slots: [1], feature: 'patron', from: WITCH_PATRONS },
+    // A unique patron also gives the spells of one of the themes it lists.
+    { key: 'patronTheme', label: 'Patron theme', path: true, slots: [1], feature: 'patron', copyOf: 'patron', bare: true, limit: { groups: ['patron'], field: 'themes', only: true }, hide: true },
     { key: 'hex', label: 'Hexes', slots: /^hex/i, from: [{ page: ['Hex'] }, { under: `${UM}/witch/hexes` },
       { page: ['Major Hex'], minLevel: 10 }, { under: `${UM}/witch/major-hexes`, minLevel: 10 },
       { page: ['Grand Hex'], minLevel: 18 }, { under: `${UM}/witch/grand-hexes`, minLevel: 18 },
@@ -108,15 +139,22 @@ export const OPTION_GROUPS = {
   ],
   wizard: [{ key: 'school', label: 'Arcane school', path: true, slots: [1], feature: 'arcane school', from: [{ page: ['Arcane Schools'] },
     { under: `${APG}/wizard/elemental-arcane-schools` }, { under: `${APG}/wizard/focused-arcane-schools` }, extra('wizard-schools')] },
+  // A specialist's two opposition schools, or the element a void or aether wizard opposes. Their spells take two slots.
+  { key: 'opposition', label: 'Opposition schools', path: true, slots: [1, 1], feature: 'arcane school', limit: { groups: ['school'], field: 'oppose', only: true }, hide: true,
+    from: [{ made: made(SCHOOLS, (n) => `Preparing a spell of the ${n.toLowerCase()} school takes two slots of its level.`) }] },
+  { key: 'opposedElement', label: 'Opposed element', path: true, slots: [1], feature: 'arcane school', limit: { groups: ['school'], field: 'opposeElement', only: true }, hide: true,
+    from: [{ made: made(['Air', 'Earth', 'Fire', 'Water'], (n) => `Preparing a spell of the ${n.toLowerCase()} elemental school takes two slots of its level.`) }] },
+  lent('pact-wizard-hhh', 'patron', 'Patron', WITCH_PATRONS), lent('pact-wizard-hhh', 'curse', 'Curse', ORACLE_CURSES, 5),
   { key: 'bond', label: 'Arcane bond', path: true, slots: [1], feature: 'arcane bond', from: [{ made: ARCANE_BONDS }] }],
-  arcanist: [{ key: 'exploit', label: 'Arcanist exploits', slots: every(1, 2), from: [{ under: 'pf1e:acg:class-features/arcanist-exploit' }, extra('arcanist-exploits'), extra('arcanist-exploits-level-11', 11)] }],
+  arcanist: [{ key: 'exploit', label: 'Arcanist exploits', slots: every(1, 2), from: [{ under: 'pf1e:acg:class-features/arcanist-exploit' }, extra('arcanist-exploits'), extra('arcanist-exploits-level-11', 11)] },
+  lent('blood-arcanist', 'bloodline', 'Bloodline', SORCERER_BLOODLINES)],
   investigator: [{ key: 'talent', label: 'Investigator talents', slots: every(3, 2), from: [{ under: 'pf1e:acg:class-features/investigator', talents: true }, extra('investigator-talents')] }],
   slayer: [{ key: 'talent', label: 'Slayer talents', slots: every(2, 2), from: [{ under: 'pf1e:acg:class-features/slayer-talent' },
     { under: 'pf1e:acg:class-features/slayer', talents: true }, extra('slayer-talents')] }],
   shaman: [
     // A spirit's own hexes are listed with it, and only its shaman can take them. Its abilities come at 1st, 8th and 16th level.
     { key: 'spirit', label: 'Spirit', path: true, slots: [1], feature: 'spirit', hexList: /^hexes$/i, magic: true, parts: { spirit: 1, greater: 8, true: 16, manifestation: 20 },
-      from: [{ under: 'pf1e:acg:class-features/shaman-spirit' }, { under: 'pf1e:uw:class-features/shaman-spirit' }, extra('shaman-spirits')] },
+      from: SPIRITS },
     // Picked again each day: a second spirit's abilities at 4th, 12th and 20th level, but not its hexes.
     { key: 'wanderingSpirit', label: 'Wandering spirit', path: true, slots: [4], feature: 'wandering spirit', copyOf: 'spirit', parts: { spirit: 4, greater: 12, true: 20 } },
     // Hexes at 2nd, 4th, 8th, 10th, 12th, 16th, 18th and 20th level.
@@ -141,17 +179,22 @@ export const OPTION_GROUPS = {
   occultist: [
     { key: 'implement', label: 'Implement schools', slots: [1, 1, 2, 6, 10, 14, 18], from: [{ under: 'pf1e:oa:abilities/base-focus-power', school: true }, extra('occultist-implements')] },
     { key: 'focusPower', label: 'Focus powers', slots: every(1, 2), from: [{ under: 'pf1e:oa:abilities/implement-school-focus-power' }] },
+    lent('reliquarian', 'domain', 'Domain', CLERIC_DOMAINS),
   ],
   psychic: [
     { key: 'discipline', label: 'Psychic discipline', path: true, slots: [1], feature: 'psychic discipline', from: [{ under: 'pf1e:oa:class-features/psychic-discipline' }, extra('psychic-disciplines')] },
+    // The Faith discipline turns spells into cure or inflict spells.
+    { ...ENERGY, limit: { groups: ['discipline'], field: 'energies', only: true }, hide: true },
     { key: 'amplification', label: 'Phrenic amplifications', slots: [1, ...every(3, 4)], from: [{ under: 'pf1e:oa:abilities/phrenic-amplification' },
       { under: 'pf1e:oa:abilities/major-amplification', minLevel: 11 }, extra('phrenic-amplifications')] },
   ],
-  spiritualist: [{ key: 'focus', label: 'Emotional focus', path: true, slots: [1], feature: 'phantom', from: [{ under: 'pf1e:oa:abilities/emotional-focus', parts: 'pf1e:oa:abilities/emotional-focus-' }, extra('phantom-emotional-focus')] }],
+  spiritualist: [{ key: 'focus', label: 'Emotional focus', path: true, slots: [1], feature: 'phantom', from: [{ under: 'pf1e:oa:abilities/emotional-focus', parts: 'pf1e:oa:abilities/emotional-focus-' }, extra('phantom-emotional-focus')] },
+  { ...lent('priest-of-the-fallen', 'domain', 'Domains', CLERIC_DOMAINS, 17), slots: [17, 17] }],
   vigilante: [
     { key: 'specialization', label: 'Specialization', path: true, slots: [1], feature: 'vigilante specialization', from: [{ under: 'pf1e:ui:class-features/vigilante-specialization' }] },
     { key: 'social', label: 'Social talents', slots: every(1, 2), from: [{ under: 'pf1e:ui:abilities/social-talent' }, extra('vigilante-social-talents')] },
     { key: 'talent', label: 'Vigilante talents', slots: every(2, 2), from: [{ under: 'pf1e:ui:class-features/vigilante-talent' }, extra('vigilante-talents')] },
+    lent('avenging-beast', 'patron', 'Patron', WITCH_PATRONS),
   ],
   shifter: [{ key: 'aspect', label: 'Aspects', slots: [1, 5, 10, 15, 20], situational: true, from: [{ page: ['Aspects'] }] }],
   'monk-unchained': [
@@ -291,7 +334,8 @@ function pathOption(node, id, group) {
       const here = group.parts ? partOf(c.name) || part : null;
       const at = here ? group.parts[here] : null;
       // A subdomain swaps one power of its domain: "replaces the holy lance power of the Good domain".
-      const swap = /replaces the (.+?) (?:granted )?(?:power|ability) of the (.+?) domain/i.exec(plain(c.html));
+      const swap = /replaces the (.+?) (?:granted )?(?:power|ability) of the (.+?) domain/i.exec(plain(c.html))
+        || /replaces? the (.+?)(?: power| ability)? of the (\w+) domain/i.exec(plain(c.html));
       if (/^replacement power$/i.test(c.name) && swap) replaces = { power: swap[1], domain: swap[2] };
       if (group.sub && group.sub.match.test(c.name)) {
         sub[group.sub.key] = c.children.map((d) => talentOption(d, d.id || `${id}#${slug(d.name)}`, group.sub, {})).filter(Boolean);
@@ -384,9 +428,11 @@ function withDomains(options) {
     if (!o.replaces) return o;
     const parent = options.find((p) => [`${o.replaces.domain.toLowerCase()} domain`, o.replaces.domain.toLowerCase()].includes(p.name.toLowerCase()));
     if (!parent) return o;
-    const swapped = featureNameKey(o.replaces.power);
+    // It can swap two: "base speed increase and agile feet".
+    const swapped = o.replaces.power.split(' and ').map(featureNameKey);
     const own = o.features.filter((f) => !/spells/i.test(f.name));
-    const features = parent.features.flatMap((f) => (featureNameKey(f.name) === swapped ? own : [f]))
+    const at = parent.features.findIndex((f) => swapped.includes(featureNameKey(f.name)));
+    const features = parent.features.flatMap((f, i) => (i === at ? own : swapped.includes(featureNameKey(f.name)) ? [] : [f]))
       .concat(o.features.filter((f) => /spells/i.test(f.name)));
     const { replaces, ...rest } = o;
     return { ...rest, summary: `${parent.name}, with ${own.map((f) => f.name).join(' and ')} in place of ${o.replaces.power}. ${o.summary}`.slice(0, 400), features };
@@ -404,24 +450,39 @@ export function classOptionGroups(cls, pages, entries) {
     // A choice made again each day (a shaman's wandering spirit) offers the same options, its abilities at its own levels.
     if (g.copyOf) {
       const from = (made[g.copyOf] || []).map(({ hexOptions: _hexOptions, ...o }) => o);
-      const options = g.parts
+      const options = g.bare ? from.map((o) => ({ ...o, features: [] })) : g.parts
         ? from.map((o) => ({ ...o, features: o.features.filter((x) => g.parts[x.part]).map((x) => ({ ...x, level: g.parts[x.part] })) }))
         : from;
-      return { key: g.key, label: g.label, path: Boolean(g.path), slots: slotsOf(g, cls), options, ...(g.limit && { limit: g.limit }) };
+      return { key: g.key, label: g.label, path: Boolean(g.path), slots: slotsOf(g, cls), options, ...(g.limit && { limit: g.limit }), ...(g.hide && { hide: true }) };
     }
     // A limited group also offers the hexes its spirits list that have no entries of their own (the Wood or Mammoth spirit's).
     const listed = g.limit ? g.limit.groups.flatMap((k) => made[k] || []).flatMap((o) => o.hexOptions || []) : [];
     const read = withDomains(unique([...g.from.flatMap((s) => optionsFrom(s, g, cls, pages, entries)), ...listed]));
+    for (const o of read) Object.assign(o, limitsOf(g.key, o, entries));
+    // A storm dreamer's domain gives only its first power.
+    if (g.first) for (const o of read) o.features = o.features.filter((f) => (f.level || 1) <= 1);
     const options = g.situational ? read.map((o) => ({ ...o, features: o.features.map((f) => ({ ...f, fx: { ...f.fx, stats: [] } })) })) : read;
     const slots = slotsOf(g, cls);
     made[g.key] = options;
     // The spirits' hex texts were only needed to build the hex list.
     const sent = options.map(({ hexOptions: _hexOptions, ...o }) => o);
     return {
-      key: g.key, label: g.label, path: Boolean(g.path), slots, options: sent, ...(g.limit && { limit: g.limit }), ...(g.archetype && { archetype: g.archetype }),
+      key: g.key, label: g.label, path: Boolean(g.path), slots, options: sent, ...(g.limit && { limit: g.limit }), ...(g.archetype && { archetype: g.archetype }), ...(g.hide && { hide: true }), ...(g.ask && { ask: g.ask }),
       ...(g.sub && { sub: { key: g.sub.key, label: g.sub.label, slots: slotsOf(g.sub, cls) } }),
     };
   }).filter((g) => g.options.length && g.slots.length);
+}
+
+/** What a picked option opens in another choice: a wizard's opposition schools, a unique patron's themes, a curse's element. */
+function limitsOf(key, o, entries) {
+  if (key === 'patron' && OPTION_DATA.themes[o.id]) return { themes: OPTION_DATA.themes[o.id] };
+  if (key === 'discipline' && /^faith/i.test(o.name)) return { energies: ['Cure spells', 'Inflict spells'] };
+  if (key === 'curse' && /^elemental imbalance/i.test(o.name)) return { elements: ['Air', 'Earth', 'Fire', 'Water'] };
+  if (key !== 'school') return {};
+  if (/^(void|aether)/i.test(o.name)) return { opposeElement: ['Air', 'Earth', 'Fire', 'Water'] };
+  // A focused school, like Admixture, is one of the eight with two powers swapped.
+  const school = SCHOOLS.find((s) => o.name.startsWith(s)) || SCHOOLS.find((s) => s === /Associated School\W+(\w+)/i.exec(plain(entries.get(o.id)?.body_html || ''))?.[1]);
+  return school ? { school: school.toLowerCase(), oppose: SCHOOLS.filter((s) => s !== school) } : {};
 }
 
 /** The entries one class's choices are read from: class pages and every entry under the paths named. */

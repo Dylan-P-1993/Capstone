@@ -3,6 +3,7 @@
 // [{ key, label, path, slots: [{ level, feature }], options: [{ id, name, summary, minLevel?, features, sub? }], sub? }].
 // The picks are saved as choices.classOptions: { classId: { groupKey: [optionId, ...] } }, one id per slot in order.
 import { covers, pickedArchetypes, replacedBy } from './archetypes.js';
+import { raiseGroups } from './prestigeCasting.js';
 import { aOrAn } from './words.js';
 
 const nameKey = (n) => String(n).toLowerCase().replace(/[’']/g, '').replace(/\s*\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
@@ -72,7 +73,9 @@ export function withFeatPicks(classes = [], feats = []) {
       break;
     }
   }
-  return classes.map((k) => (extra.has(k?.id) ? { ...k, extraPicks: extra.get(k.id) } : k));
+  // A prestige class's spellcasting choice is between the character's other classes.
+  const others = classes.filter((k) => k?.id).map((k) => ({ id: k.id, name: k.name }));
+  return classes.map((k) => (k ? { ...k, others, ...(extra.has(k.id) && { extraPicks: extra.get(k.id) }) } : k));
 }
 
 /** One slot per feat, after the class's own: { level, feat, cap?, why? }, at the level the choice first came. */
@@ -86,6 +89,12 @@ export const fitsSlot = (option, slot) => slot?.cap == null || (option?.minLevel
 const ARCHETYPE_SLOTS = {
   // Its wandering spirit comes at 2nd level (greater at 10th, true at 18th) and a second at 6th (greater at 14th, true at
   // 20th), in place of the wandering hex.
+  // Its domain works as a cleric's 2 levels lower.
+  'divine-hunter': { domain: [{ level: 3, shift: 2 }] },
+  'sacred-servant': { domain: [{ level: 4, shift: 3 }] },
+  // A theologian has one domain, and a sin specialist's prohibited schools come with the school.
+  theologian: { domain: [{ level: 1 }] },
+  'thassilonian-specialist': { opposition: [] },
   'unsworn-shaman': { wanderingSpirit: [{ level: 2, shift: -2 }, { level: 6, shift: 2 }], wanderingHex: [] },
 };
 
@@ -98,7 +107,8 @@ const picksFor = (cls, choices = {}) => choices.classOptions?.[cls?.id] || {};
  * like an oracle's revelations, follow the option picked for their group.
  */
 export function classChoices(cls, choices = {}) {
-  if (!cls?.optionGroups) return [];
+  if (!cls) return [];
+  if (!cls.optionGroups) return raiseGroups(cls);
   const archetypes = pickedArchetypes(cls, choices);
   const replaced = replacedBy(archetypes);
   const mine = archetypes.map((a) => slugOf(a.id));
@@ -110,7 +120,10 @@ export function classChoices(cls, choices = {}) {
     const slots = moved ? moved.map((s) => ({ ...s, feature: g.slots[0]?.feature })).filter((s) => s.level <= cls.levels)
       : g.slots.filter((s) => s.level <= cls.levels && !(g.path && replaced.some((r) => covers(r, s.feature))));
     if (!slots.length) continue;
-    out.push({ key: g.key, label: g.label, path: g.path, slots: [...slots, ...(g.path ? [] : featSlots(cls, g.key, slots))], options: g.limit ? limited(cls, g, picks) : g.options });
+    const options = g.limit ? limited(cls, g, picks) : g.options;
+    // A choice only some picks open, like a specialist's opposition schools, stays out of the way until then.
+    if (g.hide && !options.length) continue;
+    out.push({ key: g.key, label: g.label, path: g.path, ...(g.ask && { ask: g.ask }), slots: [...slots, ...(g.path ? [] : featSlots(cls, g.key, slots))], options });
     if (!g.sub) continue;
     // The sub-choice's options are the picked option's own list, like the revelations of the mystery picked.
     const parent = g.options.find((o) => o.id === picks[g.key]?.[0]);
@@ -125,7 +138,7 @@ export function classChoices(cls, choices = {}) {
     const slots = featSlots(cls, key, lists[0]?.slots || []);
     if (lists.length && slots.length) out.push({ key, label: mix.label, path: false, slots, options: lists.flatMap((g) => g.options), mixed: true });
   }
-  return out;
+  return [...out, ...raiseGroups(cls)];
 }
 
 /**
@@ -164,7 +177,8 @@ export function missingChoices(cls, choices = {}) {
   return classChoices(cls, choices).flatMap((g) => {
     const made = (picks[g.key] || []).slice(0, g.slots.length).filter(Boolean).length;
     const left = g.slots.length - made;
-    if (left <= 0) return [];
+    if (left <= 0 || g.optional || (g.follows && made > 0)) return [];
+    if (g.ask) return [`${cls.name}: choose ${g.ask}.`];
     const what = g.path ? `${aOrAn(g.label)} ${g.label.toLowerCase()}` : `${left} more ${left === 1 ? one(g.label) : g.label.toLowerCase()}`;
     return [`${cls.name}: choose ${g.slots.length === 2 && made === 0 && g.path ? `2 ${g.label.toLowerCase()}` : what}.`];
   });
@@ -184,7 +198,7 @@ export function classOptionProblems(classes, choices = {}) {
     const cls = classes.find((c) => c.id === classId);
     if (!groups || typeof groups !== 'object' || Array.isArray(groups)) { problems.push('The class choices aren’t valid.'); continue; }
     // Picks for a class that was taken off are left behind and ignored, like archetypes.
-    if (!cls?.optionGroups) continue;
+    if (!cls) continue;
     const open = classChoices(cls, choices);
     for (const [key, ids] of Object.entries(groups)) {
       if (!Array.isArray(ids) || ids.some((id) => id !== '' && typeof id !== 'string')) { problems.push('The class choices aren’t valid.'); continue; }
@@ -192,7 +206,7 @@ export function classOptionProblems(classes, choices = {}) {
       if (!g) continue;
       const chosen = ids.slice(0, g.slots.length).filter(Boolean);
       if (chosen.some((id) => !g.options.some((o) => o.id === id))) problems.push(`${cls.name}: one of the ${g.label.toLowerCase()} isn’t an option for this class.`);
-      if (new Set(chosen).size !== chosen.length) problems.push(`${cls.name}: each of the ${g.label.toLowerCase()} can only be picked once.`);
+      if (!g.repeat && new Set(chosen).size !== chosen.length) problems.push(`${cls.name}: each of the ${g.label.toLowerCase()} can only be picked once.`);
       ids.slice(0, g.slots.length).forEach((id, i) => {
         const o = g.options.find((x) => x.id === id);
         if (o?.minLevel && o.minLevel > Math.max(g.slots[i].level, cls.levels)) problems.push(`${cls.name}: ${o.name} needs level ${o.minLevel}.`);

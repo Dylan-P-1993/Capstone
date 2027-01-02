@@ -14,7 +14,9 @@ import { finishIdentityChanges } from '../lib/identity.js';
 import { effectOfSpell, resolveEffect, describeBonuses, roundsIn } from '../../../shared/pf1e/magic.js';
 import { USABLE_ITEMS } from '../../../shared/pf1e/items.js';
 import { parseDice, roll } from '../../../shared/pf1e/dice.js';
-import { saveAgainst } from '../lib/spiritMagic.js';
+import { saveAgainst, spellIndex } from '../lib/spiritMagic.js';
+import { borrowLevel } from '../lib/spellGrants.js';
+import { prepareProblem } from '../../../shared/pf1e/bonusSpells.js';
 import { restCompanions } from './companions.js';
 
 const ORDINALS = ['cantrip', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th'];
@@ -63,6 +65,14 @@ async function applyEffect(client, target, effect, cl, name, source) {
   return parts.join(', and ');
 }
 
+/** A class's pick from another list, as the sheet shows it and with the rule that says which spells fit. */
+function borrowRule(c, cls, key) {
+  const pick = cls.borrow.find((b) => b.key === key);
+  const rule = pick && c.spellRules()[cls.classId]?.borrow.find((b) => b.key === key);
+  if (!rule) throw new HttpError(400, 'This character can’t add spells that way');
+  return { pick, rule };
+}
+
 /** The character a spell or potion goes on: yourself, or someone in your party. */
 async function targetFor(req, caster, effect, name) {
   if (req.body.targetId == null || Number(req.body.targetId) === caster.id) return caster;
@@ -74,15 +84,29 @@ async function targetFor(req, caster, effect, name) {
   return target;
 }
 
-/** One spell on a character, with the class that casts it and that class's spell level, or 404. */
-function findSpell(c, rowId) {
-  for (const cls of c.sheet.spells) {
+/**
+ * One spell on a character, with the class that casts it and that class's spell level, or 404. ref is its row's number, or
+ * the level and library id of a given spell (a domain's) that has no row yet; classId tells two classes' apart.
+ */
+function findSpell(c, ref, classId) {
+  const rowId = /^\d~/.test(ref) ? String(ref) : idParam(ref);
+  for (const cls of c.sheet.spells.filter((k) => !classId || k.classId === classId)) {
     for (const lvl of cls.levels) {
       const spell = lvl.spells.find((s) => s.id === rowId);
       if (spell) return { cls, lvl, spell };
     }
   }
   throw new HttpError(404, 'That spell isn’t on this sheet');
+}
+
+/** The row that counts a spell's prepared and cast copies, made now for a given spell that has none. */
+async function rowOf(client, c, cls, spell) {
+  if (typeof spell.id === 'number') return spell.id;
+  const { rows } = await client.query(
+    `INSERT INTO character_spells (character_id, class_id, spell_id, level, source) VALUES ($1, $2, $3, $4, 'granted')
+     ON CONFLICT ON CONSTRAINT character_spells_one_each DO UPDATE SET level = EXCLUDED.level RETURNING id`,
+    [c.id, cls.classId, spell.spellId, spell.level]);
+  return rows[0].id;
 }
 
 /** A casting class of the character's, or a 400. */
@@ -114,16 +138,29 @@ export function addMagicRoutes(router, loadForUser) {
     const cls = casterClass(c, String(req.query.classId || ''));
     const level = wholeIn(req.query.level, 0, 9, 'Choose a spell level');
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 60);
+    const have = new Set(cls.levels.flatMap((l) => l.spells.map((sp) => sp.spellId)));
+    const { byId } = await spellIndex({ query });
+    const view = ({ id, name, summary }, from) => ({ id, name, summary, added: have.has(id), ...(from && { from }) });
+    // ?borrow=key: spells for a pick from another class's list, like Arcane Enlightenment.
+    if (req.query.borrow) {
+      const { rule } = borrowRule(c, cls, String(req.query.borrow));
+      const found = [...byId.values()].filter((s) => (!q || s.name.toLowerCase().includes(q)) && borrowLevel(rule, s) === level && !(s.levels[cls.list] === level && rule.key !== 'any'));
+      res.json({ spells: found.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 500).map((s) => view(s)) });
+      return;
+    }
     const { rows } = await query(
       `SELECT id, name, summary FROM rule_entries
        WHERE kind = 'spell' AND data->'levels' @> $1::jsonb AND ($2 = '' OR lower(name) LIKE '%' || $2 || '%')
        ORDER BY name LIMIT 500`,
       [JSON.stringify([{ list: cls.list, level }]), q.replace(/[\\%_]/g, '\\$&')]);
-    const have = new Set(c.sheet.spells.flatMap((s) => s.levels.flatMap((l) => l.spells.map((sp) => `${s.classId}|${sp.spellId}`))));
-    res.json({ spells: rows.map((r) => ({ ...r, added: have.has(`${cls.classId}|${r.id}`) })) });
+    // Spells an archetype, school or oath adds to the class's list.
+    const extra = cls.extra.filter((s) => s.level === level && byId.has(s.spellId) && (!q || byId.get(s.spellId).name.toLowerCase().includes(q)));
+    const found = [...rows.map((r) => view(r)), ...extra.filter((s, i) => extra.findIndex((x) => x.spellId === s.spellId) === i && !rows.some((r) => r.id === s.spellId)).map((s) => view(byId.get(s.spellId), s.from))];
+    res.json({ spells: found.sort((a, b) => a.name.localeCompare(b.name)) });
   }));
 
-  // POST /:id/spells { classId, spellId }  ->  adds a spell to the class's spells known or spellbook
+  // POST /:id/spells { classId, spellId, borrow?, level? }  ->  adds a spell to the class's spells known or spellbook.
+  // borrow names a pick from another class's list; level says which, for a spell on the list at more than one.
   router.post('/:id/spells', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
     const cls = casterClass(c, String(req.body.classId || ''));
@@ -131,22 +168,39 @@ export function addMagicRoutes(router, loadForUser) {
       `SELECT r.name, min((l->>'level')::int) AS level FROM rule_entries r, jsonb_array_elements(r.data->'levels') l
        WHERE r.id = $1 AND r.kind = 'spell' AND l->>'list' = $2 GROUP BY r.name`,
       [String(req.body.spellId || ''), cls.list]);
-    if (!rows[0]) throw new HttpError(400, `That spell isn’t on the ${cls.className.toLowerCase()} spell list`);
-    const { name, level } = rows[0];
+    const spell = (await spellIndex({ query })).byId.get(String(req.body.spellId || ''));
+    let level = rows[0]?.level;
+    let source = null;
+    if (req.body.borrow) {
+      const { rule, pick } = borrowRule(c, cls, String(req.body.borrow));
+      // Any list: the level asked for, when one of the spell's lists has it there.
+      const asked = Number(req.body.level);
+      level = rule.key === 'any' && spell && Object.values(spell.levels).includes(asked) ? asked : spell && borrowLevel(rule, spell);
+      if (level == null) throw new HttpError(400, `${pick.label} can’t add that spell`);
+      if (level > pick.top) throw new HttpError(400, `${pick.label} can’t add ${levelName(level)} yet`);
+      if (pick.count !== null && pick.used >= pick.count) throw new HttpError(409, `${pick.label} gives ${pick.count} spell${pick.count === 1 ? '' : 's'}. Remove one to change it.`);
+      source = `borrow:${rule.key}`;
+    } else if (spell) {
+      const added = cls.extra.filter((s) => s.spellId === spell.id);
+      level = added.find((s) => s.level === Number(req.body.level))?.level ?? level ?? added[0]?.level;
+    }
+    if (!spell || level == null) throw new HttpError(400, `That spell isn’t on the ${cls.className.toLowerCase()} spell list`);
+    const { name } = spell;
     if (!cls.levels.some((l) => l.level === level)) throw new HttpError(400, `${c.name} can’t cast ${levelName(level)} yet`);
     const count = c.sheet.spells.reduce((s, k) => s + k.levels.reduce((t, l) => t + l.spells.length, 0), 0);
     if (count >= MAX_SPELLS) throw new HttpError(400, `That’s the most spells one sheet can hold (${MAX_SPELLS})`);
     await query(
-      `INSERT INTO character_spells (character_id, class_id, spell_id, level) VALUES ($1, $2, $3, $4)
-       ON CONFLICT ON CONSTRAINT character_spells_one_each DO NOTHING`,
-      [c.id, cls.classId, req.body.spellId, level]);
+      `INSERT INTO character_spells (character_id, class_id, spell_id, level, source) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT ON CONSTRAINT character_spells_one_each DO UPDATE SET source = EXCLUDED.source WHERE character_spells.source = 'granted'`,
+      [c.id, cls.classId, req.body.spellId, level, source]);
     await reply(req, res, `Added ${name}.`);
   }));
 
   // DELETE /:id/spells/:spellId  ->  takes a spell off the sheet
   router.delete('/:id/spells/:spellId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    const { spell } = findSpell(c, idParam(req.params.spellId));
+    const { spell } = findSpell(c, req.params.spellId);
+    if (spell.given) throw new HttpError(409, `${spell.name} comes from ${spell.granted}, so it stays on the sheet`);
     await query('DELETE FROM character_spells WHERE id = $1', [spell.id]);
     await reply(req, res, `Removed ${spell.name}.`);
   }));
@@ -154,19 +208,21 @@ export function addMagicRoutes(router, loadForUser) {
   // PATCH /:id/spells/:spellId { prepared?, cast? }  ->  prepares copies of a spell, or takes back a cast by mistake
   router.patch('/:id/spells/:spellId', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    const { cls, lvl, spell } = findSpell(c, idParam(req.params.spellId));
+    const { cls, lvl, spell } = findSpell(c, req.params.spellId, req.body.classId);
     if (cls.spontaneous) throw new HttpError(400, `${cls.className}s don’t prepare spells`);
     let { prepared, cast } = spell;
     if (req.body.prepared !== undefined) {
       prepared = wholeIn(req.body.prepared, 0, 20, 'Prepare from 0 to 20 copies');
-      const others = lvl.prepared - spell.prepared;
-      if (others + prepared > lvl.slots) {
-        throw new HttpError(409, `${c.name} can prepare only ${lvl.slots} ${levelName(lvl.level)} a day`);
+      // Taking copies off is always fine, even when the sheet has more than it can hold.
+      if (prepared > spell.prepared) {
+        if (spell.banned) throw new HttpError(409, spell.banned);
+        const why = prepareProblem(lvl, lvl.spells.map((s) => (s === spell ? { ...s, prepared } : s)), cls.slotWord);
+        if (why) throw new HttpError(409, `${c.name} can’t prepare that: ${why}`);
       }
     }
     if (req.body.cast !== undefined) cast = wholeIn(req.body.cast, 0, 20, 'Cast must be from 0 to 20');
     cast = Math.min(cast, prepared);
-    await query('UPDATE character_spells SET prepared = $1, times_cast = $2 WHERE id = $3', [prepared, cast, spell.id]);
+    await query('UPDATE character_spells SET prepared = $1, times_cast = $2 WHERE id = $3', [prepared, cast, await rowOf({ query }, c, cls, spell)]);
     await reply(req, res, null);
   }));
 
@@ -208,7 +264,8 @@ export function addMagicRoutes(router, loadForUser) {
   // POST /:id/spells/:spellId/cast { targetId? }  ->  uses a slot or a prepared copy, and applies what the spell does
   router.post('/:id/spells/:spellId/cast', wrap(async (req, res) => {
     const c = await loadForUser(req, { write: true });
-    const { cls, lvl, spell } = findSpell(c, idParam(req.params.spellId));
+    const { cls, lvl, spell } = findSpell(c, req.params.spellId, req.body.classId);
+    if (spell.cant) throw new HttpError(409, `${spell.name}: ${spell.cant.toLowerCase()}`);
     if (!lvl.castable) throw new HttpError(409, `${c.name}’s ${cls.ability.toUpperCase()} is too low to cast ${levelName(lvl.level)}`);
     const effect = effectOfSpell(spell.spellId);
     const target = await targetFor(req, c, effect, spell.name);
@@ -229,6 +286,27 @@ export function addMagicRoutes(router, loadForUser) {
         }
       }
       return finishCast(client, c, target, cls, lvl, { ...spell, save: saveAgainst(info?.save) }, effect);
+    });
+    await reply(req, res, message);
+  }));
+
+  // POST /:id/spells/:spellId/swap { spellId, targetId? }  ->  loses a prepared spell to cast a cure, inflict or summon
+  // spell (or what an archetype allows) of the same level or lower instead
+  router.post('/:id/spells/:spellId/swap', wrap(async (req, res) => {
+    const c = await loadForUser(req, { write: true });
+    const { cls, lvl, spell } = findSpell(c, req.params.spellId, req.body.classId);
+    const swap = cls.swaps.find((s) => s.spellId === req.body.spellId);
+    if (!swap) throw new HttpError(400, `${c.name} can’t swap a prepared spell for that`);
+    if (swap.level > lvl.level) throw new HttpError(409, `${swap.name} needs a prepared spell of level ${swap.level} or higher`);
+    if (spell.slot === 'domain') throw new HttpError(409, 'A domain spell can’t be swapped');
+    const at = cls.levels.find((l) => l.level === swap.level);
+    if (!at?.castable) throw new HttpError(409, `${c.name} can’t cast ${levelName(swap.level)}`);
+    if (spell.cast >= spell.prepared) throw new HttpError(409, `No prepared copy of ${spell.name} is left to swap`);
+    const effect = effectOfSpell(swap.spellId);
+    const target = await targetFor(req, c, effect, swap.name);
+    const message = await transaction(async (client) => {
+      await client.query('UPDATE character_spells SET times_cast = times_cast + 1 WHERE id = $1', [spell.id]);
+      return `Lost ${spell.name}. ${await finishCast(client, c, target, cls, at, swap, effect)}`;
     });
     await reply(req, res, message);
   }));

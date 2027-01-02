@@ -128,7 +128,7 @@ const REPEATABLE = new Set([
   'crb:feats/extra-mercy', 'crb:feats/extra-performance', 'crb:feats/extra-rage', 'crb:feats/fleet',
   'crb:feats/greater-spell-focus', 'crb:feats/greater-weapon-focus', 'crb:feats/greater-weapon-specialization',
   'crb:feats/improved-critical', 'crb:feats/martial-weapon-proficiency', 'crb:feats/skill-focus',
-  'crb:feats/spell-focus', 'crb:feats/weapon-focus', 'crb:feats/weapon-specialization', 'ma:feats/fleet/mythic',
+  'crb:feats/spell-focus', 'crb:feats/weapon-focus', 'extra:feats/prestigious-spellcaster', 'crb:feats/weapon-specialization', 'ma:feats/fleet/mythic',
   'ma:feats/improved-critical/mythic', 'ma:feats/maximize-surge/mythic', 'ma:feats/mythic-spell-lore/mythic',
   'ma:feats/skill-focus/mythic', 'ma:feats/spell-focus/mythic', 'ma:feats/spontaneous-metafocus/mythic',
   'ma:feats/weapon-focus/mythic', 'ma:feats/weapon-specialization/mythic', 'oa:feats/efficient-focus-shift',

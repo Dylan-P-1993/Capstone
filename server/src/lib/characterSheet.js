@@ -1,7 +1,7 @@
 // Loads a character from the database and works out their sheet.
 import { computeCharacter } from '../../../shared/pf1e/character.js';
 import { classFromEntry } from '../../../shared/pf1e/build.js';
-import { racesById, borrowedTables, withSpellTable, classesWithOptions } from './characterBuild.js';
+import { racesById, archetypeTables, borrowedTables, withSpellTable, classesWithOptions } from './characterBuild.js';
 import { pickedOptions, withFeatPicks } from '../../../shared/pf1e/classOptions.js';
 import { featuresWithArchetypes, pickedArchetypes } from '../../../shared/pf1e/archetypes.js';
 import { effectOfSpell } from '../../../shared/pf1e/magic.js';
@@ -10,6 +10,7 @@ import { itemDailyUses } from '../../../shared/pf1e/dailyUses.js';
 import { familiarGift } from '../../../shared/pf1e/companions.js';
 import { applyFixes } from '../../../shared/pf1e/handFixes.js';
 import { saveAgainst, spiritSpells } from './spiritMagic.js';
+import { spellGrants } from './spellGrants.js';
 
 /** One item row as the sheet and the creator see it. */
 export const itemFromRow = (i) => ({
@@ -55,7 +56,7 @@ export async function loadCharacter(db, id) {
     db.query(
       'SELECT id, name, rounds_remaining AS "roundsRemaining" FROM character_conditions WHERE character_id = $1 ORDER BY id', [id]),
     db.query(
-      `SELECT s.id, s.class_id, s.spell_id, s.level, s.prepared, s.times_cast AS cast, r.name, r.summary, r.data->>'save' AS save
+      `SELECT s.id, s.class_id, s.spell_id, s.level, s.source, s.prepared, s.times_cast AS cast, r.name, r.summary, r.data->>'save' AS save
        FROM character_spells s JOIN rule_entries r ON r.id = s.spell_id WHERE s.character_id = $1`, [id]),
     db.query('SELECT id, name, source, bonuses, note, duration, rounds_left AS "roundsLeft", ability FROM character_effects WHERE character_id = $1 ORDER BY id', [id]),
     db.query('SELECT id, kind, name, base FROM companions WHERE character_id = $1 ORDER BY id', [id]),
@@ -67,6 +68,7 @@ export async function loadCharacter(db, id) {
     : {};
   for (const i of items.rows) i.weight_lbs = weights[i.entry_id] ?? (i.weight == null ? 0 : Number(i.weight));
   const tables = await borrowedTables(db);
+  const castingTables = await archetypeTables(db);
   const loaded = await classesWithOptions(db, classes.rows.map((c) => c.class_id));
 
   const input = {
@@ -85,6 +87,8 @@ export async function loadCharacter(db, id) {
       optionGroups: loaded[c.class_id]?.optionGroups,
       levels: c.levels,
       track: c.track,
+      // Other classes' spells-per-day tables, for archetypes that cast from them.
+      castingTables,
     })),
     skills: Object.fromEntries(skills.rows.map((s) => [s.skill_name, s.ranks])),
     feats: feats.rows.map((f) => ({ id: f.id, choice: f.choice })),
@@ -93,7 +97,7 @@ export async function loadCharacter(db, id) {
     items: placeWorn(items.rows.filter((i) => i.identified).map(itemFromRow)),
     spellbook: spells.rows.map((sp) => ({
       id: sp.id, classId: sp.class_id, spellId: sp.spell_id, name: sp.name, summary: sp.summary,
-      level: sp.level, prepared: sp.prepared, cast: sp.cast,
+      level: sp.level, prepared: sp.prepared, cast: sp.cast, ...(sp.source && { source: sp.source }),
       // The saving throw against it, when one matters: harmless ones and "none" are left out.
       save: saveAgainst(sp.save),
       // Whether casting it does something the sheet can apply, and whether it only works on yourself.
@@ -119,7 +123,10 @@ export async function loadCharacter(db, id) {
     // A familiar's gift to its master, like a cat's +3 on Stealth.
     companionGifts: companions.rows.map(familiarGift),
   };
-  input.spiritSpells = await spiritSpells(db, withFeatPicks(input.classes, input.feats), input.choices);
+  const withPicks = withFeatPicks(input.classes, input.feats);
+  input.spiritSpells = await spiritSpells(db, withPicks, input.choices);
+  // Bonus spells, domain and school slots, and picks from other lists (see spellGrants.js).
+  input.spellGrants = await spellGrants(db, withPicks, input.choices, { feats: input.feats, spellbook: input.spellbook, scores: input.abilities });
   const sheet = computeCharacter(input);
   // Magic items that work so many times a day get boxes too, read from their rules text (or a homebrew item's own).
   const known = items.rows.filter((i) => i.identified);
@@ -181,5 +188,7 @@ export async function loadCharacter(db, id) {
     companions: companions.rows,
     mythicNames,
     sheet,
+    // What each pick from another spell list allows, for the server only: a function never goes out as JSON.
+    spellRules: () => input.spellGrants,
   };
 }

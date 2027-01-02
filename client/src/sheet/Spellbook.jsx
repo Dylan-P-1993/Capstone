@@ -60,6 +60,11 @@ function ClassSpells({ sp, ch, party, rulesBase, act, busy }) {
           {sp.levels.map((lvl) => (
             <SpellLevel key={lvl.level} sp={sp} lvl={lvl} ch={ch} party={party} rulesBase={rulesBase} act={act} busy={busy} editing={adding} />
           ))}
+          {sp.borrow.some((b) => b.count !== null && b.used < b.count) && (
+            <p className="small">
+              Still to pick: {sp.borrow.filter((b) => b.count !== null && b.used < b.count).map((b) => `${b.label} (${b.used} of ${b.count})`).join(', ')}. Use the button below.
+            </p>
+          )}
           {canEdit && (adding ? (
             <AddSpells sp={sp} ch={ch} act={act} busy={busy} onDone={() => setAdding(false)} />
           ) : (
@@ -84,18 +89,18 @@ function SpellLevel({ sp, lvl, ch, party, rulesBase, act, busy, editing }) {
   if (sp.spontaneous) count = cantrips ? 'at will' : `${lvl.left} of ${lvl.slots} left today`;
   else if (cantrips) count = `${lvl.prepared} of ${lvl.slots} prepared · at will`;
   else if (!lvl.prepared) count = `none prepared yet · ${lvl.slots} slot${lvl.slots === 1 ? '' : 's'}`;
-  else count = `${lvl.left} of ${lvl.prepared} left · ${lvl.prepared} of ${lvl.slots} prepared`;
+  else count = `${lvl.left} of ${lvl.prepared} left · ${lvl.filled} of ${lvl.slots} prepared`;
   if (sp.spontaneous) shown = cantrips ? 'at will' : <>{lvl.left} of {slots} left today</>;
   else if (cantrips) shown = <>{lvl.prepared} of {slots} prepared · at will</>;
   else if (!lvl.prepared) shown = <>none prepared yet · {slots} slot{lvl.slots === 1 ? '' : 's'}</>;
-  else shown = <>{lvl.left} of {lvl.prepared} left · {lvl.prepared} of {slots} prepared</>;
+  else shown = <>{lvl.left} of {lvl.prepared} left · {lvl.filled} of {slots} {lvl.filled === lvl.prepared ? 'prepared' : 'slots filled'}</>;
   return (
     <div className={`spell-level${lvl.castable ? '' : ' unusable'}`}>
       <div className="spell-level-head">
         <h4>
           {levelLabel(sp.classId, lvl.level)} <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span>
           {lvl.bonus > 0 && <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: spells a day`, lvl.perDayMath)}> · +{lvl.bonus} bonus</span>}
-          {lvl.domain > 0 && <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: spells a day`, lvl.slotsMath)}> · +{lvl.domain} domain</span>}
+          {lvl.domain > 0 && <span className="muted small" {...mathProps(`${levelLabel(sp.classId, lvl.level)}: spells a day`, lvl.slotsMath)}> · +{lvl.domain} {sp.slotWord}</span>}
         </h4>
         <span className="small">
           {!cantrips && <Pips total={sp.spontaneous ? lvl.slots : lvl.prepared} filled={lvl.left} label={count} />} {shown}
@@ -185,22 +190,34 @@ function SpiritSpell({ s, sp, lvl, ch, party, rulesBase, act, busy }) {
 function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
   const [choosing, setChoosing] = useState(false);
   const cantrip = lvl.level === 0;
-  const canCast = ch.canEdit && lvl.castable && (sp.spontaneous ? cantrip || lvl.left > 0 : s.prepared > 0 && (cantrip || s.cast < s.prepared));
+  const [swapping, setSwapping] = useState(false);
+  // A given spell (a domain's) has no number until a copy is prepared, so its id is written for a web address.
+  const path = `/spells/${encodeURIComponent(s.id)}`;
+  const canCast = ch.canEdit && lvl.castable && !s.cant && (sp.spontaneous ? cantrip || lvl.left > 0 : s.prepared > 0 && (cantrip || s.cast < s.prepared));
   // Healing and buffs can go on someone else in the party, unless the spell only works on the caster.
   const others = s.effect && !s.effect.self ? party.filter((p) => p.id !== ch.id) : [];
   const cast = (targetId) => {
     setChoosing(false);
-    act(`/spells/${s.id}/cast`, { body: targetId ? { targetId } : {} });
+    act(`${path}/cast`, { body: { classId: sp.classId, ...(targetId && { targetId }) } });
   };
+  // Spells this prepared copy can be lost for, like a cleric's cure spells. A domain spell can't be.
+  const swaps = sp.spontaneous || cantrip || s.slot === 'domain' || s.cast >= s.prepared ? [] : sp.swaps.filter((x) => x.level <= lvl.level && x.spellId !== s.spellId);
+  const borrowed = s.source?.startsWith('borrow:') ? (s.source === 'borrow:any' ? 'another list' : sp.borrow.find((b) => `borrow:${b.key}` === s.source)?.label || 'a pick you no longer have') : null;
   const ab = String(sp.ability || '');
-  const why = !lvl.castable ? `Needs ${ab.charAt(0).toUpperCase()}${ab.slice(1)} ${10 + lvl.level} or more to cast` : sp.spontaneous ? 'No slots of this level left today' : s.prepared === 0 ? 'Prepare it first' : 'Every prepared copy is used up';
+  const why = s.cant ? s.cant : !lvl.castable ? `Needs ${ab.charAt(0).toUpperCase()}${ab.slice(1)} ${10 + lvl.level} or more to cast` : sp.spontaneous ? 'No slots of this level left today' : s.prepared === 0 ? 'Prepare it first' : 'Every prepared copy is used up';
   return (
     <li className="spell-line">
       <div className="spell-main">
         <Link to={`${rulesBase}/entry/${s.spellId}`}>{s.name}</Link>
+        {s.note && <span className="small"> ({s.note})</span>}
         {s.summary && <span className="muted small"> {s.summary}</span>}
         {/* The save and its DC, so the GM can be told without opening the spell. */}
         {s.save && <span className="small spell-save"> · {s.save}, <span {...mathProps(`${s.name}: save DC`, lvl.dcMath)}>DC {lvl.dc}</span></span>}
+        {/* Where a spell that wasn't picked from the class's own list comes from, and which slots it takes. */}
+        {s.granted && <span className="muted small"> · from {s.granted}</span>}
+        {borrowed && <span className="muted small"> · from {borrowed}</span>}
+        {s.slot === 'domain' && <span className="muted small"> · {sp.slotWord} slot only</span>}
+        {s.cost === 2 && <span className="muted small"> · opposition school, takes 2 slots</span>}
       </div>
       {ch.canEdit && (
         <div className="spell-actions">
@@ -211,7 +228,7 @@ function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
                 className="step"
                 aria-label={`Prepare one fewer ${s.name}`}
                 disabled={busy || s.prepared === 0}
-                onClick={() => act(`/spells/${s.id}`, { method: 'PATCH', body: { prepared: s.prepared - 1 } })}
+                onClick={() => act(path, { method: 'PATCH', body: { classId: sp.classId, prepared: s.prepared - 1 } })}
               >
                 −
               </button>
@@ -220,9 +237,9 @@ function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
                 type="button"
                 className="step"
                 aria-label={`Prepare another ${s.name}`}
-                disabled={busy || lvl.prepared >= lvl.slots}
-                title={lvl.prepared >= lvl.slots ? 'Every slot at this level is prepared' : undefined}
-                onClick={() => act(`/spells/${s.id}`, { method: 'PATCH', body: { prepared: s.prepared + 1 } })}
+                disabled={busy || Boolean(s.full)}
+                title={s.full ? `Can’t prepare another: ${s.full}` : undefined}
+                onClick={() => act(path, { method: 'PATCH', body: { classId: sp.classId, prepared: s.prepared + 1 } })}
               >
                 +
               </button>
@@ -233,9 +250,14 @@ function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
               type="button"
               className="link-button small"
               disabled={busy}
-              onClick={() => act(`/spells/${s.id}`, { method: 'PATCH', body: { cast: s.cast - 1 } })}
+              onClick={() => act(path, { method: 'PATCH', body: { classId: sp.classId, cast: s.cast - 1 } })}
             >
               Undo
+            </button>
+          )}
+          {swaps.length > 0 && lvl.castable && (
+            <button type="button" className="link-button small" disabled={busy} aria-expanded={swapping} aria-label={`Swap ${s.name} for another spell`} onClick={() => setSwapping(!swapping)}>
+              Swap
             </button>
           )}
           <button
@@ -247,15 +269,45 @@ function SpellLine({ s, sp, lvl, ch, party, rulesBase, act, busy, editing }) {
           >
             Cast
           </button>
-          {editing && (
-            <button type="button" className="chip-x" aria-label={`Remove ${s.name}`} disabled={busy} onClick={() => act(`/spells/${s.id}`, { method: 'DELETE' })}>
+          {editing && !s.granted && (
+            <button type="button" className="chip-x" aria-label={`Remove ${s.name}`} disabled={busy} onClick={() => act(path, { method: 'DELETE' })}>
               ×
             </button>
           )}
         </div>
       )}
       {choosing && <TargetChooser self={ch.name} others={others} disabled={busy} onPick={cast} onCancel={() => setChoosing(false)} />}
+      {swapping && swaps.length > 0 && (
+        <SwapSpell s={s} sp={sp} swaps={swaps} ch={ch} party={party} busy={busy} onCancel={() => setSwapping(false)}
+          onSwap={(spellId, targetId) => { setSwapping(false); act(`${path}/swap`, { body: { classId: sp.classId, spellId, ...(targetId && { targetId }) } }); }} />
+      )}
     </li>
+  );
+}
+
+/** Loses a prepared spell to cast a cure, inflict or summoning spell of its level or lower instead. */
+function SwapSpell({ s, sp, swaps, ch, party, busy, onSwap, onCancel }) {
+  const [pick, setPick] = useState(swaps.at(-1).spellId);
+  const [target, setTarget] = useState('');
+  const spell = swaps.find((x) => x.spellId === pick) || swaps.at(-1);
+  const others = spell.effect && !spell.effect.self ? party.filter((p) => p.id !== ch.id) : [];
+  return (
+    <div className="spell-swap add-row">
+      <label className="small">
+        Lose {s.name} to cast{' '}
+        <select value={spell.spellId} onChange={(e) => setPick(e.target.value)}>
+          {swaps.map((x) => <option key={x.spellId} value={x.spellId}>{x.name}{x.note ? ` (${x.note})` : ''}, {levelLabel(sp.classId, x.level)}</option>)}
+        </select>
+      </label>
+      {others.length > 0 && (
+        <select value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Who it’s cast on">
+          <option value="">{ch.name}</option>
+          {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      )}
+      <button type="button" className="button small" disabled={busy} onClick={() => onSwap(spell.spellId, others.length ? target : '')}>Cast it</button>
+      <button type="button" className="link-button small" onClick={onCancel}>Cancel</button>
+    </div>
   );
 }
 
@@ -264,6 +316,12 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
   const levels = sp.levels.map((l) => l.level);
   const [level, setLevel] = useState(levels.find((l) => l > 0) ?? levels[0]);
   const [q, setQ] = useState('');
+  // Which list: the class's own, or a pick from another class's list like Arcane Enlightenment.
+  const [from, setFrom] = useState('');
+  const pick = sp.borrow.find((b) => b.key === from);
+  const full = pick && pick.count !== null && pick.used >= pick.count;
+  const open = pick ? levels.filter((l) => l <= pick.top) : levels;
+  const at = open.includes(level) ? level : open.at(-1) ?? 0;
   const [found, setFound] = useState(null);
   const [error, setError] = useState(null);
   const have = new Set(sp.levels.flatMap((l) => l.spells.map((s) => s.spellId)));
@@ -273,7 +331,7 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ classId: sp.classId, level: String(level), q });
+        const params = new URLSearchParams({ classId: sp.classId, level: String(at), q, ...(from && { borrow: from }) });
         const res = await api(`/characters/${ch.id}/spell-choices?${params}`, { signal: controller.signal });
         setFound(res.spells);
         setError(null);
@@ -285,14 +343,18 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [ch.id, sp.classId, level, q]);
+  }, [ch.id, sp.classId, at, q, from]);
 
   return (
     <div className="add-spells">
       <h4>Add {sp.className.toLowerCase()} spells</h4>
       <div className="add-row">
-        <select value={level} onChange={(e) => setLevel(Number(e.target.value))} aria-label="Spell level">
-          {levels.map((l) => (
+        <select value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Spell list">
+          <option value="">{sp.className} spell list</option>
+          {sp.borrow.map((b) => <option key={b.key} value={b.key}>{b.label}{b.count !== null ? ` (${b.used} of ${b.count})` : ''}</option>)}
+        </select>
+        <select value={at} onChange={(e) => setLevel(Number(e.target.value))} aria-label="Spell level">
+          {open.map((l) => (
             <option key={l} value={l}>{levelLabel(sp.classId, l)}</option>
           ))}
         </select>
@@ -301,6 +363,8 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
           Done
         </button>
       </div>
+      {pick?.one && <p className="small muted">{pick.one}</p>}
+      {full && <p className="small">All {pick.count} picked. Remove one to change it.</p>}
       {error && <p className="error-note" role="alert">{error.message}</p>}
       {/* How many match, and how many of them are on the sheet already. */}
       {found?.length > 0 && (
@@ -311,18 +375,18 @@ function AddSpells({ sp, ch, act, busy, onDone }) {
           {found.map((s) => (
             <li key={s.id}>
               <span>
-                {s.name} {s.summary && <span className="muted small">{s.summary}</span>}
+                {s.name} {s.summary && <span className="muted small">{s.summary}</span>}{s.from && <span className="muted small"> · from {s.from}</span>}
               </span>
               {have.has(s.id) ? (
                 <span className="muted small">Added</span>
               ) : (
-                <button type="button" className="button ghost small" disabled={busy} onClick={() => act('/spells', { body: { classId: sp.classId, spellId: s.id } })}>
+                <button type="button" className="button ghost small" disabled={busy || full} onClick={() => act('/spells', { body: { classId: sp.classId, spellId: s.id, level: at, ...(from && { borrow: from }) } })}>
                   Add
                 </button>
               )}
             </li>
           ))}
-          {!found.length && <li className="muted small">No {sp.className.toLowerCase()} spells match.</li>}
+          {!found.length && <li className="muted small">No {pick ? '' : `${sp.className.toLowerCase()} `}spells match.</li>}
         </ul>
       )}
     </div>
